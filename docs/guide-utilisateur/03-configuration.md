@@ -148,7 +148,8 @@ Pour chaque série (A1 à G3, EA, MIA, HR) : les disciplines **indispensables**,
 | Analyses prédictives | périodes observées, poids de chaque facteur du risque d'échec et de décrochage, niveaux de risque |
 | Examens et orientation | matière forte, mention « Bien » au CEP, candidats à risque ou confiants, points forts de l'orientation |
 | Compétences | seuils Acquis / En cours, valeur enregistrée de chaque niveau |
-| Finance | rappel avant échéance, retard critique, échéance minimum |
+| Finance | rappel avant échéance, retard critique, échéance minimum ; **retenir le bulletin si impayé** (désactivé par défaut) ; **le parent choisit une échéance** (désactivé par défaut : imputation de la plus ancienne) |
+| Présences | **appel par créneau** matin / après-midi (désactivé par défaut : un appel par jour) |
 | Discipline | gravité d'incident à partir de laquelle l'attestation de bonne conduite est refusée (par défaut : « majeur ») |
 | Communication et services | signature du carnet de liaison, code parent, tickets de cantine, durée d'un prêt de bibliothèque |
 

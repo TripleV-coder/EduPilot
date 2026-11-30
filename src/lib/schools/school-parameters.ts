@@ -168,11 +168,45 @@ export const PARAMETER_SECTIONS = [
     {
         key: "finance",
         title: "Finances",
-        description: "Relances de paiement et échéanciers.",
+        description: "Relances de paiement, échéanciers et règles familiales.",
         params: [
             p("reminderLeadDays", "Rappel avant l'échéance", "jours", 0, 60, 7),
             p("criticalOverdueDays", "Retard critique après", "jours", 1, 365, 30),
             p("minInstallmentAmount", "Montant minimum d'une échéance", "FCFA", 1, 10_000_000, 10),
+            p(
+                "holdBulletinIfUnpaid",
+                "Retenir le bulletin si impayé",
+                "0 = non · 1 = oui",
+                0,
+                1,
+                0,
+                "Quand c'est activé, un bulletin n'est délivré que si le reste à payer de l'élève est nul. Désactivé par défaut.",
+            ),
+            p(
+                "parentMayPickInstallment",
+                "Le parent choisit une échéance précise",
+                "0 = non · 1 = oui",
+                0,
+                1,
+                0,
+                "Sinon l'application impute toujours la plus ancienne échéance ouverte. Désactivé par défaut.",
+            ),
+        ],
+    },
+    {
+        key: "attendance",
+        title: "Présences",
+        description: "Organisation de l'appel quotidien.",
+        params: [
+            p(
+                "attendanceBySlot",
+                "Appel par créneau (matin / après-midi)",
+                "0 = non · 1 = oui",
+                0,
+                1,
+                0,
+                "Quand c'est activé, un élève peut avoir un état distinct par créneau. Désactivé par défaut (un appel par jour).",
+            ),
         ],
     },
     {

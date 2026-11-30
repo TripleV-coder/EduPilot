@@ -45,7 +45,8 @@
 | 2026-09-25 | **Primaire : une simple note sur 20 par matière** (la grille APC reste sur la copie) ; coefficients à 1 par défaut, modifiables |
 | 2026-06-15 | **Cycles offerts réglables par école** (primaire, collège, lycée), avec une navigation et des contrôles serveur qui masquent les cycles non offerts (`src/lib/benin/levels.ts`) |
 | 2026-07-02 | **Rôles** : `NETWORK_ADMIN` = SCHOOL_ADMIN de plusieurs écoles, jamais de portée globale (`roleSatisfies` aux points de contrôle). SUPER_ADMIN est à terme réduit au rôle d'opérateur de la plateforme (tranche B), avec un mode assistance audité (tranche C) |
-| 2026-10-24 | **Cumul de rôles** : les contrôles d'accès portent sur le **rôle principal** seulement |
+| 2026-11-30 | **NETWORK_ADMIN peut encaisser** dans les écoles de **son réseau** (héritage SCHOOL_ADMIN + `canAccessSchool`). Chaque encaissement est audité (`CASH_COLLECTION`, drapeau `networkCollection`). Jamais hors réseau |
+| 2026-10-24 | **Cumul de rôles** : remplacé le 2026-11-30 par le cumul borné par école (voir §6) |
 | 2026-07-21 | Après une promotion, l'inscription de départ passe au statut **`COMPLETED`** : un élève n'a jamais deux inscriptions actives |
 
 ## 5. Notes et moyennes
@@ -68,6 +69,9 @@
 | 2026-11-24 | **Un paiement en ligne n'est jamais validé à la main** ; aucun paiement ne revient « en attente ». L'annulation manuelle reste possible, et une confirmation tardive authentique revalide alors le paiement |
 | 2026-07-04 | Le **versement d'une paie** ne génère pas d'écriture de règlement comptable (hors périmètre) |
 | 2026-11-24 | **La scolarité relève du service de comptabilité** : chaque encaissement de frais est passé automatiquement au journal (comptes SYSCOHADA par défaut 70100, 57100, 52100, 52200) |
+| 2026-11-30 | **Reçu vérifiable** : QR signé, page publique sans donnée personnelle. **Paiement groupé** : plusieurs enfants de la **même** école, un Mobile Money, répartition serveur sous un verrou par élève et par frais ; le montant reçu doit égaler la somme. Deux écoles ne sont jamais dans le même paiement |
+| 2026-11-30 | **Cumul de rôles borné** (SEC-02) : avec `schoolIdsByRole`, tous les rôles assignés comptent, chacun seulement dans les écoles qu'il ouvre. Sans carte (session ancienne), rôle principal seul. Pas d'union globale de permissions hors école |
+| 2026-11-30 | **Grille publique** : Essentiel 250 000 F/an (≤200 élèves), Fiabilité 400 000 F/an (≤500, mis en avant), Groupe sur devis. **Essai 30 jours** à la création (`trialEndsAt`). Jamais de commission sur les fonds de scolarité. Ne pas s'aligner sur 500 F/élève |
 | 2026-06-28 | **Paiements MoMo et FedaPay** branchés en réel ; **lien parent–enfant vérifié** par un code à usage unique (14 jours par défaut, réglable) ; **Alumni** et **contrôle d'accès** (points de scan, badges) en modèles réels |
 
 ## 7. Communication, IA, données
@@ -92,11 +96,10 @@
 
 ## 9. Décisions encore ouvertes (à trancher par le propriétaire)
 
-- Un `NETWORK_ADMIN` peut-il **encaisser** dans les écoles de son réseau ?
 - Périmètre exact du rôle **STAFF** ; la comptabilité voit-elle les incidents ?
 - Un **parent avec des enfants dans deux établissements** (session limitée à une école) : choix d'architecture.
-- Appel **par créneau** ; connexion par téléphone ou SMS ; transferts entre sites ; passage CM2 → 6e ;
-  règles DS1/DS2 ; **bulletin retenu si impayé**.
-- Moyenne annuelle (S1 + 2·S2) ÷ 3 si une école l'applique (convention à confirmer).
-- **Grille tarifaire publique** et essai gratuit (`EDUPILOT_PRODUCT_STRATEGY.md` §4).
-- Le parent doit-il pouvoir **choisir une tranche** précise (aujourd'hui : imputation chronologique, Q-FIN-02) ?
+- Connexion par téléphone ou SMS ; transferts entre sites ; passage CM2 → 6e ; règles DS1/DS2.
+- **Gabarit EducMaster** officiel (INT-01b) : à obtenir d'une école pilote ou du MESTFP.
+
+Les réglages suivants sont **configurables par école** (paramètres de l'établissement), défauts = comportement historique :
+appel par créneau (`attendanceBySlot`), bulletin retenu si impayé (`holdBulletinIfUnpaid`), choix d'échéance par le parent (`parentMayPickInstallment`). La moyenne annuelle pondérée (S1 + 2·S2) ÷ 3 existe déjà dans les formules de notation.

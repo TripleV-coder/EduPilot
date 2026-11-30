@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { createApiHandler } from "@/lib/api/api-helpers";
+import { ensureCanonicalPlans } from "@/lib/billing/canonical-plans";
 
 /** Champs commerciaux publiables : jamais le nombre d'écoles abonnées. */
 const PUBLIC_SELECT = {
@@ -27,10 +28,12 @@ const PUBLIC_SELECT = {
  */
 export const GET = createApiHandler(
     async () => {
+        // BIZ-01 : la grille publique est toujours présente (idempotent).
+        await ensureCanonicalPlans();
         const plans = await prisma.subscriptionPlan.findMany({
             where: { isActive: true },
             select: PUBLIC_SELECT,
-            orderBy: { priceMonthly: "asc" },
+            orderBy: [{ priceOnRequest: "asc" }, { priceYearly: "asc" }],
         });
 
         const data = plans.map((plan) => ({

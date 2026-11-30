@@ -4,6 +4,7 @@ import { hash } from "@/lib/auth/password";
 import { Prisma, SchoolLevel, SchoolType, SiteType, UserRole } from "@prisma/client";
 import { DEFAULT_ENABLED_MODULES } from "@/lib/modules/catalog";
 import { defaultRetentionPoliciesForNewSchool } from "@/lib/security/retention-defaults";
+import { trialEndsAtFrom } from "@/lib/billing/canonical-plans";
 
 function trimOrNull(value?: string | null) {
   const trimmed = value?.trim();
@@ -207,6 +208,8 @@ export async function createSchoolWithDefaults(
       siteType: parentSchoolId ? "ANNEXE" : (input.siteType ?? "MAIN"),
       parentSchoolId,
       isActive: true,
+      subscriptionStatus: "TRIAL",
+      trialEndsAt: trialEndsAtFrom(),
       academicConfig: {
         create: {
           periodType: "TRIMESTER",

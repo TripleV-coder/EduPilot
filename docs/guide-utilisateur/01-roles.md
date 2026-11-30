@@ -14,9 +14,11 @@ Il gère EduPilot pour toutes les écoles clientes : ouverture d'un établisseme
 Il **ne saisit pas de notes** (voir « Qui touche aux notes » plus bas).
 
 ### Responsable de réseau
-Pour un groupe d'écoles (une école principale et ses annexes). Il a les mêmes droits qu'un administrateur d'école, sur **toutes** les écoles de son réseau. Il peut en plus ouvrir une nouvelle annexe.
+Pour un groupe d'écoles (une école principale et ses annexes). Il a les mêmes droits qu'un administrateur d'école, sur **toutes** les écoles de son réseau — y compris **encaisser** un paiement au guichet de l'école ouverte. Chaque encaissement est tracé. Il ne peut jamais encaisser hors de son réseau. Il peut en plus ouvrir une nouvelle annexe.
 
 Ses tableaux comparent les écoles du réseau entre elles.
+
+Une personne peut avoir **plusieurs fonctions** (par exemple enseignant et comptable) : chaque fonction ne s'exerce que dans les écoles où elle lui a été donnée.
 
 ### Administrateur de l'école
 Il gère son établissement de bout en bout : configuration, comptes des utilisateurs, élèves, classes, frais, paramètres. C'est le seul, avec le responsable de réseau, à pouvoir **supprimer** :

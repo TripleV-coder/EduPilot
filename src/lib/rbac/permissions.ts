@@ -578,6 +578,24 @@ export function roleAppliesAtSchool(
   return (schoolIdsByRole[role] ?? []).includes(schoolId);
 }
 
+/**
+ * Rôles effectivement exercés (SEC-02, 2026-11-30).
+ *
+ * Sans carte `schoolIdsByRole` : rôle principal seulement (sessions anciennes
+ * ou incomplètes — un STAFF+TEACHER ne gagne pas la saisie de notes).
+ * Avec carte : tous les rôles assignés, chacun borné ensuite par
+ * `roleAppliesAtSchool` sur l'école active.
+ */
+export function effectiveSessionRoles(user: {
+  role?: string | null;
+  roles?: string[] | null;
+  schoolIdsByRole?: Record<string, string[]> | null | undefined;
+} | null | undefined): string[] {
+  if (!user?.role) return [];
+  if (!user.schoolIdsByRole) return [user.role];
+  return assignedRoles(user);
+}
+
 // ============================================
 // ROLE HIERARCHY (for inheritance)
 // ============================================

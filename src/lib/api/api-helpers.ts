@@ -6,7 +6,7 @@
 import { publicBaseUrl } from "@/lib/system/platform";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { Permission, hasPermission, roleSatisfies, roleAppliesAtSchool } from "@/lib/rbac/permissions";
+import { Permission, hasPermission, roleSatisfies, rolesSatisfy, roleAppliesAtSchool, effectiveSessionRoles } from "@/lib/rbac/permissions";
 import { Prisma } from "@prisma/client";
 import type { UserRole } from "@prisma/client";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
@@ -251,8 +251,8 @@ function denyIfOutsideGrantingSchools(session: Session, options: HandlerOptions)
     if (!byRole) return null;
     const active = getActiveSchoolId(session);
     if (!active) return null;
-    // Rôle principal seulement (cumul désactivé tant que les routes ne le gèrent pas)
-    const roles = [session.user.role];
+    // SEC-02 : rôles assignés, chacun borné à ses écoles (carte schoolIdsByRole).
+    const roles = effectiveSessionRoles(session.user);
 
     if (options.requiredPermissions && options.requiredPermissions.length > 0) {
         const ok = options.requiredPermissions.every((perm) =>
@@ -262,7 +262,7 @@ function denyIfOutsideGrantingSchools(session: Session, options: HandlerOptions)
     }
 
     if (options.allowedRoles && options.allowedRoles.length > 0) {
-        const granting = roles.filter((role) => roleSatisfies(role, options.allowedRoles!));
+        const granting = roles.filter((role) => rolesSatisfy([role], options.allowedRoles!));
         if (granting.length > 0 && !granting.some((role) => roleAppliesAtSchool(role, active, byRole))) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
@@ -595,28 +595,27 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
             }
 
             if (options.allowedRoles && options.allowedRoles.length > 0 && session?.user) {
-                // Rôle PRINCIPAL seulement : les routes décident d'après lui
-                // (session.user.role) ; accepter un rôle secondaire à l'entrée
-                // donnait plus que chacun des rôles (escalade STAFF+TEACHER).
-                if (!roleSatisfies(session.user.role, options.allowedRoles)) {
+                // SEC-02 : cumul borné. Sans schoolIdsByRole → principal seul.
+                // Avec carte → rôles assignés ; denyIfOutsideGrantingSchools
+                // refuse l'école où le rôle ouvrant n'est pas accordé.
+                if (!rolesSatisfy(effectiveSessionRoles(session.user), options.allowedRoles)) {
                     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
                 }
             }
 
             if (options.requiredPermissions && options.requiredPermissions.length > 0 && session?.user) {
-                const userRole = session.user.role as UserRole;
+                const roles = effectiveSessionRoles(session.user) as UserRole[];
                 const hasAccess = options.requiredPermissions.every(
-                    (perm: Permission) => hasPermission(userRole, perm)
+                    (perm: Permission) => hasPermission(roles, perm)
                 );
                 if (!hasAccess) {
                     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
                 }
             }
 
-            // Une fonction secondaire n'est exercée que dans les écoles que
-            // cette fonction ouvre (TEACHER+ACCOUNTANT : pas de finance au
-            // rattachement d'enseignement). Absent de schoolIdsByRole : sessions
-            // anciennes, le périmètre union déjà calculé s'applique.
+            // Une fonction n'est exercée que dans les écoles que ce rôle ouvre
+            // (TEACHER+ACCOUNTANT : pas de finance au rattachement d'enseignement).
+            // Absent de schoolIdsByRole : sessions anciennes, principal seul.
             if (options.requireAuth !== false && session?.user && session.user.role !== "SUPER_ADMIN") {
                 const scoped = denyIfOutsideGrantingSchools(session, options);
                 if (scoped) return scoped;

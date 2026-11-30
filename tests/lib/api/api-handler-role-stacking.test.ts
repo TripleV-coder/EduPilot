@@ -58,23 +58,34 @@ describe("createApiHandler — cumul des rôles", () => {
     expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(403);
   });
 
-  it("TEACHER principal + ACCOUNTANT secondaire : cumul désactivé, seul le rôle principal compte", async () => {
+  it("TEACHER principal + ACCOUNTANT secondaire : finance à l'école du comptable (cumul borné)", async () => {
     authMock.mockResolvedValue(
       session({
         roles: ["TEACHER", "ACCOUNTANT"],
+        schoolId: SCHOOL_A,
         accessibleSchoolIds: [SCHOOL_A, SCHOOL_B],
         schoolIdsByRole: { TEACHER: [SCHOOL_A, SCHOOL_B], ACCOUNTANT: [SCHOOL_A] },
       }),
     );
-    // Les routes décident d'après session.user.role : un rôle secondaire
-    // accepté à l'entrée donnait plus que chacun des rôles (audit 2026-10-24)
-    expect((await finance(get(), { params: Promise.resolve({}) })).status).toBe(403);
+    expect((await finance(get(), { params: Promise.resolve({}) })).status).toBe(200);
     expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(200);
   });
 
-  it("escalade STAFF principal + TEACHER secondaire : route réservée aux enseignants refusée", async () => {
+  it("STAFF principal + TEACHER secondaire sans carte école : notes refusées (session incomplète)", async () => {
     authMock.mockResolvedValue(session({ role: "STAFF", roles: ["STAFF", "TEACHER"] }));
     expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(403);
+  });
+
+  it("STAFF + TEACHER avec carte école : notes autorisées à l'école d'enseignement", async () => {
+    authMock.mockResolvedValue(
+      session({
+        role: "STAFF",
+        roles: ["STAFF", "TEACHER"],
+        schoolId: SCHOOL_A,
+        schoolIdsByRole: { STAFF: [SCHOOL_A], TEACHER: [SCHOOL_A] },
+      }),
+    );
+    expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(200);
   });
 
   it("TEACHER + ACCOUNTANT à l'école d'affectation seulement : finance refusée", async () => {
