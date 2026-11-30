@@ -19,7 +19,7 @@
 | SEC-03 | Balayage IDOR à rejouer sur les routes récentes | `tenant-isolation-sweep.test.ts`, `fixtures/tenant-graph.ts` | — | Toute route `[id]` refuse une autre école | ✅ 20 routes ajoutées (98 balayées, 0 fuite) + test de complétude |
 | FIN-04 | Encaissements absents de la comptabilité | `lib/accounting/payment-posting.ts`, `collection.ts`, `online-payments.ts`, `/api/accounting/sync-payments` | Scolarité = service de comptabilité (décision du 2026-11-24) ; comptes SYSCOHADA par défaut | Écriture par validation, contre-passation, remboursement ; soldes = débits − crédits ; rattrapage idempotent | ✅ |
 | OFF-01 | Appel et notes hors ligne | `lib/offline/`, `use-offline-outbox`, pages appel et notes, `Evaluation.clientKey` | — | Coupure réseau simulée : aucune saisie perdue, refus présentés, aucun doublon | ✅ (page ouverte avant la coupure ; consultation hors ligne non couverte) |
-| PERF-01 | Mobile : mesuré le 2026-11-24 (production, CPU ×4, 4G lente, Chrome 390 px). **Première visite** (sans service worker) : FCP ≈ 0,75 s, LCP 0,8 à 3,1 s, TBT 83 à 157 ms, 270 à 440 Ko de JS, fin de chargement ≈ 2,4 à 2,6 s. **Visite répétée** (JS servi par le service worker) : LCP < 1,1 s, TBT < 100 ms. Le TBT de l'audit du 18/11 (0,6 à 1,8 s) n'est plus reproduit | Pistes restantes : LCP > 2,5 s sur élèves, finance, appel, saisie de notes (premier chargement des données) ; plus gros fichier JS de Finance (91 Ko) | — | LCP < 2,5 s en première visite sur les 5 pages | 2-3 |
+| PERF-01 | Mobile mesuré le 2026-11-24 : première visite LCP 0,8 à 3,1 s (élèves, finance, appel, saisie au-dessus de 2,5 s) parce que la session puis les données partaient après le HTML. **30/11** : session fournie par le serveur, premier contenu de ces quatre pages rendu dans le HTML. Mesure 4G lente à refaire. | `SessionProvider`, `lib/perf/preload-screens.ts` | — | LCP < 2,5 s en première visite sur les 5 pages | code livré, mesure restante |
 | FIN-03 / FIN-06 | Transitions de paiement implicites ; **validation manuelle d'un paiement en ligne possible (200)** | `lib/finance/payment-state.ts`, `finance/payments/[id]`, trigger `payments_no_return_to_pending` | — | Validation manuelle en ligne et retour à PENDING refusés, y compris en SQL direct | ✅ |
 
 ## P2 — différenciation
@@ -27,13 +27,13 @@
 | ID | Sujet | Dépendances | Effort |
 |---|---|---|---|
 | FIN-02 | Journal des événements fournisseur | — | ✅ 2026-11-24 (`payment_provider_events`) |
-| REC-01 | Reçus vérifiables par QR (page publique de vérification sans donnée personnelle) | — | 2 |
-| FIN-05 | Paiement de plusieurs enfants en une transaction (répartition serveur, un verrou par élève et par frais) | FIN-02 conseillé | 4 |
+| REC-01 | Reçus vérifiables par QR (page publique de vérification sans donnée personnelle) | — | ✅ 2026-11-30 |
+| FIN-05 | Paiement de plusieurs enfants d'une même école en une transaction (répartition serveur, un verrou par élève et par frais, somme exacte) | FIN-02 | ✅ 2026-11-30 |
 | INT-01a | Matricule EducMaster de l'élève (fiche, import, bulletin, unicité) | — | ✅ 2026-11-24 |
 | INT-01b | Export des notes au gabarit EducMaster + import des listes | **Gabarit officiel** (à obtenir d'une école pilote ou du MESTFP) | 3-5 |
-| BIZ-01 | Grille tarifaire publique + essai de 30 jours | Décision fondateur | 1 |
+| BIZ-01 | Grille tarifaire publique + essai de 30 jours | — | ✅ 2026-11-30 (Essentiel / Fiabilité / Groupe ; `trialEndsAt`) |
 | PIL-01 | 1 à 3 écoles pilotes avec indicateurs avant/après | Commercial | — |
-| SEC-02 | Cumul de rôles sûr | Décision produit | 2 |
+| SEC-02 | Cumul de rôles borné par école | — | ✅ 2026-11-30 |
 
 ## P3 — expansion
 
@@ -47,4 +47,4 @@ normalisée (marché ivoirien, cf. Lakoli).
 2. SEC-03, puis FIN-03 et FIN-02 (petits, sûrs, renforcent la promesse n° 1).
 3. FIN-04 dès que le plan de comptes est validé.
 4. OFF-01.
-5. PERF-01.
+5. PERF-01 : code livré le 2026-11-30 (premier contenu dans le HTML). Reste la mesure 4G lente. REC-01 et FIN-05 livrés le même jour (migration `batchReference` à appliquer).

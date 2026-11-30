@@ -79,6 +79,7 @@ export const metadata: Metadata = {
 };
 
 import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
 export default async function RootLayout({
@@ -88,6 +89,7 @@ export default async function RootLayout({
 }) {
     // Nonce CSP de la requête (src/proxy.ts) : seul un script porteur du nonce s'exécute.
     const nonce = (await headers()).get("x-nonce") ?? undefined;
+    const session = await auth();
     return (
         // suppressHydrationWarning : la classe « dark » est posée par le script
         // de démarrage avant l'hydratation (thème mémorisé, sans éclair).
@@ -97,7 +99,7 @@ export default async function RootLayout({
             </head>
             <body className="font-body antialiased">
                 <SkipToContent />
-                <SessionProvider>
+                <SessionProvider session={session}>
                     <SWRProvider>
                         <SchoolProvider>
                             {/* Pas d'id « main-content » ici : il doublonnait celui de <main>
