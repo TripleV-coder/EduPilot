@@ -58,8 +58,7 @@ export function StudentTransferDialog({
     setTargetClassId("");
     setReason("");
     setClasses([]);
-    // Reset only when the dialog opens — not when the school list identity changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Remise à zéro à l'ouverture seulement, pas quand la liste des écoles change d'identité.
   }, [open, currentSchoolId]);
 
   useEffect(() => {

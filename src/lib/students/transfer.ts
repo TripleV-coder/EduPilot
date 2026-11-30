@@ -12,7 +12,7 @@ import { logger } from "@/lib/utils/logger";
 import { createAuditLog } from "@/lib/security/audit-log";
 
 export class TransferError extends Error {
-  constructor(message: string, readonly status: 400 | 403 | 404 = 400) {
+  constructor(message: string, readonly status: 400 | 403 | 404 | 409 = 400) {
     super(message);
   }
 }
@@ -94,6 +94,18 @@ export async function transferStudent(input: TransferInput): Promise<TransferRes
   const currentEnrollment = student.enrollments[0] ?? null;
   const previousSchoolId = student.schoolId;
 
+  // De l'argent en route vers l'école d'origine : la confirmation tardive
+  // serait refusée (élève et frais de deux écoles), la famille paierait pour rien.
+  const inFlight = await prisma.payment.count({
+    where: { studentId: student.id, status: "PENDING", deletedAt: null, fee: { schoolId: previousSchoolId } },
+  });
+  if (inFlight > 0) {
+    throw new TransferError(
+      "Un paiement en ligne est encore en attente pour cet élève dans son établissement actuel. Attendez sa confirmation ou son échec avant le transfert.",
+      409,
+    );
+  }
+
   const enrollment = await prisma.$transaction(async (tx) => {
     if (currentEnrollment) {
       const closed = await tx.enrollment.updateMany({
@@ -105,8 +117,16 @@ export async function transferStudent(input: TransferInput): Promise<TransferRes
       }
     }
 
-    await tx.studentProfile.update({
+    // La fiche ET le compte : les contrôles d'accès lisent `user.schoolId`
+    // (fiche élève, connexion de l'élève). Sans cela, l'école d'accueil ne
+    // voyait pas l'élève et l'école d'origine le gardait.
+    const profile = await tx.studentProfile.update({
       where: { id: student.id },
+      data: { schoolId: input.targetSchoolId },
+      select: { userId: true },
+    });
+    await tx.user.update({
+      where: { id: profile.userId },
       data: { schoolId: input.targetSchoolId },
     });
 

@@ -7,6 +7,7 @@ import { ensureSchoolAccess } from "@/lib/api/tenant-isolation";
 import { countsInAverage, gradeStatus, toDisplay } from "@/lib/academic/average-engine";
 import { computeClassPeriod } from "@/lib/academic/class-averages";
 import { getPassingGrade } from "@/lib/academic/grading-settings";
+import { bulletinHeldForFamily } from "@/lib/finance/bulletin-hold";
 
 // Types for report card data
 interface SubjectGrade {
@@ -309,6 +310,10 @@ const { searchParams } = new URL(request.url);
     if (session.user.role === "TEACHER" && !(await teacherTeachesStudent(session.user.id, studentId))) {
       return NextResponse.json({ error: "Accès refusé : cet élève n'est pas dans vos classes" }, { status: 403 });
     }
+
+    // Même rétention que GET /api/bulletins : pas de contournement par cette route
+    const held = await bulletinHeldForFamily(session.user.role, studentId, student.schoolId);
+    if (held) return held;
 
     const reportCard = await getReportCardData(studentId, periodId);
     return NextResponse.json(reportCard);

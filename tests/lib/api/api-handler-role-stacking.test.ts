@@ -154,3 +154,52 @@ describe("createApiHandler — cumul des rôles", () => {
     expect((await finance(get(`/api/finance/summary?schoolId=${SCHOOL_B}`), { params: Promise.resolve({}) })).status).toBe(403);
   });
 });
+
+describe("createApiHandler — rôle vu par la route (école active)", () => {
+  const seenRole = createApiHandler(
+    async (_request, { session: s }) => NextResponse.json({ role: s.user.role }),
+    { allowedRoles: ["TEACHER", "DIRECTOR", "SCHOOL_ADMIN"] },
+  );
+
+  it("DIRECTOR à A + TEACHER à B, école active B : la route voit TEACHER", async () => {
+    authMock.mockResolvedValue(
+      session({
+        role: "DIRECTOR",
+        roles: ["DIRECTOR", "TEACHER"],
+        schoolId: SCHOOL_B,
+        accessibleSchoolIds: [SCHOOL_A, SCHOOL_B],
+        schoolIdsByRole: { DIRECTOR: [SCHOOL_A], TEACHER: [SCHOOL_B] },
+      }),
+    );
+    const res = await seenRole(get("/api/grades"), { params: Promise.resolve({}) });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ role: "TEACHER" });
+  });
+
+  it("même compte, école active A : la route voit DIRECTOR", async () => {
+    authMock.mockResolvedValue(
+      session({
+        role: "DIRECTOR",
+        roles: ["DIRECTOR", "TEACHER"],
+        schoolId: SCHOOL_A,
+        accessibleSchoolIds: [SCHOOL_A, SCHOOL_B],
+        schoolIdsByRole: { DIRECTOR: [SCHOOL_A], TEACHER: [SCHOOL_B] },
+      }),
+    );
+    expect(await (await seenRole(get("/api/grades"), { params: Promise.resolve({}) })).json()).toEqual({ role: "DIRECTOR" });
+  });
+
+  it("TEACHER principal + ACCOUNTANT même école, route finance : la route voit ACCOUNTANT", async () => {
+    const financeRole = createApiHandler(
+      async (_request, { session: s }) => NextResponse.json({ role: s.user.role }),
+      { allowedRoles: ["ACCOUNTANT", "DIRECTOR", "SCHOOL_ADMIN"] },
+    );
+    authMock.mockResolvedValue(
+      session({
+        roles: ["TEACHER", "ACCOUNTANT"],
+        schoolIdsByRole: { TEACHER: [SCHOOL_A], ACCOUNTANT: [SCHOOL_A] },
+      }),
+    );
+    expect(await (await financeRole(get(), { params: Promise.resolve({}) })).json()).toEqual({ role: "ACCOUNTANT" });
+  });
+});

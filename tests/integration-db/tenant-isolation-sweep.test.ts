@@ -143,6 +143,8 @@ const ROUTES: SweptRoute[] = [
   { route: "schools/[id]/payment-accounts", load: () => import("@/app/api/schools/[id]/payment-accounts/route"), params: id("school"), target: t("school", "school"), body: () => ({ environment: "SANDBOX", secretKey: "sk_sandbox_pirate", webhookSecret: "wh_pirate" }) },
   { route: "schools/[id]/payment-accounts/[accountId]", load: () => import("@/app/api/schools/[id]/payment-accounts/[accountId]/route"), params: (i) => ({ id: i.school, accountId: i.paymentAccount }), target: t("schoolPaymentAccount", "paymentAccount"), body: () => ({ status: "ACTIVE" }) },
   { route: "students/[id]/balances", load: () => import("@/app/api/students/[id]/balances/route"), params: id("student") },
+  // Transfert inter-sites (2026-11-30) : jamais un élève d'une autre école, la fiche reste intacte
+  { route: "students/[id]/transfer", load: () => import("@/app/api/students/[id]/transfer/route"), params: id("student"), target: t("studentProfile", "student"), body: (i) => ({ targetSchoolId: i.school, targetClassId: i.class, reason: "Piraté" }) },
   { route: "teacher-invitations/[invitationId]", load: () => import("@/app/api/teacher-invitations/[invitationId]/route"), params: (i) => ({ invitationId: i.invitation }), target: t("teacherInvitation", "invitation") },
   { route: "teachers/[id]/membership", load: () => import("@/app/api/teachers/[id]/membership/route"), params: id("teacher"), target: t("teacherProfile", "teacher"), body: () => ({ isActive: false }) },
 ];

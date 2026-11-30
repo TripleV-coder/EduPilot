@@ -37,6 +37,8 @@ vi.mock("@/lib/prisma", () => {
     scholarship: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },
     notification: { create: vi.fn(), createMany: vi.fn() },
+    // Paramètres de l'école : défauts (imputation chronologique)
+    configOption: { findFirst: vi.fn().mockResolvedValue(null) },
     // S6 : école sélectionnée du super-admin vérifiée en base
     school: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id })) },
   };

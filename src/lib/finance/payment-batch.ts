@@ -173,12 +173,8 @@ export async function confirmBatchPayment(params: {
 
     const mismatch = confirmationMismatch(expected, params.receivedAmount, params.receivedCurrency);
     if (mismatch) {
-        for (const line of lines) {
-            await prisma.payment.update({
-                where: { id: line.id },
-                data: { notes: appendNote(line.notes, `À rapprocher (${params.source}) : ${mismatch}.`) },
-            });
-        }
+        // Un webhook rejoué ne doit pas empiler la même note.
+        for (const line of lines) await noteOnce(line.id, `À rapprocher (${params.source}) : ${mismatch}.`);
         logger.warn("Paiement groupé : confirmation refusée, montant ou devise", { reference: params.reference, reason: mismatch, source: params.source });
         return { outcome: "MISMATCH", paymentId: lines[0].id, reason: mismatch };
     }

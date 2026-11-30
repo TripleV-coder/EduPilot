@@ -433,11 +433,11 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                     provider: "FEDAPAY",
                     mode: effectiveMode,
                     ...(effectiveMode === "AMOUNT" ? { amount: freeAmount } : {}),
+                    // Sans choix d'échéance, l'intention seule : le serveur prend la
+                    // plus ancienne sous verrou (une échéance vue à l'écran peut avoir changé).
                     ...(effectiveMode === "NEXT_INSTALLMENT" && mayPick && pickedInstallmentId
                         ? { installmentId: pickedInstallmentId }
-                        : effectiveMode === "NEXT_INSTALLMENT" && options.nextInstallment
-                          ? { installmentId: options.nextInstallment.installmentId }
-                          : {}),
+                        : {}),
                 }),
             });
             const body = (await res.json().catch(() => ({}))) as { paymentUrl?: string; error?: string };

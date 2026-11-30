@@ -67,6 +67,8 @@ vi.mock("@/lib/prisma", () => ({
     grade: { findMany: vi.fn() },
     attendance: { count: vi.fn() },
     behaviorIncident: { count: vi.fn() },
+    // Paramètres de l'école : défauts (bulletin jamais retenu)
+    configOption: { findFirst: vi.fn().mockResolvedValue(null) },
   },
 }));
 

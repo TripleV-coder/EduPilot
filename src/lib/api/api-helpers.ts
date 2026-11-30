@@ -6,7 +6,7 @@
 import { publicBaseUrl } from "@/lib/system/platform";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { Permission, hasPermission, roleSatisfies, rolesSatisfy, roleAppliesAtSchool, effectiveSessionRoles } from "@/lib/rbac/permissions";
+import { Permission, hasPermission, roleSatisfies, rolesSatisfy, roleAppliesAtSchool, effectiveSessionRoles, actingRoleAtSchool } from "@/lib/rbac/permissions";
 import { Prisma } from "@prisma/client";
 import type { UserRole } from "@prisma/client";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
@@ -271,6 +271,61 @@ function denyIfOutsideGrantingSchools(session: Session, options: HandlerOptions)
         }
     }
     return null;
+}
+
+function withActingRole(session: Session | null, options: HandlerOptions): Session | null {
+    if (!session?.user) return session;
+    const acting = actingRoleAtSchool(session.user, getActiveSchoolId(session), {
+        allowedRoles: options.allowedRoles,
+        requiredPermissions: options.requiredPermissions,
+    });
+    if (!acting || acting === session.user.role) return session;
+    return { ...session, user: { ...session.user, role: acting as UserRole } };
+}
+
+/** Compte, sécurité et droits de la personne : jamais coupés par un essai échu. */
+const SUBSCRIPTION_EXEMPT_PREFIXES = ["/api/auth", "/api/user", "/api/me", "/api/push", "/api/notifications", "/api/compliance"];
+
+function isSubscriptionExemptPath(pathname: string): boolean {
+    return SUBSCRIPTION_EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+/**
+ * Après 30 jours d'essai sans souscription ACTIVE : lectures OK, écritures du
+ * personnel refusées. Jamais bloqués : les familles (l'abonné est l'école ;
+ * un parent paie l'école, pas la plateforme) et le compte (mot de passe, 2FA,
+ * RGPD). Contrôle commercial, pas de sécurité : une base injoignable ne
+ * transforme pas chaque écriture en panne.
+ */
+async function subscriptionGate(request: NextRequest, session: Session): Promise<NextResponse | null> {
+    const method = (request.method ?? "").toUpperCase();
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+    const role = session.user.role;
+    if (role === "SUPER_ADMIN" || role === "PARENT" || role === "STUDENT") return null;
+    if (isSubscriptionExemptPath(new URL(request.url).pathname)) return null;
+    const schoolId = getActiveSchoolId(session);
+    if (!schoolId) return null;
+    try {
+        const { default: db } = await import("@/lib/prisma");
+        const school = await db.school.findUnique({
+            where: { id: schoolId },
+            select: { subscriptionStatus: true, trialEndsAt: true },
+        });
+        if (!subscriptionBlocksWrites(school?.subscriptionStatus, school?.trialEndsAt)) return null;
+    } catch (error) {
+        logger.warn("Contrôle d'abonnement indisponible : écriture autorisée", {
+            schoolId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+    }
+    return NextResponse.json(
+        {
+            error: "La période d'essai est terminée. Souscrivez pour continuer à enregistrer des données.",
+            code: "SUBSCRIPTION_BLOCKED",
+        },
+        { status: 402 },
+    );
 }
 
 type RouteContext = { params?: Promise<Record<string, string>> };
@@ -574,37 +629,6 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
                 }
             }
 
-            // ── ESSAI / ABONNEMENT ÉCHU ──
-            // Après 30 jours d'essai sans souscription ACTIVE : lectures OK,
-            // écritures refusées (sauf SUPER_ADMIN, GET/HEAD, webhooks facturation).
-            const method = request.method.toUpperCase();
-            const isWrite = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
-            if (
-                isWrite &&
-                !options.skipSubscriptionCheck &&
-                options.requireAuth !== false &&
-                session?.user &&
-                session.user.role !== "SUPER_ADMIN"
-            ) {
-                const schoolId = getActiveSchoolId(session);
-                if (schoolId) {
-                    const { default: db } = await import("@/lib/prisma");
-                    const school = await db.school.findUnique({
-                        where: { id: schoolId },
-                        select: { subscriptionStatus: true, trialEndsAt: true },
-                    });
-                    if (subscriptionBlocksWrites(school?.subscriptionStatus, school?.trialEndsAt)) {
-                        return NextResponse.json(
-                            {
-                                error: "La période d'essai est terminée. Souscrivez pour continuer à enregistrer des données.",
-                                code: "SUBSCRIPTION_BLOCKED",
-                            },
-                            { status: 402 },
-                        );
-                    }
-                }
-            }
-
             // ── MODULE DÉSACTIVÉ PAR L'ÉTABLISSEMENT (Lot 6, minimisation) ──
             // Un module éteint n'est pas seulement masqué dans la navigation :
             // son API est fermée. Une école sans infirmerie ne détient aucune
@@ -655,6 +679,12 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
                 if (scoped) return scoped;
             }
 
+            // ── ESSAI / ABONNEMENT ÉCHU ── (après les contrôles d'accès : un refus reste un 403)
+            if (options.requireAuth !== false && session?.user && !options.skipSubscriptionCheck) {
+                const blocked = await subscriptionGate(request, session);
+                if (blocked) return blocked;
+            }
+
             // Corps vérifié après les contrôles d'accès : une requête refusée
             // n'est jamais lue.
             const bodyLimit = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
@@ -663,14 +693,18 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
             if (body === "invalid-json") return invalidJson();
             if (body === "unusable-json") return unusableJson();
 
+            // SEC-02 : la route voit le rôle exercé DANS l'école active, jamais
+            // un rôle accordé ailleurs (DIRECTOR à A + TEACHER à B → TEACHER à B).
+            const actingSession = withActingRole(session, options);
+
             // Contexte d'établissement transmis à PostgreSQL pour toute la
             // requête (audit M2) ; sans session, aucun : les tables sensibles
             // restent fermées, sauf contexte système déclaré par la route.
-            const response = await runWithDbContext(dbContextForSession(session), () =>
+            const response = await runWithDbContext(dbContextForSession(actingSession), () =>
                 handler(
                     request,
                     {
-                        session: session as Session,
+                        session: actingSession as Session,
                         params: routeContext?.params ?? Promise.resolve({}),
                     },
                     t,

@@ -86,49 +86,30 @@ export const CANONICAL_PLANS: readonly CanonicalPlanSeed[] = [
     },
 ] as const;
 
-/** Crée ou met à jour les trois plans publics (idempotent). */
+/**
+ * Crée les plans publics manquants, sans jamais modifier un plan existant :
+ * un prix réglé dans la console root n'est pas écrasé. Sûr en concurrence
+ * (code unique, doublons ignorés).
+ */
 export async function ensureCanonicalPlans(): Promise<number> {
-    let touched = 0;
-    for (const plan of CANONICAL_PLANS) {
-        const existing = await prisma.subscriptionPlan.findUnique({ where: { code: plan.code } });
-        if (existing) {
-            await prisma.subscriptionPlan.update({
-                where: { code: plan.code },
-                data: {
-                    name: plan.name,
-                    description: plan.description,
-                    maxStudents: plan.maxStudents,
-                    maxTeachers: plan.maxTeachers,
-                    maxStorageGB: plan.maxStorageGB,
-                    features: [...plan.features],
-                    priceMonthly: plan.priceMonthly,
-                    priceYearly: plan.priceYearly,
-                    isFeatured: plan.isFeatured,
-                    priceOnRequest: plan.priceOnRequest,
-                    isActive: true,
-                },
-            });
-        } else {
-            await prisma.subscriptionPlan.create({
-                data: {
-                    code: plan.code,
-                    name: plan.name,
-                    description: plan.description,
-                    maxStudents: plan.maxStudents,
-                    maxTeachers: plan.maxTeachers,
-                    maxStorageGB: plan.maxStorageGB,
-                    features: [...plan.features],
-                    priceMonthly: plan.priceMonthly,
-                    priceYearly: plan.priceYearly,
-                    isFeatured: plan.isFeatured,
-                    priceOnRequest: plan.priceOnRequest,
-                    isActive: true,
-                },
-            });
-        }
-        touched += 1;
-    }
-    return touched;
+    const result = await prisma.subscriptionPlan.createMany({
+        data: CANONICAL_PLANS.map((plan) => ({
+            code: plan.code,
+            name: plan.name,
+            description: plan.description,
+            maxStudents: plan.maxStudents,
+            maxTeachers: plan.maxTeachers,
+            maxStorageGB: plan.maxStorageGB,
+            features: [...plan.features],
+            priceMonthly: plan.priceMonthly,
+            priceYearly: plan.priceYearly,
+            isFeatured: plan.isFeatured,
+            priceOnRequest: plan.priceOnRequest,
+            isActive: true,
+        })),
+        skipDuplicates: true,
+    });
+    return result.count;
 }
 
 export function trialEndsAtFrom(start: Date = new Date()): Date {

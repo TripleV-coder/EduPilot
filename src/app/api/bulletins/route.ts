@@ -8,8 +8,7 @@ import { getGradingSettings, mentionFor } from "@/lib/academic/grading-settings"
 import { logger } from "@/lib/utils/logger";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { roleSatisfies } from "@/lib/rbac/permissions";
-import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
-import { computeStudentBalances } from "@/lib/finance/expected-fees";
+import { bulletinHeldForFamily } from "@/lib/finance/bulletin-hold";
 
 export const GET = createApiHandler(
   async (request, context) => {
@@ -111,24 +110,9 @@ const { searchParams } = new URL(request.url);
       return NextResponse.json({ error: "Inscription non trouvée" }, { status: 404 });
     }
 
-    // Opt-in commercial (défaut OFF = notes MESTFP 2017/2025) : seulement frais obligatoires
-    const schoolParams = await getSchoolParameters(student.schoolId);
-    if (schoolParams.finance.holdBulletinIfUnpaid === 1) {
-      const balances = await computeStudentBalances(studentId);
-      const unpaid = balances
-        .filter((row) => row.isRequired)
-        .reduce((sum, row) => sum + Math.max(0, row.remaining), 0);
-      if (unpaid > 0) {
-        return NextResponse.json(
-          {
-            error: "Bulletin non délivré : un reste à payer obligatoire est enregistré pour cet élève.",
-            code: "BULLETIN_HELD_UNPAID",
-            unpaid,
-          },
-          { status: 402 },
-        );
-      }
-    }
+    // Opt-in commercial (défaut OFF = notes MESTFP 2017/2025)
+    const held = await bulletinHeldForFamily(userRole, studentId, student.schoolId);
+    if (held) return held;
 
     // Get period info + previous period (same year, sequence - 1)
     const period = await prisma.period.findUnique({

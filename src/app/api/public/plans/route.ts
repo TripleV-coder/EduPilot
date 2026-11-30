@@ -28,13 +28,16 @@ const PUBLIC_SELECT = {
  */
 export const GET = createApiHandler(
     async () => {
-        // BIZ-01 : la grille publique est toujours présente (idempotent).
-        await ensureCanonicalPlans();
-        const plans = await prisma.subscriptionPlan.findMany({
-            where: { isActive: true },
-            select: PUBLIC_SELECT,
-            orderBy: [{ priceOnRequest: "asc" }, { priceYearly: "asc" }],
-        });
+        const load = () =>
+            prisma.subscriptionPlan.findMany({
+                where: { isActive: true },
+                select: PUBLIC_SELECT,
+                orderBy: [{ priceOnRequest: "asc" }, { priceYearly: "asc" }],
+            });
+        let plans = await load();
+        // Route publique : écrire seulement si la grille est vide (première
+        // installation), jamais à chaque visite ni par-dessus la console root.
+        if (plans.length === 0 && (await ensureCanonicalPlans()) > 0) plans = await load();
 
         const data = plans.map((plan) => ({
             ...plan,

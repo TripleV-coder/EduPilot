@@ -68,18 +68,6 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
       );
     }
 
-    const schoolParams = await getSchoolParameters(classRecord.schoolId);
-    const bySlot = schoolParams.attendance.attendanceBySlot === 1;
-    const timeSlot = bySlot
-      ? (parsed.data.timeSlot === "AFTERNOON" ? "AFTERNOON" : "MORNING")
-      : null;
-    if (bySlot && parsed.data.timeSlot == null) {
-      return NextResponse.json(
-        { error: "Créneau requis (matin ou après-midi).", code: "TIME_SLOT_REQUIRED" },
-        { status: 400 },
-      );
-    }
-
     const yearLock = await guardAttendanceDateWritable(classRecord.schoolId, new Date(date));
     if (yearLock) return yearLock;
 
@@ -111,6 +99,17 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
       );
     }
 
+    // Créneau lu après les contrôles d'accès : un refus reste un refus.
+    const schoolParams = await getSchoolParameters(classRecord.schoolId);
+    const bySlot = schoolParams.attendance.attendanceBySlot === 1;
+    if (bySlot && parsed.data.timeSlot == null) {
+      return NextResponse.json(
+        { error: "Créneau requis (matin ou après-midi).", code: "TIME_SLOT_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    const timeSlot = bySlot ? (parsed.data.timeSlot === "AFTERNOON" ? "AFTERNOON" : "MORNING") : null;
+
     // Create or update attendance records
     // Compound unique includes nullable timeSlot, so we use findFirst + create/update
     // Élèves qui DEVIENNENT absents ou en retard : seuls eux déclenchent un
@@ -118,6 +117,9 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
     const becameAbsent: AbsenceChange[] = [];
     const results = await prisma.$transaction(
       async (tx) => {
+        // L'unicité (élève, classe, date, créneau) ne tient pas en base quand le
+        // créneau est NULL : deux appels simultanés créaient des doublons.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${classId}:${date}:${timeSlot ?? "DAY"}`}))`;
         const ops = [];
         for (const record of records) {
           const existing = await tx.attendance.findFirst({

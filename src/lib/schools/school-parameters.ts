@@ -180,7 +180,7 @@ export const PARAMETER_SECTIONS = [
                 0,
                 1,
                 0,
-                "Désactivé par défaut (notes de service MESTFP 2017/2025 : ne pas retenir documents pour impayé). Si activé, le bulletin n'est délivré que si le reste à payer obligatoire est nul — pratique commerciale privée, hors recommandation officielle.",
+                "Désactivé par défaut (notes de service MESTFP 2017/2025 : ne pas retenir documents pour impayé). Si activé, le bulletin n'est remis au parent et à l'élève que si le reste à payer obligatoire est nul ; la direction et les enseignants le voient toujours — pratique commerciale privée, hors recommandation officielle.",
             ),
             p(
                 "parentMayPickInstallment",

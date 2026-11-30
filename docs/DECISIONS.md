@@ -109,8 +109,10 @@
 | **CM2 → 6ᵉ** | Chaîne officielle `nextBeninGrade` si la séquence Prisma ne trouve pas le niveau suivant dans la même école ; sinon diplôme primaire + transfert réseau | `lib/benin/levels.ts`, `promotion.ts` |
 | **DS1 / DS2** | Types `DS1`/`DS2` (catégorie DEVOIR) ; formule matière inchangée (MI + D1 + D2) ÷ 3 ; moyenne annuelle = (S1+S2)/2 ou (T1+T2+T3)/3 — **pas** (S1+2·S2)/3 | `average-engine.ts`, seed |
 | **Appel par créneau** | Défaut **ON** (matin / après-midi) — régime discontinu primaire | `attendanceBySlot=1`, bulk + UI |
-| **Bulletin si impayé** | Défaut **OFF** (notes MESTFP 2017/2025) ; opt-in commercial `holdBulletinIfUnpaid=1` | `bulletins/route.ts` |
+| **Bulletin si impayé** | Défaut **OFF** (notes MESTFP 2017/2025) ; opt-in commercial `holdBulletinIfUnpaid=1`. Retenir = ne pas **remettre à la famille** (parent, élève) ; direction et enseignants le voient toujours. Frais obligatoires seulement. Même règle sur toutes les routes de bulletin | `lib/finance/bulletin-hold.ts` |
 | **Choix d'échéance parent** | Défaut **OFF** (chronologique) ; opt-in `parentMayPickInstallment` | initiate + pay + espace parent |
-| **Essai 30 j** | Écritures bloquées si essai échu / PAST_DUE / CANCELED (`SUBSCRIPTION_BLOCKED`) | `createApiHandler` |
-| **UI transfert** | Bouton *Transférer* sur fiche élève ; même `organizationId` obligatoire | `student-transfer-dialog.tsx`, `transfer.ts` |
+| **Essai 30 j** | Écritures **du personnel** bloquées si essai échu / PAST_DUE / CANCELED (`SUBSCRIPTION_BLOCKED`), après les contrôles d'accès. Jamais bloqués : parents et élèves (un parent paie l'école, pas la plateforme), compte et droits (mot de passe, 2FA, RGPD, notifications). Base injoignable → écriture autorisée (contrôle commercial) | `createApiHandler` |
+| **Rôle exercé** | Avec plusieurs rôles, la route voit le rôle accordé **dans l'école active** (DIRECTOR à A + TEACHER à B → TEACHER à B), de préférence celui qui ouvre la route | `actingRoleAtSchool`, `createApiHandler` |
+| **UI transfert** | Bouton *Transférer* sur fiche élève ; même `organizationId` obligatoire ; fiche **et** compte basculés ; refus tant qu'un paiement en ligne vers l'école d'origine est en attente | `student-transfer-dialog.tsx`, `transfer.ts` |
+| **Grille publique** | Créée seulement si la table est vide ; jamais d'écriture par-dessus un prix réglé dans la console root | `ensureCanonicalPlans`, `public/plans` |
 | **Types DS à la création** | DS1 / DS2 / COMP / IE créés au provisioning d'une école | `provisioning.ts` |

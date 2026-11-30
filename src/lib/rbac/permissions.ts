@@ -596,6 +596,41 @@ export function effectiveSessionRoles(user: {
   return assignedRoles(user);
 }
 
+/**
+ * Rôle que la route doit voir dans `session.user.role` pour l'école active.
+ *
+ * Les routes décident d'après ce rôle (filtre enseignant, périmètre parent…).
+ * Un DIRECTOR de l'école A qui enseigne à l'école B ne doit jamais agir en
+ * directeur à l'école B : seul un rôle accordé DANS l'école active compte,
+ * de préférence celui qui ouvre la route.
+ */
+export function actingRoleAtSchool(
+  user: {
+    role?: string | null;
+    roles?: string[] | null;
+    schoolIdsByRole?: Record<string, string[]> | null | undefined;
+  } | null | undefined,
+  activeSchoolId: string | null | undefined,
+  gate: { allowedRoles?: readonly string[]; requiredPermissions?: readonly Permission[] } = {},
+): string | null {
+  if (!user?.role) return null;
+  const byRole = user.schoolIdsByRole;
+  if (!byRole || user.role === "SUPER_ADMIN") return user.role;
+  const here = effectiveSessionRoles(user).filter((role) => roleAppliesAtSchool(role, activeSchoolId, byRole));
+  const opening = here.filter(
+    (role) =>
+      (!gate.allowedRoles?.length || roleSatisfies(role, gate.allowedRoles)) &&
+      (!gate.requiredPermissions?.length ||
+        gate.requiredPermissions.every((perm) => hasPermission(role as UserRole, perm))),
+  );
+  const pool = opening.length > 0 ? opening : here;
+  if (pool.length === 0) return user.role;
+  if (pool.includes(user.role)) return user.role;
+  return [...pool].sort(
+    (a, b) => (roleHierarchy[b as UserRole] ?? 0) - (roleHierarchy[a as UserRole] ?? 0),
+  )[0];
+}
+
 // ============================================
 // ROLE HIERARCHY (for inheritance)
 // ============================================
