@@ -105,7 +105,7 @@ export async function getFeeBalance(db: Db, studentId: string, feeId: string): P
 // ─────────────────────────── Confirmation ───────────────────────────
 
 export type ConfirmOutcome =
-    | { outcome: "CONFIRMED"; paymentId: string; overpaid: number }
+    | { outcome: "CONFIRMED"; paymentId: string; overpaid: number; confirmedCount?: number }
     | { outcome: "ALREADY_PROCESSED"; paymentId: string }
     | { outcome: "MISMATCH"; paymentId: string; reason: string }
     /** Plan incohérent : validation annulée en bloc, le paiement reste dans son état. */
@@ -452,8 +452,24 @@ export async function failOnlinePayment(
         },
         data: { status: "CANCELLED", cancellationSource: "PROVIDER" },
     });
-    if (result.count > 0) logger.info("Paiement en ligne annulé par le fournisseur", { reference, source });
-    return result.count;
+    if (result.count > 0) {
+        logger.info("Paiement en ligne annulé par le fournisseur", { reference, source });
+        return result.count;
+    }
+    // FIN-05 : la référence marchande d'un groupe est batchReference, pas reference.
+    const batch = await prisma.payment.updateMany({
+        where: {
+            batchReference: reference,
+            provider: binding.provider,
+            paymentAccountId: binding.paymentAccountId,
+            status: { in: ["PENDING", "EXPIRED"] satisfies PaymentStatus[] },
+            deletedAt: null,
+            refundOfId: null,
+        },
+        data: { status: "CANCELLED", cancellationSource: "PROVIDER" },
+    });
+    if (batch.count > 0) logger.info("Paiement groupé annulé par le fournisseur", { reference, source, count: batch.count });
+    return batch.count;
 }
 
 export type WebhookProvider = "FLUTTERWAVE" | "PAYSTACK";

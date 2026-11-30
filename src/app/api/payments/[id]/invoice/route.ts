@@ -3,9 +3,12 @@ import prisma from "@/lib/prisma";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import QRCode from "qrcode";
 import { canAccessSchool } from "@/lib/api/tenant-isolation";
 import { logger } from "@/lib/utils/logger";
 import { getFeeBalance } from "@/lib/finance/online-payments";
+import { receiptToken } from "@/lib/finance/receipt-verification";
+import { publicBaseUrl } from "@/lib/system/platform";
 
 interface JsPdfWithAutoTable extends jsPDF {
   lastAutoTable: { finalY: number };
@@ -145,6 +148,24 @@ export const GET = createApiHandler(async (request, context) => {
     );
     if (payment.reference) {
       doc.text(`Référence: ${payment.reference}`, 20, 77);
+    }
+
+    const base = publicBaseUrl();
+    const token = receiptToken(payment.id);
+    if (base && token) {
+      try {
+        const qr = await QRCode.toDataURL(`${base}/verifier-recu/${encodeURIComponent(token)}`, {
+          margin: 0,
+          width: 256,
+          errorCorrectionLevel: "M",
+        });
+        doc.addImage(qr, "PNG", 166, 48, 22, 22);
+        doc.setFontSize(7);
+        doc.text("Vérifier", 177, 73, { align: "center" });
+        doc.setFontSize(10);
+      } catch (qrError) {
+        logger.warn("QR du reçu non généré", { paymentId: payment.id, error: qrError instanceof Error ? qrError.message : String(qrError) });
+      }
     }
 
     doc.setFillColor(240, 240, 240);

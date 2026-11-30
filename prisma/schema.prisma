@@ -101,6 +101,8 @@ model School {
   planId                     String?
   parentSchoolId             String?
   subscriptionStatus         SubscriptionStatus?         @default(TRIAL)
+  /// Fin de l'essai gratuit (BIZ-01). Posé à la création (= +30 jours).
+  trialEndsAt                DateTime?
   academicConfig             AcademicConfig?
   academicYears              AcademicYear[]
   announcements              Announcement[]
@@ -946,6 +948,10 @@ model Payment {
   /// Posé à l'initiation, jamais modifié (garde-fou en base). Null pour un
   /// paiement manuel ou un paiement en ligne antérieur à S7 (compte global).
   paymentAccountId      String?
+  /// Référence marchande commune à plusieurs lignes d'un même Mobile Money
+  /// (FIN-05). Null pour un paiement seul. Non unique : chaque ligne garde
+  /// sa propre `reference`.
+  batchReference        String?
   /// Remboursement : écriture d'extourne, montant NÉGATIF, liée au paiement
   /// remboursé. Tous les totaux (encaissé, reste à payer, statistiques) sont
   /// ainsi nets sans traitement particulier ; l'échéancier déduit chaque
@@ -965,6 +971,7 @@ model Payment {
 
   @@index([studentId, feeId])
   @@index([paymentAccountId])
+  @@index([batchReference])
   @@index([refundOfId])
   @@index([reference])
   @@index([status])

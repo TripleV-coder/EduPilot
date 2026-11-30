@@ -27,6 +27,7 @@ Un frais déjà payé par au moins une famille **ne peut pas être supprimé** :
 - Le montant ne peut pas dépasser le **reste à payer** de ce frais.
 - Chaque paiement reçoit une **référence**.
 - Un **reçu** en PDF peut être téléchargé.
+- Un reçu **confirmé** porte un **code QR**. La page ouverte en le scannant indique l'établissement, le frais, le montant, la date et la référence. Elle n'indique **ni le nom, ni la classe, ni le matricule, ni le téléphone** de l'élève.
 
 Un paiement passe par ces états :
 
@@ -39,8 +40,9 @@ Un paiement passe par ces états :
 | Expiré · à rapprocher | demande de paiement en ligne jamais transmise au fournisseur : rien n'a été prélevé, à rapprocher si besoin |
 
 ## 9.3 Payer en ligne par Mobile Money ✅
-Le parent paie depuis *Paiements* (*Scolarité et paiements*), **enfant par enfant**.
-- **Un seul enfant** : sa situation s'affiche directement. **Plusieurs enfants** : on choisit l'enfant ; chacun garde son école, ses frais et son reste à payer. Rien n'est additionné entre enfants, même dans deux écoles différentes.
+Le parent paie depuis *Paiements* (*Scolarité et paiements*).
+- **Un seul enfant** : sa situation s'affiche directement. **Plusieurs enfants** : on choisit l'enfant ; chacun garde son école, ses frais et son reste à payer. Les montants de deux écoles ne sont jamais additionnés.
+- **Plusieurs enfants dans la même école**, chacun avec un reste payable : on peut tout régler en **un seul** paiement Mobile Money. L'application recalcule chaque solde et répartit la somme, un montant par enfant et par frais. L'argent arrive sur le compte de cette école seulement. Un enfant d'une autre école se règle à part.
 - Pour chaque frais de l'année : montant, déjà payé (confirmé), en attente de confirmation, reste à payer, et les **échéances** s'il existe un échéancier. Seuls les frais qui concernent l'enfant apparaissent : son année, son niveau, et les frais facultatifs auxquels il est inscrit.
 - Trois façons de payer, selon ce qui existe vraiment :
   - **la prochaine échéance** (seulement la plus ancienne non réglée, si un échéancier existe) ;
