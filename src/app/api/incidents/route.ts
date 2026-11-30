@@ -104,6 +104,8 @@ export const GET = createApiHandler(
       );
     }
   },
+  // STAFF = vie scolaire (incidents inclus). ACCOUNTANT = finance seule : exclu.
+  { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "TEACHER", "STAFF", "PARENT", "STUDENT"] },
 );
 
 /**

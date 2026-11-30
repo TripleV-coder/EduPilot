@@ -111,6 +111,9 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
     const [selectedDate, setSelectedDate] = useState(
         initial?.date ?? new Date().toISOString().split("T")[0]
     );
+    /** Créneau matin/après-midi (appel discontinu béninois). */
+    const [timeSlot, setTimeSlot] = useState<"MORNING" | "AFTERNOON">("MORNING");
+    const [attendanceBySlot, setAttendanceBySlot] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [saving, setSaving] = useState(false);
     const [isFetchingData, setIsFetchingData] = useState(
@@ -124,7 +127,9 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
         Record<string, AttendanceRecord>
     >(initial?.records ?? {});
     const [orderedStudentIds, setOrderedStudentIds] = useState<string[]>(initial?.orderedIds ?? []);
-    const skipRosterFetch = useRef(initial?.rosterReady ? `${initial.selectedClassId}|${initial.date}` : "");
+    const skipRosterFetch = useRef(
+        initial?.rosterReady ? `${initial.selectedClassId}|${initial.date}|MORNING` : "",
+    );
 
     // Enseignant : ses classes seulement (la seule est alors ouverte d'office)
     const { data: classesData, error: loadError, mutate: reloadPage } = useSWR(
@@ -149,7 +154,7 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
 
     useEffect(() => {
         if (!selectedClassId || !selectedDate) return;
-        if (skipRosterFetch.current === `${selectedClassId}|${selectedDate}`) {
+        if (skipRosterFetch.current === `${selectedClassId}|${selectedDate}|${timeSlot}`) {
             skipRosterFetch.current = "";
             return;
         }
@@ -157,17 +162,24 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
         const fetchData = async () => {
             setIsFetchingData(true);
             try {
+                const slotQuery = `&timeSlot=${timeSlot}`;
                 const [studentsList, attRes] = await Promise.all([
                     fetchStudentList<RawStudent>(`classId=${selectedClassId}&limit=1000`),
                     fetch(
-                        `/api/attendance/bulk?classId=${selectedClassId}&date=${selectedDate}`
+                        `/api/attendance/bulk?classId=${selectedClassId}&date=${selectedDate}${slotQuery}`
                     ),
                 ]);
 
-                const existingRecords: { studentId: string; status: string; reason?: string }[] = attRes.ok
-                    ? await attRes.json()
-                    : [];
-                const built = buildRollCall(studentsList, Array.isArray(existingRecords) ? existingRecords : []);
+                const payload = attRes.ok ? await attRes.json() : null;
+                const existingRecords: { studentId: string; status: string; reason?: string }[] = Array.isArray(payload)
+                    ? payload
+                    : Array.isArray(payload?.records)
+                      ? payload.records
+                      : [];
+                if (payload && typeof payload === "object" && !Array.isArray(payload) && typeof payload.attendanceBySlot === "boolean") {
+                    setAttendanceBySlot(payload.attendanceBySlot);
+                }
+                const built = buildRollCall(studentsList, existingRecords);
 
                 setAttendanceData(built.records);
                 setInitialAttendanceData(built.records);
@@ -184,7 +196,7 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
             }
         };
         fetchData();
-    }, [selectedClassId, selectedDate]);
+    }, [selectedClassId, selectedDate, timeSlot]);
 
     const handleStatusChange = (studentId: string, status: AttendanceStatus) => {
         setAttendanceData((prev) => ({
@@ -202,7 +214,12 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
                 notes: rec.notes,
             }));
 
-            const payload: AttendancePayload = { classId: selectedClassId, date: selectedDate, records };
+            const payload: AttendancePayload = {
+                classId: selectedClassId,
+                date: selectedDate,
+                ...(attendanceBySlot ? { timeSlot } : { timeSlot: null }),
+                records,
+            };
             // OFF-01 : sans réseau, l'appel est gardé sur l'appareil et part au retour du réseau
             const keepOffline = async () => {
                 const className = classes.find((c) => c.id === selectedClassId)?.name ?? "classe";
@@ -368,6 +385,20 @@ function RollCallPage({ initial }: { initial: RollCallInitial | null }) {
                                 value={selectedDate}
                                 onChange={setSelectedDate}
                             />
+                            {attendanceBySlot ? (
+                                <FieldSelect
+                                    label="Créneau"
+                                    value={timeSlot}
+                                    onChange={(value) =>
+                                        setTimeSlot(value === "AFTERNOON" ? "AFTERNOON" : "MORNING")
+                                    }
+                                    placeholder="Matin ou après-midi…"
+                                    options={[
+                                        { value: "MORNING", label: "Matin" },
+                                        { value: "AFTERNOON", label: "Après-midi" },
+                                    ]}
+                                />
+                            ) : null}
                             <StatsStrip stats={stats} total={totalCount} />
                         </div>
                     </div>

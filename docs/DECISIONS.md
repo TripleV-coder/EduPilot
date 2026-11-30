@@ -96,10 +96,21 @@
 
 ## 9. Décisions encore ouvertes (à trancher par le propriétaire)
 
-- Périmètre exact du rôle **STAFF** ; la comptabilité voit-elle les incidents ?
-- Un **parent avec des enfants dans deux établissements** (session limitée à une école) : choix d'architecture.
-- Connexion par téléphone ou SMS ; transferts entre sites ; passage CM2 → 6e ; règles DS1/DS2.
-- **Gabarit EducMaster** officiel (INT-01b) : à obtenir d'une école pilote ou du MESTFP.
+- **Gabarit EducMaster** officiel (INT-01b) : à obtenir d'une école pilote ou du MESTFP — **seul reste ouvert** pour clôturer l'app.
 
-Les réglages suivants sont **configurables par école** (paramètres de l'établissement), défauts = comportement historique :
-appel par créneau (`attendanceBySlot`), bulletin retenu si impayé (`holdBulletinIfUnpaid`), choix d'échéance par le parent (`parentMayPickInstallment`). La moyenne annuelle pondérée (S1 + 2·S2) ÷ 3 existe déjà dans les formules de notation.
+## 9bis. Tranché le 2026-11-30 (alignement Bénin)
+
+| Décision | Règle | Où |
+|---|---|---|
+| **STAFF** | Vie scolaire : présences, incidents, cantine, etc. **ACCOUNTANT** = finance seule, **pas** d'incidents (GET `/api/incidents` borné) | Matrice RBAC + `incidents/route.ts` |
+| **Parent multi-écoles** | Une session, plusieurs enfants : finance déjà multi-école ; bulletins via `canAccessSchool` (écoles des enfants), pas seulement l'école active | `bulletins/route.ts`, `school-access.ts` |
+| **Connexion** | E-mail + mot de passe (+ TOTP). Le téléphone sert aux **SMS / MoMo / codes parent**, pas au login V1 | `auth/config.ts`, notifications SMS |
+| **Transferts entre sites** | `POST /api/students/[id]/transfer` : ACTIVE → TRANSFERRED, nouvelle inscription, fiche basculée | `lib/students/transfer.ts` |
+| **CM2 → 6ᵉ** | Chaîne officielle `nextBeninGrade` si la séquence Prisma ne trouve pas le niveau suivant dans la même école ; sinon diplôme primaire + transfert réseau | `lib/benin/levels.ts`, `promotion.ts` |
+| **DS1 / DS2** | Types `DS1`/`DS2` (catégorie DEVOIR) ; formule matière inchangée (MI + D1 + D2) ÷ 3 ; moyenne annuelle = (S1+S2)/2 ou (T1+T2+T3)/3 — **pas** (S1+2·S2)/3 | `average-engine.ts`, seed |
+| **Appel par créneau** | Défaut **ON** (matin / après-midi) — régime discontinu primaire | `attendanceBySlot=1`, bulk + UI |
+| **Bulletin si impayé** | Défaut **OFF** (notes MESTFP 2017/2025) ; opt-in commercial `holdBulletinIfUnpaid=1` | `bulletins/route.ts` |
+| **Choix d'échéance parent** | Défaut **OFF** (chronologique) ; opt-in `parentMayPickInstallment` | initiate + pay + espace parent |
+| **Essai 30 j** | Écritures bloquées si essai échu / PAST_DUE / CANCELED (`SUBSCRIPTION_BLOCKED`) | `createApiHandler` |
+| **UI transfert** | Bouton *Transférer* sur fiche élève ; même `organizationId` obligatoire | `student-transfer-dialog.tsx`, `transfer.ts` |
+| **Types DS à la création** | DS1 / DS2 / COMP / IE créés au provisioning d'une école | `provisioning.ts` |

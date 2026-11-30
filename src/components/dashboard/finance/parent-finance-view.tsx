@@ -359,14 +359,21 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
     const { options } = fee;
     const defaultMode: PaymentIntent = options.nextInstallment ? "NEXT_INSTALLMENT" : options.fullBalance ? "FULL_BALANCE" : "AMOUNT";
     const [mode, setMode] = React.useState<PaymentIntent>(defaultMode);
+    const [pickedInstallmentId, setPickedInstallmentId] = React.useState<string | null>(
+        options.nextInstallment?.installmentId ?? null,
+    );
     const [amountText, setAmountText] = React.useState("");
     const [state, setState] = React.useState<PayState>({ kind: "idle" });
     const inFlight = React.useRef(false);
     const fieldId = React.useId();
+    const mayPick = options.mayPickInstallment === true;
+    const openInstallments = (fee.installments ?? []).filter((row) => row.outstanding > 0 && row.payable);
 
     // Option devenue indisponible après une relecture (paiement en attente…) : retour au montant libre
     const effectiveMode: PaymentIntent =
-        (mode === "NEXT_INSTALLMENT" && !options.nextInstallment) || (mode === "FULL_BALANCE" && !options.fullBalance) ? "AMOUNT" : mode;
+        (mode === "NEXT_INSTALLMENT" && !options.nextInstallment && !mayPick) || (mode === "FULL_BALANCE" && !options.fullBalance)
+            ? "AMOUNT"
+            : mode;
 
     // Retour arrière depuis le fournisseur : le bouton redevient utilisable, le serveur refusera tout doublon
     React.useEffect(() => {
@@ -390,10 +397,16 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
               : freeAmount > options.maxAmount
                 ? `Le montant payable maintenant est au plus ${formatFcfa(options.maxAmount)}.`
                 : null;
+    const pickedRow =
+        mayPick && pickedInstallmentId
+            ? openInstallments.find((row) => row.id === pickedInstallmentId) ?? null
+            : null;
     // Montant annoncé sur le bouton : seulement s'il est payable tel quel
     const shownAmount =
         effectiveMode === "NEXT_INSTALLMENT"
-            ? options.nextInstallment?.amount ?? 0
+            ? mayPick && pickedRow
+                ? Math.min(pickedRow.outstanding, options.maxAmount)
+                : (options.nextInstallment?.amount ?? 0)
             : effectiveMode === "FULL_BALANCE"
               ? options.fullBalance ?? 0
               : freeError
@@ -420,6 +433,11 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                     provider: "FEDAPAY",
                     mode: effectiveMode,
                     ...(effectiveMode === "AMOUNT" ? { amount: freeAmount } : {}),
+                    ...(effectiveMode === "NEXT_INSTALLMENT" && mayPick && pickedInstallmentId
+                        ? { installmentId: pickedInstallmentId }
+                        : effectiveMode === "NEXT_INSTALLMENT" && options.nextInstallment
+                          ? { installmentId: options.nextInstallment.installmentId }
+                          : {}),
                 }),
             });
             const body = (await res.json().catch(() => ({}))) as { paymentUrl?: string; error?: string };
@@ -533,7 +551,24 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                                 </p>
                             ) : null}
                             <div className="grid gap-2 text-sm">
-                                {options.nextInstallment ? (
+                                {mayPick && openInstallments.length > 0 ? (
+                                    openInstallments.map((row) => (
+                                        <label key={row.id} className="flex items-center gap-2">
+                                            <input
+                                                type="radio"
+                                                name={radioName}
+                                                checked={
+                                                    effectiveMode === "NEXT_INSTALLMENT" && pickedInstallmentId === row.id
+                                                }
+                                                onChange={() => {
+                                                    setMode("NEXT_INSTALLMENT");
+                                                    setPickedInstallmentId(row.id);
+                                                }}
+                                            />
+                                            Échéance du {formatDate(row.dueDate)} : {formatFcfa(row.outstanding)}
+                                        </label>
+                                    ))
+                                ) : options.nextInstallment ? (
                                     <label className="flex items-center gap-2">
                                         <input
                                             type="radio"
@@ -541,7 +576,8 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                                             checked={effectiveMode === "NEXT_INSTALLMENT"}
                                             onChange={() => setMode("NEXT_INSTALLMENT")}
                                         />
-                                        Échéance du {formatDate(options.nextInstallment.dueDate)} : {formatFcfa(options.nextInstallment.amount)}
+                                        Échéance du {formatDate(options.nextInstallment.dueDate)} :{" "}
+                                        {formatFcfa(options.nextInstallment.amount)}
                                     </label>
                                 ) : null}
                                 {options.fullBalance ? (

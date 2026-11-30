@@ -25,6 +25,7 @@ import { ServiceUnavailableError, serviceUnavailableResponse } from "@/lib/resil
 import { runWithDbContext } from "@/lib/db/db-context";
 import { dbContextForSession } from "@/lib/db/session-db-context";
 import { recordError, serverErrorReport } from "@/lib/monitoring/error-journal";
+import { subscriptionBlocksWrites } from "@/lib/billing/canonical-plans";
 
 // ============================================
 // CUID VALIDATION
@@ -238,6 +239,8 @@ interface HandlerOptions {
     rateLimitCount?: number;
     /** Taille maximale du corps de requête (octets) ; défaut DEFAULT_MAX_BODY_BYTES. */
     maxBodyBytes?: number;
+    /** Ne pas bloquer les écritures quand l'essai / l'abonnement est échu (facturation, webhooks). */
+    skipSubscriptionCheck?: boolean;
 }
 
 type RouteHandler = (
@@ -568,6 +571,37 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
                         { error: maintenance.message, code: "MAINTENANCE" },
                         { status: 503, headers: { "Retry-After": "120" } }
                     );
+                }
+            }
+
+            // ── ESSAI / ABONNEMENT ÉCHU ──
+            // Après 30 jours d'essai sans souscription ACTIVE : lectures OK,
+            // écritures refusées (sauf SUPER_ADMIN, GET/HEAD, webhooks facturation).
+            const method = request.method.toUpperCase();
+            const isWrite = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+            if (
+                isWrite &&
+                !options.skipSubscriptionCheck &&
+                options.requireAuth !== false &&
+                session?.user &&
+                session.user.role !== "SUPER_ADMIN"
+            ) {
+                const schoolId = getActiveSchoolId(session);
+                if (schoolId) {
+                    const { default: db } = await import("@/lib/prisma");
+                    const school = await db.school.findUnique({
+                        where: { id: schoolId },
+                        select: { subscriptionStatus: true, trialEndsAt: true },
+                    });
+                    if (subscriptionBlocksWrites(school?.subscriptionStatus, school?.trialEndsAt)) {
+                        return NextResponse.json(
+                            {
+                                error: "La période d'essai est terminée. Souscrivez pour continuer à enregistrer des données.",
+                                code: "SUBSCRIPTION_BLOCKED",
+                            },
+                            { status: 402 },
+                        );
+                    }
                 }
             }
 

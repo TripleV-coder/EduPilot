@@ -43,8 +43,5 @@ normalisée (marché ivoirien, cf. Lakoli).
 
 ## Ordre conseillé des prochaines sessions
 
-1. Pousser QA-01 et réparer la CD (OPS-01).
-2. SEC-03, puis FIN-03 et FIN-02 (petits, sûrs, renforcent la promesse n° 1).
-3. FIN-04 dès que le plan de comptes est validé.
-4. OFF-01.
-5. PERF-01 : code livré le 2026-11-30 (premier contenu dans le HTML). Reste la mesure 4G lente. REC-01 et FIN-05 livrés le même jour (migration `batchReference` à appliquer).
+1. **INT-01b — seul chantier produit bloqué** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes.
+2. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.

@@ -187,8 +187,10 @@ export async function seedFoundation(ctx: SeedContext): Promise<void> {
 
     // 6. Evaluation types
     console.log("📋 Création des types d'évaluations...\n");
+    // Arrêté MESTFP 2020 : au moins 2 devoirs surveillés (NPS) + 2 EPE par période
     ctx.evalTypes = await Promise.all([
-        prisma.evaluationType.create({ data: { schoolId: ctx.school1.id, name: "Devoir surveillé", code: "DS", category: "DEVOIR", weight: 1, maxCount: 5 } }),
+        prisma.evaluationType.create({ data: { schoolId: ctx.school1.id, name: "Devoir surveillé 1", code: "DS1", category: "DEVOIR", weight: 1, maxCount: 1 } }),
+        prisma.evaluationType.create({ data: { schoolId: ctx.school1.id, name: "Devoir surveillé 2", code: "DS2", category: "DEVOIR", weight: 1, maxCount: 1 } }),
         prisma.evaluationType.create({ data: { schoolId: ctx.school1.id, name: "Composition", code: "COMP", category: "COMPOSITION", weight: 3, maxCount: 1 } }),
         prisma.evaluationType.create({ data: { schoolId: ctx.school1.id, name: "Interrogation écrite", code: "IE", category: "INTERROGATION", weight: 0.5, maxCount: 8 } }),
         prisma.evaluationType.create({ data: { schoolId: ctx.school1.id, name: "Participation orale", code: "ORAL", category: "INTERROGATION", weight: 0.5, maxCount: 4 } }),

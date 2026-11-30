@@ -6,8 +6,10 @@ import { gradeStatus, toDisplay } from "@/lib/academic/average-engine";
 import { computeClassAnnual, computeClassPeriod, computePromotionRanks } from "@/lib/academic/class-averages";
 import { getGradingSettings, mentionFor } from "@/lib/academic/grading-settings";
 import { logger } from "@/lib/utils/logger";
-import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
+import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { roleSatisfies } from "@/lib/rbac/permissions";
+import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
+import { computeStudentBalances } from "@/lib/finance/expected-fees";
 
 export const GET = createApiHandler(
   async (request, context) => {
@@ -63,12 +65,19 @@ const { searchParams } = new URL(request.url);
     if (!student) {
       return NextResponse.json({ error: "Élève non trouvé" }, { status: 404 });
     }
-    if (session.user.role !== "SUPER_ADMIN" && student.schoolId !== getActiveSchoolId(session)) {
+
+    // Parent multi-écoles : accès via les écoles des enfants (canAccessSchool),
+    // pas seulement l'école active de session. Staff : école active.
+    const userRole = session.user.role;
+    if (userRole === "PARENT" || userRole === "STUDENT") {
+      if (!canAccessSchool(session, student.schoolId)) {
+        return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+      }
+    } else if (session.user.role !== "SUPER_ADMIN" && student.schoolId !== getActiveSchoolId(session)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
     // Vérification d'accès selon le rôle
-    const userRole = session.user.role;
     if (userRole === "STUDENT") {
       // Un élève ne peut accéder qu'à son propre bulletin
       if (student.userId !== session.user.id) {
@@ -100,6 +109,25 @@ const { searchParams } = new URL(request.url);
     const enrollment = student.enrollments[0];
     if (!enrollment) {
       return NextResponse.json({ error: "Inscription non trouvée" }, { status: 404 });
+    }
+
+    // Opt-in commercial (défaut OFF = notes MESTFP 2017/2025) : seulement frais obligatoires
+    const schoolParams = await getSchoolParameters(student.schoolId);
+    if (schoolParams.finance.holdBulletinIfUnpaid === 1) {
+      const balances = await computeStudentBalances(studentId);
+      const unpaid = balances
+        .filter((row) => row.isRequired)
+        .reduce((sum, row) => sum + Math.max(0, row.remaining), 0);
+      if (unpaid > 0) {
+        return NextResponse.json(
+          {
+            error: "Bulletin non délivré : un reste à payer obligatoire est enregistré pour cet élève.",
+            code: "BULLETIN_HELD_UNPAID",
+            unpaid,
+          },
+          { status: 402 },
+        );
+      }
     }
 
     // Get period info + previous period (same year, sequence - 1)

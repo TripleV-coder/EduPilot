@@ -237,6 +237,15 @@ export async function createSchoolWithDefaults(
           },
         },
       },
+      // Arrêté MESTFP : 2 devoirs surveillés / période (DS1, DS2) + IE + composition.
+      evaluationTypes: {
+        create: [
+          { name: "Devoir surveillé 1", code: "DS1", category: "DEVOIR", weight: 1, maxCount: 1 },
+          { name: "Devoir surveillé 2", code: "DS2", category: "DEVOIR", weight: 1, maxCount: 1 },
+          { name: "Composition", code: "COMP", category: "COMPOSITION", weight: 3, maxCount: 1 },
+          { name: "Interrogation écrite", code: "IE", category: "INTERROGATION", weight: 0.5, maxCount: 8 },
+        ],
+      },
     },
     include: {
       academicConfig: true,

@@ -115,9 +115,15 @@ export async function preloadRollCall(
         matricule?: string;
         user?: { firstName?: string | null; lastName?: string | null } | null;
     }>(studentsPayload);
-    const existing = Array.isArray(attendancePayload)
-        ? (attendancePayload as { studentId?: string; status?: string; reason?: string | null }[])
-        : [];
+    const attendanceBody = attendancePayload as
+        | { studentId?: string; status?: string; reason?: string | null }[]
+        | { records?: { studentId?: string; status?: string; reason?: string | null }[] }
+        | null;
+    const existing = Array.isArray(attendanceBody)
+        ? attendanceBody
+        : Array.isArray(attendanceBody?.records)
+          ? attendanceBody.records
+          : [];
     const built = buildRollCall(students, existing);
     return {
         classes,

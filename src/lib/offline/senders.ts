@@ -8,6 +8,8 @@ import { classifyResponse, type OutboxOp, type SendOutcome } from "@/lib/offline
 export interface AttendancePayload {
     classId: string;
     date: string;
+    /** Matin / après-midi si l'école appelle par créneau. */
+    timeSlot?: "MORNING" | "AFTERNOON" | null;
     records: Array<{ studentId: string; status: string; notes?: string }>;
 }
 
