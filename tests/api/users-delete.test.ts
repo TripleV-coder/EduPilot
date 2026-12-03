@@ -173,6 +173,28 @@ describe("POST /api/users/[id]/delete", () => {
     expect(vi.mocked(prisma.user.delete)).toHaveBeenCalledWith({ where: { id: TARGET_ID } });
   });
 
+  it("refuse le HARD d'un élève qui a des paiements ou un historique (409), rien n'est effacé", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: OWNER_ID }));
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(
+      targetUser({
+        role: "STUDENT",
+        studentProfile: {
+          id: cuid("studentp"),
+          enrollments: [{ id: "enr1" }],
+          grades: [],
+          payments: [{ id: "pay1" }],
+        },
+      })
+    );
+    vi.mocked(prisma.auditLog.create).mockResolvedValue({ id: "log1" } as never);
+
+    const res = await deleteRequest(TARGET_ID, validBody({ deleteType: "HARD" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("HARD_DELETE_HAS_RECORDS");
+    expect(vi.mocked(prisma.$transaction)).not.toHaveBeenCalled();
+    expect(vi.mocked(prisma.payment.deleteMany)).not.toHaveBeenCalled();
+  });
+
   it("supprime en HARD sans profil étudiant ni enseignant", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: OWNER_ID }));
     vi.mocked(prisma.user.findUnique).mockResolvedValue(targetUser());

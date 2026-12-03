@@ -28,7 +28,7 @@ EduPilot est construit sur les standards les plus récents et exigeants de l'ind
 - **Langage :** TypeScript (End-to-end type safety)
 - **Base de données relationnelle :** PostgreSQL managée via **Prisma ORM**
 - **Mise en cache & Rate Limiting :** cache mémoire borné + état partagé dans PostgreSQL (aucun Redis)
-- **Styling & UI :** Tailwind CSS + Radix UI + Framer Motion (Animations fluides)
+- **Styling & UI :** Tailwind CSS + Radix UI (animations en CSS, aucune bibliothèque d'animation)
 - **Validation & Sécurité :** Zod (Validation stricte des schémas), NextAuth.js v5 (Authentification & Sessions)
 - **Infrastructure :** Docker / Docker-compose / Déploiement PM2
 - **Testing :** Vitest (Unit) & Playwright (E2E)
@@ -103,7 +103,7 @@ EduPilot ne transige JAMAIS sur la sécurité de la donnée.
 L'environnement de développement a été pensé pour être lancé en un minimum de frictions.
 
 ### 1. Prérequis
-- Node.js `22.x` (LTS)
+- Node.js `24.x` (LTS, comme `.nvmrc` et l'image Docker)
 - PostgreSQL `15+`
 - Docker (recommandé : l'image de production fait tout le reste)
 

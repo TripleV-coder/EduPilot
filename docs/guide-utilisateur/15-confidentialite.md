@@ -35,13 +35,12 @@ L'assistant IA n'en fait pas partie : il calcule ses réponses dans EduPilot, sa
 | Quand | Quoi | Vers qui |
 |---|---|---|
 | SMS, notifications vocales, WhatsApp | numéros de téléphone et messages | prestataire d'envoi |
-| Paiement en ligne | montant, référence, numéro du payeur | MTN Mobile Money ou FedaPay |
-| Comparaison entre établissements | chiffres agrégés, jamais nominatifs | réseau d'écoles |
+| Paiement en ligne | montant, référence, numéro du payeur | FedaPay, sur le compte de l'école (MTN, Moov ou Celtiis selon le payeur) |
 
-Ces modules sont **désactivables** (chapitre 1).
+Ces modules sont **désactivables** (chapitre 1). La comparaison entre les sites d'un même groupe scolaire reste à l'intérieur d'EduPilot : seul le responsable du réseau la voit, et elle ne montre que des chiffres agrégés.
 
 ## 15.5 Données sensibles
 Les modules **Santé** et **Bien-être** contiennent des données sensibles. Ils ne doivent être activés qu'avec une infirmerie ou une personne formée. Les signalements anonymes du bien-être ne gardent aucun lien avec leur auteur.
 
-## 15.6 Point sensible encore ouvert 🔧
-L'administrateur de la plateforme dispose d'une **suppression définitive** d'un compte qui efface aussi les notes, absences et paiements de l'élève. À limiter ou à remplacer par l'anonymisation, pour respecter la conservation des pièces comptables.
+## 15.6 Suppression définitive d'un compte ✅
+L'administrateur de la plateforme ne peut supprimer définitivement qu'un compte **sans aucun historique** (par exemple un compte créé par erreur). Un élève qui a une inscription, une note ou un paiement est **anonymisé**, jamais effacé : les pièces comptables et l'historique scolaire sont conservés.

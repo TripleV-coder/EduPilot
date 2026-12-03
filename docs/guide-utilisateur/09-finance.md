@@ -147,4 +147,4 @@ Pour un départ d'élève, un trop-perçu, une activité annulée…
 
 ## 9.12 Points sensibles encore ouverts 🔧
 - Le **numéro de reçu** est aujourd'hui un extrait d'identifiant. Il n'y a pas de numérotation continue (0001, 0002…), souvent exigée pour les pièces comptables.
-- La **suppression définitive** d'un compte élève par l'administrateur de la plateforme efface aussi ses paiements. Les pièces comptables doivent normalement être conservées.
+- ✅ Réglé : un élève qui a des paiements ne peut plus être supprimé définitivement ; il est anonymisé et ses pièces comptables sont conservées (chapitre 15.6).
