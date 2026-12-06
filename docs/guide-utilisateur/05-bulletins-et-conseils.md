@@ -64,12 +64,22 @@ L'application refuse, en expliquant pourquoi :
 - un bulletin déjà rempli qui contient, **en dehors des cases de notes**, des textes qui ne font pas partie du bulletin (absences, appréciations, décision du conseil, moyennes de la classe, nom de l'élève d'exemple ailleurs que dans sa case) : l'application vous liste ces textes ; déposez un bulletin vierge ou retirez-les ;
 - un fichier dont les anciennes valeurs ne peuvent pas être effacées proprement.
 
+### Étape « Textes du bulletin d'exemple » ✅
+Si vous déposez un bulletin **déjà rempli**, l'application vous montre, avant tout, **chaque texte** qu'elle ne reconnaît pas comme faisant partie du modèle (hors des cases de notes) : par exemple « Né(e) le 12/03/2010 à Cotonou », « Parent : … Tél … », « Mention : Bien », « Rang 3 », « Absences : 3 », « Moyenne du trimestre : 14 ». Pour chacun, vous choisissez **Garder** (il s'imprimera sur tous les bulletins) ou **Effacer** (il disparaît de tous les bulletins).
+- Les textes qui contiennent un chiffre ou une date, le nom de l'élève d'exemple, ou qui suivent un intitulé qui ne fait pas partie du bulletin (naissance, parent, téléphone, mention, absences, appréciation, rang, effectif…) sont **déjà cochés « Effacer »**.
+- L'en-tête de l'école au-dessus du tableau (République, ministère, nom, devise, adresse), s'il ne contient ni chiffre ni information d'élève, est gardé sans question.
+- Cliquez **« Valider ces choix »** : tant que ce n'est pas fait, le modèle ne peut pas être prouvé et aucun bulletin n'est produit. Si vous changez un choix ou déplacez une case, il faut valider de nouveau.
+- Un bulletin vierge n'a pas cette étape.
+- Si vous **déplacez une case** d'un bulletin d'exemple, l'ancien emplacement de la valeur reste effacé : l'ancienne valeur ne peut jamais apparaître ailleurs.
+
 ### Brouillon et prouvé ✅
 - **Brouillon** : aucun bulletin n'est produit depuis ce modèle.
 - **Prouvé** : par un bulletin d'exemple qui concorde, ou parce que vous avez vérifié l'aperçu et cliqué « C'est bon ».
 - **Essai de production** : avant d'être prouvé, l'application écrit réellement un bulletin sur votre modèle pour chaque cycle couvert (avec un vrai élève de l'école, ou des notes d'essai s'il manque des notes) et le relit. Si une matière, une case ou un texte pose problème, « C'est bon » est refusé avec la raison.
 - Une case ne peut pas être placée sur le texte du modèle (en-tête, intitulés), sur une autre case ni dans le tableau.
 - Si vous **déplacez une case** après coup, le modèle redevient brouillon : il faut confirmer de nouveau.
+- Un modèle déposé avant ces contrôles doit être **déposé de nouveau** (l'application le dit).
+- Un PDF qui se décompresse en une taille démesurée est refusé.
 - Limites : 12 modèles au plus par école, 10 dépôts par heure, 120 élèves au plus pour un PDF de classe.
 
 ### Un modèle par cycle, par niveau, par série ✅
@@ -92,7 +102,7 @@ Toujours dans *Paramètres → Bulletin*, le chef d'établissement dépose **une
 3. Chaque bulletin signé porte la signature, le cachet et un **code QR**. Quiconque scanne ce code (sans compte) voit si le bulletin est **authentique**, **modifié depuis la signature** ou **remplacé**. Cette page n'affiche **aucune information sur l'élève** : seulement l'établissement, la classe, la période, la fonction du signataire et la date.
 
 ### Si une note change après la signature ✅
-Le bulletin est signalé « modifié depuis la signature » et son code QR cesse d'être valide. Le bouton propose de **signer de nouveau** les bulletins concernés. L'ancienne signature est **conservée dans l'historique**, marquée comme remplacée : rien n'est effacé. La signature couvre **exactement ce qui est imprimé** : changer une appréciation, la vie scolaire ou la décision du conseil (qui ne sont plus sur le bulletin) ne l'invalide pas.
+Le bulletin est signalé « modifié depuis la signature » et son code QR cesse d'être valide. Le bouton propose de **signer de nouveau** les bulletins concernés. L'ancienne signature est **conservée dans l'historique**, marquée comme remplacée : rien n'est effacé. La signature couvre **exactement ce qui est imprimé et le modèle utilisé** : changer une appréciation, la vie scolaire ou la décision du conseil (qui ne sont plus sur le bulletin) ne l'invalide pas ; changer de modèle ou déplacer une case, si. Les bulletins signés **avant** ce changement restent « signés » tant que leurs notes ne changent pas (rien n'est effacé).
 
 ### Qui peut signer : la délégation ✅
 - Le **chef d'établissement** (directeur ou administrateur de l'école) signe sans formalité.
