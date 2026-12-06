@@ -9,6 +9,8 @@
  */
 import { FOOTER_KINDS, findLabels, type LabelHit, type LabelKind } from "./labels";
 import { matchSubject, type SubjectCandidate } from "./subjects";
+import { cleanBoxesFor } from "./plan";
+import { findStrays } from "./strays";
 import { parseFrenchNumber, normalizeText } from "./text";
 import {
     boxBottom,
@@ -506,6 +508,8 @@ function sampleIsFilled(sample: Sample): boolean {
 export interface DetectionResult {
     layout: TemplateLayout;
     sample: Sample;
+    /** Textes d'un modèle rempli qu'on ne peut pas effacer sans risque (le dépôt est alors refusé). */
+    strays: string[];
 }
 
 /** Lit la mise en page d'un bulletin à partir de la page lue. */
@@ -585,5 +589,16 @@ export function detectLayout(page: ReadPage, subjects: SubjectCandidate[]): Dete
     };
     const sample = extractSample(page, layout);
     layout.filled = sampleIsFilled(sample);
-    return { layout, sample };
+    let strays: string[] = [];
+    if (layout.filled) {
+        const found = findStrays(page, layout, sample);
+        layout.extraClean = found.extraClean;
+        strays = found.strays;
+    }
+    // Texte imprimé que les cases ne doivent jamais recouvrir (contrôle des cases posées à la main)
+    const cleaned = cleanBoxesFor(layout);
+    layout.keepOut = page.words
+        .filter((w) => !cleaned.some((b) => centerX(w.box) >= b.x - 0.5 && centerX(w.box) <= boxRight(b) + 0.5 && centerY(w.box) >= b.y - 0.5 && centerY(w.box) <= boxBottom(b) + 0.5))
+        .map((w) => w.box);
+    return { layout, sample, strays };
 }

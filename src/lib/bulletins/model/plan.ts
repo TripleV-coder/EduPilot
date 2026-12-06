@@ -60,6 +60,7 @@ export function cleanBoxesFor(layout: TemplateLayout): Box[] {
         if (f.kind === "signature" && !layout.filled) continue;
         boxes.push({ x: f.box.x, y: f.box.y, w: f.box.w, h: f.box.h });
     }
+    for (const b of layout.extraClean ?? []) boxes.push(b);
     return boxes;
 }
 

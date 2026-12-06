@@ -91,6 +91,7 @@ export function layoutHash(layout: TemplateLayout): string {
         fill: layout.cellFill.map(round),
         columns: layout.columns.map((c) => [c.kind, round(c.x0), round(c.x1)]),
         rows: layout.rows.map((r) => [round(r.y0), round(r.y1), r.printedLabel, r.subjectId]),
+        extra: (layout.extraClean ?? []).map((b) => [round(b.x), round(b.y), round(b.w), round(b.h)]),
         fields: layout.fields.map((f) => [f.kind, round(f.box.x), round(f.box.y), round(f.box.w), round(f.box.h)]).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (a[1] as number) - (b[1] as number)),
     };
     return createHash("sha256").update(JSON.stringify(canon)).digest("hex");

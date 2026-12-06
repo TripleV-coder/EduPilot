@@ -113,6 +113,10 @@ export interface TemplateLayout {
     filled: boolean;
     /** Avertissements de lecture (colonne en double, plusieurs pages…). */
     warnings: string[];
+    /** Zones supplémentaires à nettoyer (texte d'un modèle rempli dans le corps du tableau, hors colonnes reconnues). */
+    extraClean?: Box[];
+    /** Texte imprimé du modèle (en-tête, intitulés…) : aucune case ne peut le recouvrir. */
+    keepOut?: Box[];
 }
 
 export const FIELD_LABELS: Record<FieldKind, string> = {

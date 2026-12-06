@@ -5,7 +5,7 @@
  * version vierge ou remplie. Renvoie aussi la « vérité » géométrique des cases
  * (coordonnées en haut à gauche) pour contrôler la détection.
  */
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFName, StandardFonts, rgb } from "pdf-lib";
 import { PNG } from "pngjs";
 
 export const PAGE = { width: 595.28, height: 841.89 };
@@ -57,6 +57,14 @@ export interface FixtureOptions {
     ministry?: boolean;
     /** Les valeurs (notes, identité) sont dessinées dans un objet de formulaire (Form XObject), pas dans le flux de la page. */
     valuesInForm?: boolean;
+    /** Texte de l'élève d'exemple glissé dans les métadonnées (Info, XMP) et dans une annotation de lien. */
+    metadataLeak?: string;
+    /** Annotation de saisie (champ de formulaire ou commentaire) : le PDF est refusé. */
+    annotation?: "widget" | "freetext";
+    /** Textes libres hors des cases (appréciation, absences…). */
+    extraTexts?: Array<{ text: string; x: number; yTop: number }>;
+    /** Un affichage de texte qui part d'une case de valeur et déborde jusqu'à un mot du modèle. */
+    overflow?: boolean;
 }
 
 export interface Truth {
@@ -219,6 +227,21 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
     const sigLabelW = bold.widthOfTextAtSize("Le Directeur", 10);
     fields.signature = { x: 400 + sigLabelW / 2 - 75, y: 715, w: 150, h: 90 };
 
+    for (const extra of options.extraTexts ?? []) text(extra.text, extra.x, extra.yTop, 9);
+    if (options.overflow) text(`4${" ".repeat(110)}Visa`, cols[1].x0 + 20, headerBottom + 5 * rowH + 6, 9);
+    if (options.metadataLeak) {
+        doc.setAuthor(options.metadataLeak);
+        doc.setTitle(options.metadataLeak);
+        doc.setKeywords([options.metadataLeak]);
+        const xmp = doc.context.stream(`<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc:creator>${options.metadataLeak}</dc:creator></x:xmpmeta>`, { Type: "Metadata", Subtype: "XML" });
+        doc.catalog.set(PDFName.of("Metadata"), doc.context.register(xmp));
+        const link = doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [10, 10, 60, 30], Border: [0, 0, 0], Contents: options.metadataLeak });
+        page.node.addAnnot(doc.context.register(link));
+    }
+    if (options.annotation) {
+        const annot = doc.context.obj({ Type: "Annot", Subtype: options.annotation === "widget" ? "Widget" : "FreeText", Rect: [300, 300, 400, 320], Contents: "Saisie de l'élève d'exemple", ...(options.annotation === "widget" ? { FT: "Tx", T: "note", V: "13,50" } : {}) });
+        page.node.addAnnot(doc.context.register(annot));
+    }
     // Traits de décor hors tableau (pied de page)
     hline(40, PAGE.width - 40, 820, 0.5);
     text("Ce bulletin ne peut être délivré qu'en un seul exemplaire.", 40, 824, 7);

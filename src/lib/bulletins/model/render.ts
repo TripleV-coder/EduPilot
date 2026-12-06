@@ -14,7 +14,7 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream, PDFStream, decodePDFRawStream, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import sharp from "sharp";
 import { removeTextFromPage, type PdfBox } from "./content-stream";
 import { cleanBoxesFor, planBulletin, type Placement, type Refusal } from "./plan";
@@ -173,7 +173,16 @@ export async function checkCleanable(bytes: Uint8Array, layout: TemplateLayout):
     const space = pageSpace(page);
     const boxes = cleanBoxesFor(layout);
     removeTextFromPage(doc, page, boxes.map(space.toPdf));
-    const read = await readPdf(await doc.save());
+    const [before, read] = [await readPdf(bytes), await readPdf(await doc.save())];
+    // Un affichage de texte qui part d'une case mais déborde sur du texte du modèle l'emporterait avec lui
+    const outsideText = (words: Array<{ text: string; box: Box }>) =>
+        words.filter((w) => !boxes.some((b) => w.box.x + w.box.w / 2 >= b.x - 0.5 && w.box.x + w.box.w / 2 <= boxRight(b) + 0.5 && w.box.y + w.box.h / 2 >= b.y - 1 && w.box.y + w.box.h / 2 <= boxBottom(b) + 1)).map((w) => w.text).sort();
+    const keptBefore = outsideText(before.page.words);
+    const keptAfter = outsideText(read.page.words);
+    if (keptBefore.join("\u0000") !== keptAfter.join("\u0000")) {
+        const lost = keptBefore.filter((t) => !keptAfter.includes(t));
+        return { ok: false, error: `${NOT_ERASABLE} (un texte du modèle est lié à une valeur à effacer${lost.length ? ` : « ${lost.slice(0, 4).join(" ")} »` : ""}).` };
+    }
     for (const b of boxes) {
         const left = read.page.words.filter((w) => {
             const cx = w.box.x + w.box.w / 2;
@@ -185,17 +194,34 @@ export async function checkCleanable(bytes: Uint8Array, layout: TemplateLayout):
     return { ok: true };
 }
 
-/** Relit le PDF produit : valeurs dans leur case, plus aucune ancienne valeur dans les zones nettoyées. */
-async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes: Box[]): Promise<Refusal[]> {
+const centerOf = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const insideBox = (b: Box, x: number, y: number) => x >= b.x - 0.5 && x <= boxRight(b) + 0.5 && y >= b.y - 1 && y <= boxBottom(b) + 1;
+
+/** Contenu texte de TOUS les objets du fichier (flux décodés, dictionnaires, annotations, métadonnées). */
+export async function everythingIn(pdf: Uint8Array): Promise<string> {
+    const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+    const parts: string[] = [];
+    for (const [, object] of doc.context.enumerateIndirectObjects()) {
+        if (object instanceof PDFRawStream) parts.push(Buffer.from(decodePDFRawStream(object).decode()).toString("latin1"));
+        else if (object instanceof PDFStream) parts.push(Buffer.from(object.getContents()).toString("latin1"));
+        else parts.push(object.toString());
+    }
+    return parts.join("\n");
+}
+
+/**
+ * Relit le PDF produit, en entier :
+ *  - chaque valeur écrite est dans sa case ;
+ *  - tout le texte HORS des cases nettoyées est exactement celui du modèle (rien de perdu, comme un
+ *    en-tête emporté par un texte qui débordait d'une case ; rien d'ajouté) ;
+ *  - plus aucune ancienne valeur dans les zones nettoyées, ni dans AUCUN objet du fichier.
+ */
+async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes: Box[], original: Awaited<ReturnType<typeof readPdf>>): Promise<Refusal[]> {
     const read = await readPdf(pdf);
-    const inside = (b: Box, w: { box: Box }) => {
-        const cx = w.box.x + w.box.w / 2;
-        const cy = w.box.y + w.box.h / 2;
-        return cx >= b.x - 0.5 && cx <= boxRight(b) + 0.5 && cy >= b.y - 1 && cy <= boxBottom(b) + 1;
-    };
     const problems: Refusal[] = [];
+    const inClean = (w: { box: Box }) => cleanBoxes.some((b) => insideBox(b, centerOf(w.box).x, centerOf(w.box).y));
     for (const p of placements) {
-        const found = read.page.words.filter((w) => inside(p.box, w)).map((w) => w.text);
+        const found = read.page.words.filter((w) => insideBox(p.box, centerOf(w.box).x, centerOf(w.box).y)).map((w) => w.text);
         const expected = p.text.split(/\s+/).filter(Boolean);
         if (found.join(" ") !== expected.join(" ")) {
             problems.push({ code: "NETTOYAGE", message: `Contrôle du bulletin produit : la case « ${p.target} » contient « ${found.join(" ")} » au lieu de « ${p.text} ».` });
@@ -204,10 +230,32 @@ async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes
     for (const b of cleanBoxes) {
         const owned = placements.some((p) => p.box.x >= b.x - 1 && p.box.y >= b.y - 1 && boxRight(p.box) <= boxRight(b) + 1 && boxBottom(p.box) <= boxBottom(b) + 1);
         if (owned) continue;
-        const leftovers = read.page.words.filter((w) => inside(b, w));
-        if (leftovers.length > 0) {
-            problems.push({ code: "NETTOYAGE", message: `${NOT_ERASABLE} (valeur encore lisible : « ${leftovers.map((w) => w.text).join(" ")} »).` });
-        }
+        const leftovers = read.page.words.filter((w) => insideBox(b, centerOf(w.box).x, centerOf(w.box).y));
+        if (leftovers.length > 0) problems.push({ code: "NETTOYAGE", message: `${NOT_ERASABLE} (valeur encore lisible : « ${leftovers.map((w) => w.text).join(" ")} »).` });
+    }
+    // Texte hors des cases : identique au modèle
+    const keptBefore = original.page.words.filter((w) => !inClean(w)).map((w) => w.text).sort();
+    const keptAfter = read.page.words.filter((w) => !inClean(w)).map((w) => w.text).sort();
+    if (keptBefore.join("\u0000") !== keptAfter.join("\u0000")) {
+        const count = (list: string[]) => list.reduce((m, t) => m.set(t, (m.get(t) ?? 0) + 1), new Map<string, number>());
+        const before = count(keptBefore);
+        const after = count(keptAfter);
+        const lost = [...before].filter(([t, n]) => (after.get(t) ?? 0) < n).map(([t]) => t);
+        const added = [...after].filter(([t, n]) => (before.get(t) ?? 0) < n).map(([t]) => t);
+        problems.push({
+            code: "NETTOYAGE",
+            message: `Le texte du modèle hors des cases n'est plus identique${lost.length ? ` (perdu : « ${lost.slice(0, 5).join(" ")} »)` : ""}${added.length ? ` (ajouté : « ${added.slice(0, 5).join(" ")} »)` : ""} : le fichier du modèle ne permet pas d'écrire proprement les valeurs, déposez un PDF exporté depuis Word ou Excel.`,
+        });
+    }
+    // Anciennes valeurs : nulle part dans le fichier (flux décodés, objets, annotations, métadonnées)
+    const placed = new Set(placements.flatMap((p) => p.text.split(/\s+/)));
+    const kept = new Set(keptBefore);
+    const old = [...new Set(original.page.words.filter(inClean).map((w) => w.text))].filter((t) => (t.length >= 3 || /\d/.test(t)) && t.length >= 2 && !placed.has(t) && !kept.has(t));
+    if (old.length > 0) {
+        const everything = await everythingIn(pdf);
+        // Chaîne littérale exacte « (42) » (un nombre court se retrouve ailleurs, dans les largeurs de police) ; les mots longs en sous-chaîne
+        const present = old.filter((t) => everything.includes(`(${t})`) || (t.length >= 5 && everything.includes(t)));
+        if (present.length > 0) problems.push({ code: "NETTOYAGE", message: `Une ancienne valeur subsiste dans le fichier produit (« ${present.slice(0, 5).join(" ")} ») : le modèle est refusé, déposez un bulletin vierge ou un PDF exporté depuis Word ou Excel.` });
     }
     return problems;
 }
@@ -222,15 +270,22 @@ export async function renderBulletin(template: TemplateSource, data: PrintableBu
     let page: PDFPage;
     let space: PageSpace;
     if (template.kind === "PDF") {
+        // Le document déposé n'est JAMAIS réutilisé (catalogue, métadonnées, formulaires, pièces jointes,
+        // anciens flux) : la page 1 nettoyée est copiée dans un document NEUF.
+        let source: PDFDocument;
         try {
-            doc = await PDFDocument.load(template.bytes);
+            source = await PDFDocument.load(template.bytes, { updateMetadata: false });
         } catch {
             return { ok: false, refusals: [{ code: "NETTOYAGE", message: "Le fichier du modèle n'a pas pu être rouvert (PDF protégé ou abîmé) : déposez-le de nouveau." }] };
         }
-        for (let i = doc.getPageCount() - 1; i >= 1; i--) doc.removePage(i);
-        page = doc.getPage(0);
+        const sourcePage = source.getPage(0);
+        for (const key of ["Annots", "AA", "Metadata", "B", "Thumb", "PieceInfo", "StructParents", "LastModified"]) sourcePage.node.delete(PDFName.of(key));
+        sourcePage.node.normalize();
+        removeTextFromPage(source, sourcePage, plan.cleanBoxes.map(pageSpace(sourcePage).toPdf));
+        doc = await PDFDocument.create();
+        const [copied] = await doc.copyPages(source, [0]);
+        page = doc.addPage(copied);
         space = pageSpace(page);
-        removeTextFromPage(doc, page, plan.cleanBoxes.map(space.toPdf));
     } else {
         doc = await PDFDocument.create();
         const { width, height } = template.layout.page;
@@ -255,10 +310,14 @@ export async function renderBulletin(template: TemplateSource, data: PrintableBu
 
     doc.setTitle(`Bulletin — ${data.student.lastName} ${data.student.firstName} — ${data.periodName}`);
     doc.setProducer("EduPilot");
+    doc.setCreator("EduPilot");
+    doc.setAuthor("");
+    doc.setSubject("");
+    doc.setKeywords([]);
     const pdf = await doc.save();
 
     if (template.kind === "PDF") {
-        const problems = await verifyOutput(pdf, plan.placements, plan.cleanBoxes);
+        const problems = await verifyOutput(pdf, plan.placements, plan.cleanBoxes, await readPdf(template.bytes));
         if (problems.length > 0) return { ok: false, refusals: problems };
     }
     return { ok: true, pdf, warnings: plan.warnings, placements: plan.placements };

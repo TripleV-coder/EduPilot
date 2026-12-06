@@ -24,7 +24,7 @@ export const GET = createApiHandler(async (request, context) => {
     const student = await loadBulletinStudent(studentId, periodId);
     if (!student) return NextResponse.json({ error: "Élève non trouvé" }, { status: 404 });
 
-    const denied = await checkBulletinAccess(context.session, { id: student.id, schoolId: student.schoolId, userId: student.userId });
+    const denied = await checkBulletinAccess(context.session, { id: student.id, userId: student.userId }, periodId);
     if (denied) return denied;
 
     const bulletin = await buildBulletinFrom(student, studentId, periodId);

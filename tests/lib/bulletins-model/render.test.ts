@@ -83,7 +83,7 @@ describe("écriture d'un bulletin sur le modèle de l'école", () => {
         const before = (await readPdf(filled.bytes)).page.words.map((w) => w.text);
         expect(before).toContain("KOUASSI");
         const result = await renderBulletin(filled.source, printable({ subjects: [MATH, FR, ANG] }));
-        expect(result.ok).toBe(true);
+        expect(result.ok, JSON.stringify(!result.ok && result.refusals)).toBe(true);
         if (!result.ok) return;
         const after = (await readPdf(result.pdf)).page.words.map((w) => w.text);
         for (const old of ["KOUASSI", "Jean-Marc", "8,75", "7,50", "9,25", "8,50", "6,17", "17,17", "18,00", "16,50", "12,98", "5e", "42", "13,10", "BJ-2026-00042", "2025-2026", "1er", "3ème"]) {

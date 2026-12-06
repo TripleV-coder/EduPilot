@@ -34,7 +34,12 @@ export async function openPdf(bytes: Uint8Array) {
             useSystemFonts: false,
             standardFontDataUrl: standardFontsUrl(),
             verbosity: 0,
-        });
+            // Fichier non fiable : ni évaluation de code, ni police web, ni image démesurée, arrêt à la première erreur
+            isEvalSupported: false,
+            disableFontFace: true,
+            maxImageSize: 16_000_000,
+            stopAtErrors: true,
+        } as Parameters<typeof pdfjs.getDocument>[0]);
         const doc = await task.promise;
         return { pdfjs, doc, close: () => task.destroy() };
     } catch (error) {
@@ -232,6 +237,10 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfRead> {
     try {
         const pdfPage = await doc.getPage(1);
         const view = pdfPage.view as number[];
+        // Dimensions contrôlées AVANT la lecture complète (texte, traits)
+        const w = view[2] - view[0];
+        const h = view[3] - view[1];
+        if (!(w >= 200 && h >= 200 && w <= 1500 && h <= 1500)) throw new PdfReadError("Format de page inattendu : déposez un bulletin au format A4 (ou A5, A3).");
         const content = await pdfPage.getTextContent();
         const words = (content.items as unknown as TextItemLike[]).flatMap((item) => (typeof item.str === "string" ? splitItem(item, view) : []));
         const opList = await pdfPage.getOperatorList();

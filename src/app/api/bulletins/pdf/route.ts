@@ -31,9 +31,9 @@ export const GET = createApiHandler(async (request, context) => {
         if (!periodId || (!studentId && !classId)) return NextResponse.json({ error: "Choisissez un élève (ou une classe) et une période." }, { status: 400 });
 
         if (studentId) {
-            const student = await prisma.studentProfile.findUnique({ where: { id: studentId }, select: { id: true, schoolId: true, userId: true } });
+            const student = await prisma.studentProfile.findUnique({ where: { id: studentId }, select: { id: true, userId: true } });
             if (!student) return NextResponse.json({ error: "Élève non trouvé" }, { status: 404 });
-            const denied = await checkBulletinAccess(context.session, student);
+            const denied = await checkBulletinAccess(context.session, student, periodId);
             if (denied) return denied;
             const result = await generateBulletinPdf(null, studentId, periodId);
             if (!result.ok) return NextResponse.json({ error: result.error, refusals: result.refusals.map((r) => r.message) }, { status: result.status });
@@ -44,7 +44,7 @@ export const GET = createApiHandler(async (request, context) => {
         const role = context.session.user.role;
         if (!["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "TEACHER", "NETWORK_ADMIN"].includes(role)) return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
         const klass = await prisma.class.findFirst({ where: { id: classId as string, deletedAt: null }, select: { id: true, schoolId: true, name: true } });
-        if (!klass || (role !== "SUPER_ADMIN" && klass.schoolId !== getActiveSchoolId(context.session))) return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
+        if (!klass || klass.schoolId !== getActiveSchoolId(context.session)) return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
         const period = await prisma.period.findFirst({ where: { id: periodId, academicYear: { schoolId: klass.schoolId } }, select: { id: true, academicYearId: true } });
         if (!period) return NextResponse.json({ error: "Période introuvable" }, { status: 404 });
         const enrollments = await prisma.enrollment.findMany({
@@ -57,7 +57,7 @@ export const GET = createApiHandler(async (request, context) => {
         const merged = await PDFDocument.create();
         const refused: string[] = [];
         for (const student of students) {
-            const denied = await checkBulletinAccess(context.session, student);
+            const denied = await checkBulletinAccess(context.session, student, periodId);
             if (denied) return denied;
             const result = await generateBulletinPdf(klass.schoolId, student.id, periodId);
             if (!result.ok) {
