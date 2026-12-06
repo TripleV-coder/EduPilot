@@ -36,6 +36,39 @@ Quand le professeur a adapté le calcul pour l'élève (note non comptée ou for
 
 ---
 
+## 5.1 bis Modèle, signature et délégation du bulletin ✅
+
+### Choisir le modèle de bulletin
+Dans *Paramètres → Bulletin*, le chef d'établissement choisit parmi **trois modèles**, avec un aperçu :
+
+| Modèle | Pour qui |
+|---|---|
+| **Officiel** | l'en-tête du ministère et le tableau habituel des bulletins béninois |
+| **Compact** | une seule page, avec le coefficient, la moyenne et l'appréciation |
+| **Détaillé** | toutes les colonnes, dont l'évolution et la plus faible et la plus forte moyenne de la classe |
+
+On peut aussi régler : le logo, les couleurs, l'en-tête du ministère, les **colonnes affichées** (la moyenne de l'élève est toujours présente), l'affichage des appréciations, le pied de page et le cachet.
+
+### Déposer sa signature et le cachet ✅
+Toujours dans *Paramètres → Bulletin*, le chef d'établissement dépose **une seule fois** l'image de sa signature et celle du cachet de l'école (PNG, JPEG ou WebP, 1 Mo au plus). Il peut les remplacer plus tard. Elles s'impriment seulement sur les bulletins **signés**.
+
+### Signer les bulletins de la classe ✅
+1. Le conseil de classe doit d'abord être **validé** pour la période. Tant qu'il ne l'est pas, la signature est refusée.
+2. Dans *Notes → Bulletins*, après avoir choisi la classe et la période, le bouton **« Signer les bulletins de la classe »** signe d'un coup tous les bulletins de la classe.
+3. Chaque bulletin signé porte le nom du signataire, la date de signature et un **code QR**. Quiconque scanne ce code (sans compte) voit si le bulletin est **authentique**, **modifié depuis la signature** ou **remplacé**. Cette page n'affiche **aucune information sur l'élève** : seulement l'établissement, la classe, la période, la fonction du signataire et la date.
+
+### Si une note change après la signature ✅
+Le bulletin est alors signalé « modifié depuis la signature » et son code QR cesse d'être valide. Le bouton propose de **signer de nouveau** les bulletins concernés. L'ancienne signature est **conservée dans l'historique**, marquée comme remplacée : rien n'est effacé.
+
+### Qui peut signer : la délégation ✅
+- Le **chef d'établissement** (directeur ou administrateur de l'école) signe sans formalité.
+- Un **censeur ou un directeur des études** ne signe que si le chef d'établissement le lui a **accordé expressément, pour une période précise** (par exemple le 1er trimestre), dans *Paramètres → Bulletin → Délégation de signature*. Pour une autre période, la signature lui reste refusée.
+- Le chef d'établissement peut **retirer** la délégation à tout moment. La liste garde la trace de qui a reçu la délégation, de qui l'a accordée, quand, et pour quelle période.
+- Un bulletin signé par délégation l'indique : « Par délégation ».
+- Chaque signature de bulletins et chaque délégation accordée ou retirée sont enregistrées dans le journal d'audit de l'école.
+
+---
+
 ## 5.2 Les rangs ✅
 
 | Rang | Sur quoi | Quand |

@@ -1174,7 +1174,6 @@ function SigningPanel({ classId, periodId, onSigned }: { classId: string; period
 
     useEffect(() => {
         void load();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [classId, periodId]);
 
     if (!status) return null;

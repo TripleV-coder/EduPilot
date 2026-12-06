@@ -4,15 +4,35 @@
  * et la direction voient le même document.
  */
 import { buildBulletinFrom, loadBulletinStudent } from "./build-bulletin";
+import { logger } from "@/lib/utils/logger";
+import { resolveDesign } from "./design";
 import { loadDesign } from "./settings";
 import { getBulletinSeal } from "./signing";
 import { bulletinSealPayload, computeBulletinHash, type SealableBulletin } from "./seal";
 
+/** Mise en forme de repli : modèle officiel, bulletin présenté comme non signé. */
+function fallbackPresentation() {
+    return {
+        design: resolveDesign(null),
+        seal: { state: "UNSIGNED" as const },
+        signatureImageUrl: null,
+        stampImageUrl: null,
+    };
+}
+
 export async function loadBulletinPresentation(schoolId: string, studentId: string, periodId: string, bulletin: SealableBulletin) {
-    const [design, seal] = await Promise.all([
-        loadDesign(schoolId),
-        getBulletinSeal(schoolId, studentId, periodId, computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin))),
-    ]);
+    let design: Awaited<ReturnType<typeof loadDesign>>;
+    let seal: Awaited<ReturnType<typeof getBulletinSeal>>;
+    try {
+        [design, seal] = await Promise.all([
+            loadDesign(schoolId),
+            getBulletinSeal(schoolId, studentId, periodId, computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin))),
+        ]);
+    } catch (error) {
+        // Les réglages ou le scellé indisponibles ne doivent jamais empêcher la consultation des notes
+        logger.error("Mise en forme du bulletin indisponible", error as Error);
+        return fallbackPresentation();
+    }
     return {
         design,
         seal,
@@ -28,11 +48,13 @@ export async function loadBulletinPresentation(schoolId: string, studentId: stri
  * l'état du scellé soit calculé sur le même contenu.
  */
 export async function loadPresentationForStudent(schoolId: string, studentId: string, periodId: string) {
-    const student = await loadBulletinStudent(studentId, periodId);
-    const bulletin = student && student.schoolId === schoolId ? await buildBulletinFrom(student, studentId, periodId) : null;
-    if (!bulletin) {
-        const design = await loadDesign(schoolId);
-        return { design, seal: { state: "UNSIGNED" as const }, signatureImageUrl: null, stampImageUrl: null };
+    let bulletin: Awaited<ReturnType<typeof buildBulletinFrom>> = null;
+    try {
+        const student = await loadBulletinStudent(studentId, periodId);
+        bulletin = student && student.schoolId === schoolId ? await buildBulletinFrom(student, studentId, periodId) : null;
+    } catch (error) {
+        logger.error("Mise en forme du bulletin indisponible", error as Error);
     }
+    if (!bulletin) return fallbackPresentation();
     return loadBulletinPresentation(schoolId, studentId, periodId, bulletin);
 }
