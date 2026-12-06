@@ -51,13 +51,14 @@ béninoise n'est plus une expansion : elle est obligatoire pour les écoles priv
 | ACA-02 | Version de formule stockée avec chaque moyenne (DEF-018) | ✅ 2026-12-06 |
 | HLT-01 | Dossier médical : lecture élève et parent, ouverture et contacts d'urgence par le parent | ✅ 2026-12-06 |
 | ACC-01 | Échéances fiscales saisies par école (fin de la liste fixe) | ✅ 2026-12-06 |
-| BUL-01 | Signature des bulletins de la classe, délégation par période, QR vérifiable, trois modèles | 🔧 en cours |
-| AUTH-01 | Connexion par code SMS (parents et élèves) | 🔧 en cours |
-| OFF-02 | Consultation hors connexion étendue (sans le médical, purge 7 jours) | 🔧 en cours |
-| INT-02 | Facture normalisée e-MECeF (obligatoire pour les écoles privées) : raccordement codé, désactivé sans jeton DGI | 🔧 en cours ; recette bloquée par l'accès DGI |
+| BUL-01 | Signature des bulletins de la classe, délégation par période, QR vérifiable, trois modèles | ✅ 2026-12-07 |
+| AUTH-01 | Connexion par code SMS (parents et élèves), numéro vérifié obligatoire, durcie après revue de sécurité | ✅ 2026-12-07 (modèle WhatsApp « authentification » à faire approuver par Meta) |
+| OFF-02 | Consultation hors connexion étendue (coffre chiffré, sans le médical, purge 7 jours) | ✅ 2026-12-07 |
+| INT-02 | Facture normalisée e-MECeF (obligatoire pour les écoles privées) : raccordement codé, désactivé sans jeton DGI | ✅ codé 2026-12-07 ; 🔧 recette bloquée par l'accès DGI (format à confirmer, ADR-0015) |
 
 ## Ordre conseillé des prochaines sessions
 
-1. **Finir le lot du 2026-12-06** (BUL-01, AUTH-01, OFF-02, INT-02), puis validation complète et fusion dans `main`.
-2. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette.
-3. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.
+1. **Fusion dans `main`** du lot du 2026-12-06/07 (validation complète faite le 2026-12-07 : 4 815 tests unitaires, 1 046 d'intégration, build).
+2. **SEC-04 — tranche B/C** : retirer les exemptions du SUPER_ADMIN aux contrôles d'école (129 occurrences dans 82 fichiers), mode assistance tracé.
+3. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette.
+4. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.
