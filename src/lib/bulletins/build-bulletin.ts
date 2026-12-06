@@ -76,7 +76,7 @@ export function enrollmentForPeriod(enrollments: BulletinEnrollment[], periodEnd
 /** Cycle réel d'un niveau de classe (primaire, collège, lycée). */
 export function cycleOfLevel(level: { level: string; code: string }): "PRIMARY" | "SECONDARY_COLLEGE" | "SECONDARY_LYCEE" {
   if (level.level === "PRIMARY" || level.level === "SECONDARY_COLLEGE" || level.level === "SECONDARY_LYCEE") return level.level;
-  return levelForGrade(level.code) ?? "SECONDARY_COLLEGE";
+  return levelForGrade(level.code ?? "") ?? "SECONDARY_COLLEGE";
 }
 
 export type BulletinStudent = NonNullable<Awaited<ReturnType<typeof loadBulletinStudent>>>;
