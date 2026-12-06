@@ -32,7 +32,7 @@ export const GET = createApiHandler(async (request, context) => {
     const sameSchool = entry.schoolId && session.user.schoolId === entry.schoolId;
 
     // Type-based access control: restrict sensitive document types
-    const SENSITIVE_TYPES = ["document", "justification"];
+    const SENSITIVE_TYPES = ["document", "justification", "signature"];
     const isAdmin = roleSatisfies(session.user.role, ["SCHOOL_ADMIN", "DIRECTOR"]);
     const isTeacher = session.user.role === "TEACHER";
 

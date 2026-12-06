@@ -164,6 +164,8 @@ model School {
   leaveRequests              LeaveRequest[]
   payrollEntries             PayrollEntry[]
   documentSignatures         DocumentSignature[]
+  reportCardSettings         ReportCardSettings?
+  signatureDelegations       SignatureDelegation[]
 
   clubs Club[]
 
@@ -215,22 +217,23 @@ model AcademicYear {
 }
 
 model Period {
-  id               String                  @id @default(cuid())
-  academicYearId   String
-  name             String
-  type             PeriodType
-  startDate        DateTime
-  endDate          DateTime
-  sequence         Int
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
-  evaluations      Evaluation[]
-  gradeHistory     GradeHistory[]
-  councils         ClassCouncil[]
-  externalAverages ExternalPeriodAverage[]
-  studentFormulas  StudentFormula[]
-  academicYear     AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  studentAnalytics StudentAnalytics[]
+  id                   String                  @id @default(cuid())
+  academicYearId       String
+  name                 String
+  type                 PeriodType
+  startDate            DateTime
+  endDate              DateTime
+  sequence             Int
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  evaluations          Evaluation[]
+  gradeHistory         GradeHistory[]
+  councils             ClassCouncil[]
+  signatureDelegations SignatureDelegation[]
+  externalAverages     ExternalPeriodAverage[]
+  studentFormulas      StudentFormula[]
+  academicYear         AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  studentAnalytics     StudentAnalytics[]
 
   @@unique([academicYearId, sequence])
   @@map("periods")
@@ -318,6 +321,8 @@ model User {
   payrollEntries                    PayrollEntry[]              @relation("PayrollUser")
   payrollEntriesCreated             PayrollEntry[]              @relation("PayrollCreator")
   documentSignatures                DocumentSignature[]         @relation("DocumentSigner")
+  signatureDelegationsReceived      SignatureDelegation[]       @relation("SignatureDelegate")
+  signatureDelegationsGranted       SignatureDelegation[]       @relation("SignatureDelegationGrantor")
   school                            School?                     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
   @@index([firstName])
@@ -3653,9 +3658,14 @@ model DocumentSignature {
   ipHash        String? // IP hachée (RGPD : jamais l'IP en clair)
   meta          Json?
   signedAt      DateTime        @default(now())
+  /// Bulletin re-signé après modification : l'ancienne signature est marquée remplacée, jamais effacée.
+  supersededAt  DateTime?
+  /// Signature apposée par délégation (SignatureDelegation), sinon par le chef d'établissement.
+  delegationId  String?
 
-  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  signer User?  @relation("DocumentSigner", fields: [signerId], references: [id], onDelete: SetNull)
+  school     School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  signer     User?                @relation("DocumentSigner", fields: [signerId], references: [id], onDelete: SetNull)
+  delegation SignatureDelegation? @relation(fields: [delegationId], references: [id], onDelete: SetNull)
 
   @@index([schoolId, docType, docId])
   @@map("document_signatures")
@@ -3876,4 +3886,62 @@ model TokenBucket {
 
   @@index([updatedAt])
   @@map("token_buckets")
+}
+
+/// Modèle de bulletin proposé aux écoles.
+enum ReportCardTemplate {
+  OFFICIAL // officiel : en-tête ministériel, tableau complet
+  COMPACT // compact : une page, colonnes essentielles
+  DETAILED // détaillé : statistiques de classe, évolution, vie scolaire
+}
+
+/// Réglages du bulletin d'une école (une ligne par école) : modèle, couleurs,
+/// en-tête, colonnes, pied de page, image de signature et cachet.
+model ReportCardSettings {
+  id                String             @id @default(cuid())
+  schoolId          String             @unique
+  template          ReportCardTemplate @default(OFFICIAL)
+  showLogo          Boolean            @default(true)
+  primaryColor      String? // #RRGGBB
+  accentColor       String? // #RRGGBB
+  ministryHeader    String? // en-tête ministériel (plusieurs lignes)
+  /// Colonnes affichées (identifiants), null = colonnes du modèle
+  columns           Json?
+  showAppreciations Boolean            @default(true)
+  footerText        String?
+  showStamp         Boolean            @default(true)
+  /// Fichiers stockés (StoredFile.storedFilename) déposés par le chef d'établissement
+  signatureFile     String?
+  stampFile         String?
+  updatedById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("report_card_settings")
+}
+
+/// Délégation de signature des bulletins, accordée par le chef d'établissement
+/// à un censeur / directeur des études pour UNE période scolaire. Révocable à
+/// tout moment (revokedAt) ; jamais effacée (traçabilité).
+model SignatureDelegation {
+  id          String    @id @default(cuid())
+  schoolId    String
+  delegateId  String
+  periodId    String
+  grantedById String
+  grantedAt   DateTime  @default(now())
+  revokedAt   DateTime?
+  revokedById String?
+
+  school     School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  delegate   User                @relation("SignatureDelegate", fields: [delegateId], references: [id], onDelete: Cascade)
+  grantedBy  User                @relation("SignatureDelegationGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+  period     Period              @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  signatures DocumentSignature[]
+
+  @@index([schoolId, periodId, revokedAt])
+  @@index([delegateId])
+  @@map("signature_delegations")
 }

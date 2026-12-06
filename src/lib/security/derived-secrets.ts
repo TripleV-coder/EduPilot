@@ -21,7 +21,7 @@ import { hkdfSync } from "node:crypto";
 
 type Env = Record<string, string | undefined>;
 
-export type SecretPurpose = "totp-encryption" | "signature-salt" | "payment-secrets" | "cron" | "metrics" | "setup" | "whatsapp-verify" | "receipt-verify" | "phone-login";
+export type SecretPurpose = "totp-encryption" | "signature-salt" | "payment-secrets" | "cron" | "metrics" | "setup" | "whatsapp-verify" | "receipt-verify" | "phone-login" | "bulletin-verify";
 
 /** Variable explicite qui, si elle est définie, remplace la clé dérivée. */
 export const SECRET_OVERRIDES: Record<SecretPurpose, string> = {
@@ -38,6 +38,8 @@ export const SECRET_OVERRIDES: Record<SecretPurpose, string> = {
     "receipt-verify": "RECEIPT_VERIFY_KEY",
     // Clé d'empreinte (HMAC) des codes de connexion par téléphone
     "phone-login": "PHONE_LOGIN_KEY",
+    // Clé du jeton des codes QR de bulletins signés (page de vérification publique)
+    "bulletin-verify": "BULLETIN_VERIFY_KEY",
 };
 
 const MIN_MASTER_LENGTH = 32;
