@@ -7,6 +7,8 @@
  */
 import { PDFDocument, PDFName, StandardFonts, rgb } from "pdf-lib";
 import { PNG } from "pngjs";
+import { layoutHash } from "@/lib/bulletins/model/controls";
+import type { TemplateLayout } from "@/lib/bulletins/model/types";
 
 export const PAGE = { width: 595.28, height: 841.89 };
 
@@ -276,4 +278,10 @@ export function sampleFilled(overrides: Partial<FilledData> = {}): FilledData {
         annual: "13,10",
         ...overrides,
     };
+}
+
+/** La personne a validé l'étape « Textes du bulletin d'exemple » avec les choix proposés (pré-cochés). */
+export function validated(layout: TemplateLayout): TemplateLayout {
+    if (!layout.textReview || layout.textReview.items.length === 0) return layout;
+    return { ...layout, textReview: { ...layout.textReview, validated: { at: "test", by: null, hash: layoutHash(layout) } } };
 }

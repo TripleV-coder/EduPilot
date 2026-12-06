@@ -4,7 +4,7 @@ import { ingestUpload } from "@/lib/bulletins/model/ingest";
 import { everythingIn, renderBulletin } from "@/lib/bulletins/model/render";
 import { readPdf } from "@/lib/bulletins/model/read-pdf";
 import { detectLayout } from "@/lib/bulletins/model/detect";
-import { buildTemplatePdf, sampleFilled } from "../../helpers/bulletin-fixtures";
+import { buildTemplatePdf, sampleFilled, validated } from "../../helpers/bulletin-fixtures";
 import { printable } from "../../helpers/bulletin-data";
 
 const SUBJECTS = [
@@ -31,7 +31,7 @@ describe("le fichier produit ne contient AUCUNE valeur de l'exemple (tous les ob
     it("ni dans les flux (même orphelins), ni dans les objets, les métadonnées, les annotations", async () => {
         const { bytes } = await buildTemplatePdf({ filled: sampleFilled({ rows: OLD_ROWS, student: EXAMPLE_STUDENT }), metadataLeak: `${EXAMPLE_STUDENT} 8,75 BJ-2026-00042`, headers: "full" });
         const template = await ingestOk(bytes);
-        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: template.layout }, printable());
+        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: validated(template.layout) }, printable());
         expect(result.ok, JSON.stringify(!result.ok && result.refusals)).toBe(true);
         if (!result.ok) return;
 
@@ -60,7 +60,7 @@ describe("le fichier produit ne contient AUCUNE valeur de l'exemple (tous les ob
         const second = doc.addPage([595, 842]);
         second.drawText("DEUXIEME-PAGE-SECRETE 99,99");
         const template = await ingestOk(new Uint8Array(await doc.save()));
-        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: template.layout }, printable());
+        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: validated(template.layout) }, printable());
         expect(result.ok).toBe(true);
         if (!result.ok) return;
         expect(await everythingIn(result.pdf)).not.toContain("DEUXIEME-PAGE-SECRETE");
@@ -78,33 +78,57 @@ describe("dépôt refusé : formulaires, annotations, textes hors des cases", ()
     it("un simple lien (annotation de type Link) est accepté, puis retiré du fichier produit", async () => {
         const { bytes } = await buildTemplatePdf({ metadataLeak: "texte-du-lien" });
         const template = await ingestOk(bytes);
-        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: template.layout }, printable());
+        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: validated(template.layout) }, printable());
         expect(result.ok).toBe(true);
         if (result.ok) expect(await everythingIn(result.pdf)).not.toContain("texte-du-lien");
     });
 
-    it("appréciation, absences, moyenne de classe écrites hors des cases : refus avec la liste précise", async () => {
-        const { bytes } = await buildTemplatePdf({
-            filled: sampleFilled({ rows: OLD_ROWS }),
-            extraTexts: [
-                { text: "Absences : 3", x: 50, yTop: 610 },
-                { text: "Appréciation du conseil : Bon travail, continuez", x: 50, yTop: 630 },
-                { text: "Moyenne de la classe : 11,25", x: 50, yTop: 650 },
-            ],
-        });
-        const result = await ingestUpload(bytes, SUBJECTS);
-        expect(result.ok).toBe(false);
-        if (result.ok) return;
-        expect(result.error).toMatch(/Absences : 3/);
-        expect(result.error).toMatch(/Appréciation du conseil : Bon travail/);
-        expect(result.error).toMatch(/11,25/);
+    it("appréciation, absences, moyenne de classe, naissance, parent, téléphone, mention, rang… : présentés, pré-cochés « effacer », puis effacés", async () => {
+        const extra = [
+            { text: "Moyenne du trimestre : 14", x: 50, yTop: 610 },
+            { text: "Effectif de la classe 41", x: 50, yTop: 630 },
+            { text: "Né(e) le 12/03/2010 à Cotonou", x: 50, yTop: 650 },
+            { text: "Parent : ADJOVI Paul Tel 97123456", x: 50, yTop: 670 },
+            { text: "Mention : Bien", x: 50, yTop: 690 },
+            { text: "Rang 3", x: 50, yTop: 710 },
+            { text: "Absences : 3", x: 300, yTop: 610 },
+            { text: "Appréciation du conseil : Bon travail, continuez", x: 300, yTop: 630 },
+            { text: "Titulaire : KOUASSI", x: 300, yTop: 650 },
+        ];
+        const { bytes } = await buildTemplatePdf({ filled: sampleFilled({ rows: OLD_ROWS }), extraTexts: extra });
+        const template = await ingestOk(bytes);
+        const items = template.layout.textReview?.items ?? [];
+        for (const needle of ["Moyenne du trimestre", "Effectif de la classe", "Né(e) le 12/03/2010", "Parent : ADJOVI", "Mention : Bien", "Rang 3", "Absences : 3", "Appréciation du conseil", "Titulaire : KOUASSI"]) {
+            const item = items.find((i) => i.text.includes(needle));
+            expect(item, needle).toBeDefined();
+            expect(item!.choice, needle).toBe("erase");
+            expect(item!.suggested).toBe("erase");
+        }
+        // Tant que la personne n'a pas validé l'étape : aucun bulletin
+        const blocked = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: template.layout }, printable());
+        expect(blocked.ok).toBe(false);
+        if (!blocked.ok) expect(blocked.refusals.map((r) => r.message).join(" ")).toMatch(/pas encore été validés/);
+        // Validée : plus rien de tout cela, nulle part dans le fichier produit
+        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: validated(template.layout) }, printable());
+        expect(result.ok, JSON.stringify(!result.ok && result.refusals)).toBe(true);
+        if (!result.ok) return;
+        const words = (await readPdf(result.pdf)).page.words.map((w) => w.text);
+        for (const leak of ["14", "12/03/2010", "Cotonou", "97123456", "Bien", "Paul", "ADJOVI,", "Absences", "KOUASSI", "Bon", "travail,"]) {
+            if (leak === "ADJOVI,") continue;
+            expect(words, `« ${leak} » sur le bulletin d'un autre élève`).not.toContain(leak);
+        }
+        const everything = await everythingIn(result.pdf);
+        for (const leak of ["97123456", "Cotonou", "12/03/2010", "Bon travail"]) expect(everything.includes(leak), leak).toBe(false);
     });
 
-    it("le nom de l'élève d'exemple écrit ailleurs que dans sa case : refus", async () => {
-        const { bytes } = await buildTemplatePdf({ filled: sampleFilled({ rows: OLD_ROWS }), extraTexts: [{ text: "Titulaire : KOUASSI", x: 50, yTop: 600 }] });
-        const result = await ingestUpload(bytes, SUBJECTS);
-        expect(result.ok).toBe(false);
-        if (!result.ok) expect(result.error).toMatch(/KOUASSI/);
+    it("« garder » : un texte du modèle choisi pour rester reste imprimé", async () => {
+        const { bytes } = await buildTemplatePdf({ filled: sampleFilled({ rows: OLD_ROWS }), extraTexts: [{ text: "Visa de l'inspection", x: 50, yTop: 610 }] });
+        const template = await ingestOk(bytes);
+        const item = template.layout.textReview!.items.find((i) => i.text.includes("Visa"))!;
+        expect(item.choice).toBe("keep");
+        const result = await renderBulletin({ kind: "PDF", bytes: template.bytes, layout: validated(template.layout) }, printable());
+        expect(result.ok).toBe(true);
+        if (result.ok) expect((await readPdf(result.pdf)).page.words.map((w) => w.text)).toContain("Visa");
     });
 
     it("un texte du modèle lié à une valeur par un même affichage serait emporté avec elle : refus", async () => {

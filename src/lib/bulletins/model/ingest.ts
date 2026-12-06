@@ -6,6 +6,8 @@
  * du scan (qui pourrait contenir les notes d'un élève) disparaît.
  */
 import { PDFArray, PDFDict, PDFDocument, PDFName } from "pdf-lib";
+import { pageContent } from "./content-stream";
+import { UnsafePdfError } from "./safe-decode";
 import { detectLayout, type Sample } from "./detect";
 import { readImage, ImageReadError } from "./read-image";
 import { checkCleanable } from "./render";
@@ -60,10 +62,6 @@ export type IngestResult =
     | { ok: true; kind: "PDF" | "IMAGE"; bytes: Uint8Array; mime: string; layout: TemplateLayout; sample: Sample }
     | { ok: false; error: string };
 
-function strayMessage(strays: string[]): string {
-    return `Ce bulletin déjà rempli contient des textes qui ne font pas partie du bulletin (absences, appréciations, décision du conseil, moyennes de la classe, rang par matière, nom de l'élève…) et que l'application ne peut pas effacer sans risque : ${strays.slice(0, 8).join(" ; ")}${strays.length > 8 ? " …" : ""}. Déposez un bulletin vierge, ou retirez ces textes du fichier.`;
-}
-
 export async function ingestUpload(data: Uint8Array, subjects: SubjectCandidate[]): Promise<IngestResult> {
     if (data.length === 0) return { ok: false, error: "Fichier vide." };
     if (data.length > MAX_TEMPLATE_BYTES) return { ok: false, error: "Fichier trop volumineux (10 Mo au maximum)." };
@@ -71,12 +69,18 @@ export async function ingestUpload(data: Uint8Array, subjects: SubjectCandidate[
     if (!type) return { ok: false, error: "Déposez un PDF, ou une image JPG, PNG ou WebP." };
     try {
         if (type === "PDF") {
+            // Avant toute lecture : un flux qui se décompresse démesurément est refusé (bombe de décompression)
+            try {
+                const probe = await PDFDocument.load(data, { updateMetadata: false });
+                pageContent(probe, probe.getPage(0));
+            } catch (error) {
+                if (error instanceof UnsafePdfError) return { ok: false, error: error.message };
+            }
             const read = await readPdf(data);
             const { width, height } = read.page;
             if (read.hasText && !read.isScan) {
                 if (await interactiveContent(data)) return { ok: false, error: FLATTEN_MESSAGE };
-                const { layout, sample, strays } = detectLayout(read.page, subjects);
-                if (strays.length > 0) return { ok: false, error: strayMessage(strays) };
+                const { layout, sample } = detectLayout(read.page, subjects);
                 if (read.pageCount > 1) layout.warnings.push("Le PDF a plusieurs pages : seule la première (le bulletin) est utilisée.");
                 const cleanable = await checkCleanable(data, layout);
                 if (!cleanable.ok) return { ok: false, error: cleanable.error };
@@ -85,14 +89,12 @@ export async function ingestUpload(data: Uint8Array, subjects: SubjectCandidate[
             // Scan : on garde l'image seule, lue par reconnaissance de caractères
             const raster = await renderPdfToPng(data, 3);
             const image = await readImage(raster.png, { width, height });
-            const { layout, sample, strays } = detectLayout(image.page, subjects);
-            if (strays.length > 0) return { ok: false, error: strayMessage(strays) };
+            const { layout, sample } = detectLayout(image.page, subjects);
             if (read.pageCount > 1) layout.warnings.push("Le PDF a plusieurs pages : seule la première (le bulletin) est utilisée.");
             return { ok: true, kind: "IMAGE", bytes: new Uint8Array(raster.png), mime: "image/png", layout, sample };
         }
         const image = await readImage(data);
-        const { layout, sample, strays } = detectLayout(image.page, subjects);
-        if (strays.length > 0) return { ok: false, error: strayMessage(strays) };
+        const { layout, sample } = detectLayout(image.page, subjects);
         const mime = type === "PNG" ? "image/png" : type === "JPEG" ? "image/jpeg" : "image/webp";
         return { ok: true, kind: "IMAGE", bytes: data, mime, layout, sample };
     } catch (error) {

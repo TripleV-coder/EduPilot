@@ -10,7 +10,7 @@
 import { FOOTER_KINDS, findLabels, type LabelHit, type LabelKind } from "./labels";
 import { matchSubject, type SubjectCandidate } from "./subjects";
 import { cleanBoxesFor } from "./plan";
-import { findStrays } from "./strays";
+import { reviewTexts } from "./strays";
 import { parseFrenchNumber, normalizeText } from "./text";
 import {
     boxBottom,
@@ -336,7 +336,7 @@ function enclosingHorizontals(hlines: ReadLine[], box: Box): { top: number | nul
     return { top: above.length ? Math.max(...above) : null, bottom: below.length ? Math.min(...below) : null };
 }
 
-function detectFields(chunks: Chunk[], page: ReadPage, seg: Segments, tableBand: { y0: number; y1: number } | null, tableXs: { x0: number; x1: number } | null): LayoutField[] {
+function detectFields(chunks: Chunk[], page: ReadPage, seg: Segments, tableBand: { y0: number; y1: number } | null, tableXs: { x0: number; x1: number } | null, labelSink: Box[]): LayoutField[] {
     const found: LayoutField[] = [];
     for (const chunk of chunks) {
         const inTable = tableBand && tableXs && centerY(chunk.box) >= tableBand.y0 && centerY(chunk.box) <= tableBand.y1 && centerX(chunk.box) >= tableXs.x0 - 2 && centerX(chunk.box) <= tableXs.x1 + 2;
@@ -352,6 +352,7 @@ function detectFields(chunks: Chunk[], page: ReadPage, seg: Segments, tableBand:
             while (labelEnd + 1 < words.length && /^[:;–—-]+$/.test(words[labelEnd + 1].text)) labelEnd++;
             const labelBox = unionBox([...labelWords, ...words.slice(hit.end + 1, labelEnd + 1)].map((w) => w.box));
             const kind = hit.kind as FieldKind;
+            labelSink.push(labelBox);
 
             if (kind === "signature") {
                 found.push(signatureField(labelBox, chunk, chunks, page, hit.score * ocrFactor(labelWords)));
@@ -509,7 +510,6 @@ export interface DetectionResult {
     layout: TemplateLayout;
     sample: Sample;
     /** Textes d'un modèle rempli qu'on ne peut pas effacer sans risque (le dépôt est alors refusé). */
-    strays: string[];
 }
 
 /** Lit la mise en page d'un bulletin à partir de la page lue. */
@@ -563,7 +563,8 @@ export function detectLayout(page: ReadPage, subjects: SubjectCandidate[]): Dete
         tableBand = { y0: headerBand.y0 - 1, y1: body.bottom + 0.5 };
     }
 
-    const fields = detectFields(chunks, page, seg, tableBand, tableXs);
+    const labelBoxes: Box[] = [];
+    const fields = detectFields(chunks, page, seg, tableBand, tableXs, labelBoxes);
 
     // Fond des cases : couleur du rectangle plein qui couvre la première cellule de valeur
     let cellFill: [number, number, number] = [1, 1, 1];
@@ -589,16 +590,20 @@ export function detectLayout(page: ReadPage, subjects: SubjectCandidate[]): Dete
     };
     const sample = extractSample(page, layout);
     layout.filled = sampleIsFilled(sample);
-    let strays: string[] = [];
     if (layout.filled) {
-        const found = findStrays(page, layout, sample);
-        layout.extraClean = found.extraClean;
-        strays = found.strays;
+        // Textes reconnus avec certitude : intitulés de cases, en-têtes de colonnes, matières imprimées
+        const recognized: Box[] = [...labelBoxes, ...(header ? header.items.map((i) => i.box) : [])];
+        const subjectColumn = columns.find((c) => c.kind === "subject");
+        if (subjectColumn) for (const row of rows) recognized.push({ x: subjectColumn.x0, y: row.y0, w: subjectColumn.x1 - subjectColumn.x0, h: row.y1 - row.y0 });
+        const review = reviewTexts({ page, layout, sample, recognized });
+        layout.extraClean = review.extraClean;
+        layout.sampleValueBoxes = review.sampleValueBoxes;
+        if (review.items.length > 0) layout.textReview = { items: review.items };
     }
     // Texte imprimé que les cases ne doivent jamais recouvrir (contrôle des cases posées à la main)
     const cleaned = cleanBoxesFor(layout);
     layout.keepOut = page.words
         .filter((w) => !cleaned.some((b) => centerX(w.box) >= b.x - 0.5 && centerX(w.box) <= boxRight(b) + 0.5 && centerY(w.box) >= b.y - 0.5 && centerY(w.box) <= boxBottom(b) + 0.5))
         .map((w) => w.box);
-    return { layout, sample, strays };
+    return { layout, sample };
 }

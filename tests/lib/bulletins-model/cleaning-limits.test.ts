@@ -5,7 +5,7 @@ import { checkCleanable, renderBulletin } from "@/lib/bulletins/model/render";
 import { readPdf, renderPdfToPng } from "@/lib/bulletins/model/read-pdf";
 import { readImage } from "@/lib/bulletins/model/read-image";
 import { detectLayout } from "@/lib/bulletins/model/detect";
-import { buildTemplatePdf, sampleFilled, PAGE } from "../../helpers/bulletin-fixtures";
+import { buildTemplatePdf, sampleFilled, PAGE, validated } from "../../helpers/bulletin-fixtures";
 import { printable } from "../../helpers/bulletin-data";
 
 const SUBJECTS = [
@@ -76,7 +76,7 @@ describe("modèle image : nettoyage par la couleur du fond", () => {
         expect(ingest.kind).toBe("IMAGE");
         const { layout } = ingest;
         // Cadre de l'image : la page est ramenée à la largeur A4
-        const result = await renderBulletin({ kind: "IMAGE", bytes: ingest.bytes, layout }, printable());
+        const result = await renderBulletin({ kind: "IMAGE", bytes: ingest.bytes, layout: validated(layout) }, printable());
         expect(result.ok, JSON.stringify(!result.ok && result.refusals)).toBe(true);
         if (!result.ok) return;
         // Le PDF produit ne porte aucune couche de texte ancienne : on relit l'image qu'il affiche

@@ -14,12 +14,14 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PDFDocument, PDFName, PDFRawStream, PDFStream, decodePDFRawStream, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, PDFName, PDFStream, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { DecodeBudget, UnsafePdfError, decodeStreamSafely } from "./safe-decode";
 import sharp from "sharp";
 import { removeTextFromPage, type PdfBox } from "./content-stream";
 import { cleanBoxesFor, planBulletin, type Placement, type Refusal } from "./plan";
 import type { PrintableBulletin } from "./printable";
 import { readPdf } from "./read-pdf";
+import { parseFrenchNumber } from "./text";
 import { boxBottom, boxRight, type Box, type TemplateLayout } from "./types";
 
 export interface SealAssets {
@@ -172,7 +174,12 @@ export async function checkCleanable(bytes: Uint8Array, layout: TemplateLayout):
     const page = doc.getPage(0);
     const space = pageSpace(page);
     const boxes = cleanBoxesFor(layout);
-    removeTextFromPage(doc, page, boxes.map(space.toPdf));
+    try {
+        removeTextFromPage(doc, page, boxes.map(space.toPdf));
+    } catch (error) {
+        if (error instanceof UnsafePdfError) return { ok: false, error: error.message };
+        throw error;
+    }
     const [before, read] = [await readPdf(bytes), await readPdf(await doc.save())];
     // Un affichage de texte qui part d'une case mais déborde sur du texte du modèle l'emporterait avec lui
     const outsideText = (words: Array<{ text: string; box: Box }>) =>
@@ -194,17 +201,60 @@ export async function checkCleanable(bytes: Uint8Array, layout: TemplateLayout):
     return { ok: true };
 }
 
+/** Toutes les chaînes de texte d'un contenu de PDF : littérales (…), hexadécimales <…> décodées en Latin-1 et en UTF-16. */
+export function textStringsOf(content: string): string {
+    const out: string[] = [];
+    for (const m of content.matchAll(/\((?:\\[\s\S]|[^\\()])*\)/g)) out.push(m[0].slice(1, -1));
+    for (const m of content.matchAll(/<([0-9a-fA-F\s]{4,})>/g)) {
+        const hex = m[1].replace(/\s/g, "");
+        if (hex.length % 2 !== 0) continue;
+        const bytes = Buffer.from(hex, "hex");
+        out.push(bytes.toString("latin1"));
+        if (bytes.length % 2 === 0) out.push(Buffer.from(bytes).swap16().toString("utf16le"));
+    }
+    return out.join("\n").replace(/\u0000/g, "");
+}
+
+/** Écritures possibles d'une même note : 14,50 / 14.50 / 14,5 / 14.5 (jamais l'entier seul : « 14 » n'est pas « 14,00 »). */
+export function tokenVariants(token: string): string[] {
+    const n = parseFrenchNumber(token);
+    if (n === null) return [token];
+    const base = new Set<string>([token.replace(/\s/g, "")]);
+    for (const v of [...base]) {
+        base.add(v.replace(",", ".").replace(/\u00a0/g, ""));
+        base.add(v.replace(".", ","));
+    }
+    for (const v of [...base]) {
+        const m = v.match(/^(-?\d+)([,.])(\d*?)0$/);
+        // « 14,50 » s'écrit aussi « 14,5 » ; « 14,00 » s'écrit « 14,0 » mais jamais « 14 » seul
+        if (m && m[3].length > 0) base.add(`${m[1]}${m[2]}${m[3]}`);
+        if (m && m[3].length === 0) base.add(`${m[1]}${m[2]}0`);
+    }
+    return [...base];
+}
+
+/** Le jeton est dans le texte : un nombre ne compte que s'il n'est pas collé à d'autres chiffres, virgules ou points. */
+export function containsToken(haystack: string, token: string): boolean {
+    if (parseFrenchNumber(token) === null) return haystack.includes(token);
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^0-9,.])${escaped}($|[^0-9,.]|[,.](?![0-9]))`).test(haystack);
+}
+
 const centerOf = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const insideBox = (b: Box, x: number, y: number) => x >= b.x - 0.5 && x <= boxRight(b) + 0.5 && y >= b.y - 1 && y <= boxBottom(b) + 1;
 
 /** Contenu texte de TOUS les objets du fichier (flux décodés, dictionnaires, annotations, métadonnées). */
 export async function everythingIn(pdf: Uint8Array): Promise<string> {
     const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+    const budget = new DecodeBudget();
     const parts: string[] = [];
     for (const [, object] of doc.context.enumerateIndirectObjects()) {
-        if (object instanceof PDFRawStream) parts.push(Buffer.from(decodePDFRawStream(object).decode()).toString("latin1"));
-        else if (object instanceof PDFStream) parts.push(Buffer.from(object.getContents()).toString("latin1"));
-        else parts.push(object.toString());
+        if (object instanceof PDFStream) {
+            // Les images n'ont pas de texte : on ne les décompresse pas
+            const subtype = object.dict.lookup(PDFName.of("Subtype"));
+            if (subtype instanceof PDFName && subtype.decodeText() === "Image") continue;
+            parts.push(Buffer.from(decodeStreamSafely(object, budget)).toString("latin1"));
+        } else parts.push(object.toString());
     }
     return parts.join("\n");
 }
@@ -252,9 +302,17 @@ async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes
     const kept = new Set(keptBefore);
     const old = [...new Set(original.page.words.filter(inClean).map((w) => w.text))].filter((t) => (t.length >= 3 || /\d/.test(t)) && t.length >= 2 && !placed.has(t) && !kept.has(t));
     if (old.length > 0) {
-        const everything = await everythingIn(pdf);
-        // Chaîne littérale exacte « (42) » (un nombre court se retrouve ailleurs, dans les largeurs de police) ; les mots longs en sous-chaîne
-        const present = old.filter((t) => everything.includes(`(${t})`) || (t.length >= 5 && everything.includes(t)));
+        let everything: string;
+        try {
+            everything = await everythingIn(pdf);
+        } catch (error) {
+            if (error instanceof UnsafePdfError) return [...problems, { code: "NETTOYAGE", message: error.message }];
+            throw error;
+        }
+        // Seules les CHAÎNES de texte du fichier comptent (littérales et hexadécimales, en Latin-1 et UTF-16) :
+        // les mots-clés du format (« /Parent ») et les nombres de mise en page ne sont pas des valeurs
+        const strings = textStringsOf(everything);
+        const present = old.filter((t) => tokenVariants(t).some((v) => containsToken(strings, v)));
         if (present.length > 0) problems.push({ code: "NETTOYAGE", message: `Une ancienne valeur subsiste dans le fichier produit (« ${present.slice(0, 5).join(" ")} ») : le modèle est refusé, déposez un bulletin vierge ou un PDF exporté depuis Word ou Excel.` });
     }
     return problems;
@@ -292,7 +350,12 @@ export async function renderBulletin(template: TemplateSource, data: PrintableBu
         const sourcePage = source.getPage(0);
         for (const key of ["Annots", "AA", "Metadata", "B", "Thumb", "PieceInfo", "StructParents", "LastModified"]) sourcePage.node.delete(PDFName.of(key));
         sourcePage.node.normalize();
-        removeTextFromPage(source, sourcePage, plan.cleanBoxes.map(pageSpace(sourcePage).toPdf));
+        try {
+            removeTextFromPage(source, sourcePage, plan.cleanBoxes.map(pageSpace(sourcePage).toPdf));
+        } catch (error) {
+            if (error instanceof UnsafePdfError) return { ok: false, refusals: [{ code: "NETTOYAGE", message: error.message }] };
+            throw error;
+        }
         doc = await PDFDocument.create();
         const [copied] = await doc.copyPages(source, [0]);
         page = doc.addPage(copied);

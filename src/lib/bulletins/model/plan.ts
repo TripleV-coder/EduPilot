@@ -4,6 +4,7 @@
  * si une matière de la classe manque sur le modèle, si une case est introuvable,
  * si une note manque ou si un texte ne tient pas dans sa case. Fonction pure.
  */
+import { REANALYSE_MESSAGE, uncoveredOldValues } from "./controls";
 import type { PrintableBulletin, PrintableSubject } from "./printable";
 import { formatCoefficient, formatFrenchNumber, formatRank } from "./text";
 import { cellBox, COLUMN_KIND_LABELS, FIELD_LABELS, type Box, type ColumnKind, type FieldKind, type LayoutColumn, type LayoutField, type LayoutRow, type TemplateLayout } from "./types";
@@ -61,6 +62,7 @@ export function cleanBoxesFor(layout: TemplateLayout): Box[] {
         boxes.push({ x: f.box.x, y: f.box.y, w: f.box.w, h: f.box.h });
     }
     for (const b of layout.extraClean ?? []) boxes.push(b);
+    for (const item of layout.textReview?.items ?? []) if (item.choice === "erase") boxes.push(item.box);
     return boxes;
 }
 
@@ -103,6 +105,18 @@ export function planBulletin(layout: TemplateLayout, data: PrintableBulletin, op
     const valueKinds = secondary ? VALUE_KINDS_SECONDARY : VALUE_KINDS_PRIMARY;
 
     const refuse = (code: Refusal["code"], message: string) => refusals.push({ code, message });
+
+    // Modèle rempli : chaque ancienne valeur doit être couverte par une zone nettoyée ACTUELLE, et les textes à
+    // valider doivent l'avoir été (jamais d'ancienne valeur imprimée sur le bulletin d'un autre élève)
+    if (layout.filled) {
+        if (layout.sampleValueBoxes === undefined) refuse("NETTOYAGE", REANALYSE_MESSAGE);
+        else {
+            const old = uncoveredOldValues(layout, cleanBoxesFor(layout));
+            if (old.length > 0) refuse("NETTOYAGE", `Une ancienne valeur du bulletin d'exemple (« ${[...new Set(old)].slice(0, 5).join(" ")} ») n'est plus dans une zone à nettoyer.`);
+        }
+        const review = layout.textReview;
+        if (review && review.items.length > 0 && !review.validated) refuse("NETTOYAGE", "Les textes du bulletin d'exemple n'ont pas encore été validés (garder / effacer).");
+    }
 
     // Texte réellement imprimable dans la police du bulletin
     const checkChars = (text: string, target: string) => {

@@ -17,7 +17,7 @@ import { proveAgainst } from "./proof";
 import { pickTemplateFor, precisionOf, scopesConflict, seriesOfClassName, validateScope, type Cycle, type LevelRef, type Scope } from "./scope";
 import { cyclesOfScope, evaluateTemplate, type ProofReport, type Verification } from "./status";
 import { cleanBoxesFor, type Placement, type Refusal } from "./plan";
-import { renderBulletin, type TemplateSource } from "./render";
+import { checkCleanable, renderBulletin, type TemplateSource } from "./render";
 import { readImage } from "./read-image";
 import { renderPdfToPng } from "./read-pdf";
 import { coveredLevelIdsOf } from "./targets";
@@ -418,6 +418,10 @@ export const patchSchema = z.object({
     columns: z.array(z.object({ id: z.string().min(1).max(40), kind: z.enum(COLUMN_KINDS), x0: z.number().finite(), x1: z.number().finite() })).max(20).optional(),
     fields: z.array(z.object({ id: z.string().min(1).max(40), kind: z.enum(FIELD_KINDS), box: boxSchema })).max(40).optional(),
     rows: z.array(z.object({ id: z.string().min(1).max(40), subjectId: z.string().min(1).max(100).nullable() })).max(60).optional(),
+    /** Étape « Textes du bulletin d'exemple » : garder ou effacer chaque texte. */
+    texts: z.array(z.object({ id: z.string().min(1).max(40), choice: z.enum(["keep", "erase"]) })).max(200).optional(),
+    /** La personne a vérifié la liste des textes : l'étape est validée (avec les choix enregistrés). */
+    validateTexts: z.boolean().optional(),
 });
 export type PatchInput = z.infer<typeof patchSchema>;
 
@@ -473,7 +477,31 @@ function applyEdits(layout: TemplateLayout, edits: PatchInput, validSubjectIds: 
             used.add(r.subjectId);
         }
     }
-    const next = { ...layout, columns, fields, rows };
+    let next: TemplateLayout = { ...layout, columns, fields, rows };
+    // Modèle rempli : déplacer une case ou changer une colonne ne doit jamais laisser l'ancienne valeur hors d'une zone nettoyée
+    if (layout.filled && (edits.fields || edits.columns)) {
+        const kept = [...(layout.extraClean ?? [])];
+        if (edits.fields) {
+            for (const old of layout.fields) {
+                const now = fields.find((f) => f.id === old.id);
+                if (!now || now.box.x !== old.box.x || now.box.y !== old.box.y || now.box.w !== old.box.w || now.box.h !== old.box.h) kept.push({ ...old.box });
+            }
+        }
+        if (edits.columns && layout.rows.length > 0) {
+            const top = layout.rows[0].y0;
+            const height = layout.rows[layout.rows.length - 1].y1 - top;
+            for (const old of layout.columns) {
+                const now = columns.find((c) => c.id === old.id);
+                if (old.kind !== "subject" && (!now || now.x0 !== old.x0 || now.x1 !== old.x1 || now.kind !== old.kind)) kept.push({ x: old.x0 + 0.8, y: top + 0.8, w: old.x1 - old.x0 - 1.6, h: height - 1.6 });
+            }
+        }
+        next = { ...next, extraClean: kept };
+    }
+    // Choix « garder / effacer » : toute modification retire la validation de l'étape
+    if (edits.texts && layout.textReview) {
+        const choices = new Map(edits.texts.map((t) => [t.id, t.choice]));
+        next = { ...next, textReview: { items: layout.textReview.items.map((i) => ({ ...i, choice: choices.get(i.id) ?? i.choice })) } };
+    }
     // Une case posée ou déplacée ne recouvre jamais le texte du modèle, une autre case ni le tableau
     if (edits.fields || edits.columns) {
         const problems = layoutProblems(next);
@@ -498,6 +526,17 @@ export async function updateTemplate(schoolId: string, id: string, userId: strin
     }
     const applied = applyEdits(layoutOf(row), edits, new Set(subjects.map((s) => s.id)));
     if (applied.error) return { ok: false, status: 400, error: applied.error };
+    if (edits.validateTexts) {
+        const review = applied.layout.textReview;
+        if (!review || review.items.length === 0) return { ok: false, status: 400, error: "Ce modèle n'a pas de textes à valider." };
+        if (row.sourceKind === "PDF") {
+            const file = await readTemplateFile(schoolId, row);
+            if (!file) return { ok: false, status: 404, error: "Fichier du modèle introuvable." };
+            const cleanable = await withComputeLimit(() => checkCleanable(new Uint8Array(file.data), applied.layout), 60_000).catch((error): { ok: false; error: string } => ({ ok: false, error: error instanceof Error ? error.message : "Contrôle impossible." }));
+            if (!cleanable.ok) return { ok: false, status: 422, error: cleanable.error };
+        }
+        applied.layout = { ...applied.layout, textReview: { ...review, validated: { at: new Date().toISOString(), by: userId, hash: layoutHash(applied.layout) } } };
+    }
 
     // Un échec d'essai de production appartenait à l'ancienne portée : il est refait
     const previousProof = proofOf(row);
@@ -527,7 +566,12 @@ export async function confirmTemplate(schoolId: string, id: string, userId: stri
     const scope = scopeOf(row);
     const check = validateScope(scope, levels);
     if (!check.ok) return { ok: false, status: 400, error: `Avant de confirmer, indiquez les classes couvertes : ${check.error}` };
-    const problems = layoutProblems(layoutOf(row));
+    const stored = layoutOf(row);
+    const review = stored.textReview;
+    if (review && review.items.length > 0 && !(review.validated && review.validated.hash === layoutHash(stored))) {
+        return { ok: false, status: 422, error: "Validez d'abord l'étape « Textes du bulletin d'exemple » : pour chaque texte, choisissez de le garder ou de l'effacer." };
+    }
+    const problems = layoutProblems(stored);
     if (problems.length > 0) return { ok: false, status: 422, error: "Une case est mal placée : corrigez-la avant de confirmer.", details: problems };
     const layout = confirmAll(layoutOf(row));
     const missing = missingRequired(layout, cyclesOfScope(scope, levels));

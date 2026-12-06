@@ -4,7 +4,7 @@ import { detectLayout } from "@/lib/bulletins/model/detect";
 import { renderBulletin, type TemplateSource } from "@/lib/bulletins/model/render";
 import type { SubjectCandidate } from "@/lib/bulletins/model/subjects";
 import type { TemplateLayout } from "@/lib/bulletins/model/types";
-import { buildTemplatePdf, sampleFilled, SCHOOL_NAME, type FixtureOptions, type Truth } from "../../helpers/bulletin-fixtures";
+import { buildTemplatePdf, sampleFilled, SCHOOL_NAME, validated, type FixtureOptions, type Truth } from "../../helpers/bulletin-fixtures";
 import { ANG, FR, MATH, printable } from "../../helpers/bulletin-data";
 
 const SUBJECTS: SubjectCandidate[] = [
@@ -15,7 +15,9 @@ const SUBJECTS: SubjectCandidate[] = [
 
 async function template(options: FixtureOptions): Promise<{ source: TemplateSource; truth: Truth; layout: TemplateLayout; bytes: Uint8Array }> {
     const { bytes, truth } = await buildTemplatePdf(options);
-    const { layout } = detectLayout((await readPdf(bytes)).page, SUBJECTS);
+    const { layout: detected } = detectLayout((await readPdf(bytes)).page, SUBJECTS);
+    // Modèle rempli : la personne a validé l'étape « Textes du bulletin d'exemple »
+    const layout = validated(detected);
     return { source: { kind: "PDF", bytes, layout }, truth, layout, bytes };
 }
 

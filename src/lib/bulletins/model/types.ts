@@ -117,6 +117,19 @@ export interface TemplateLayout {
     extraClean?: Box[];
     /** Texte imprimé du modèle (en-tête, intitulés…) : aucune case ne peut le recouvrir. */
     keepOut?: Box[];
+    /** Modèle rempli : zone de CHAQUE valeur d'origine de l'exemple ; elle doit rester couverte par une zone nettoyée. */
+    sampleValueBoxes?: Array<{ text: string; box: Box }>;
+    /** Modèle rempli : textes hors des cases de valeurs, à garder ou à effacer, validés par une personne. */
+    textReview?: { items: ReviewText[]; validated?: { at: string; by: string | null; hash: string } };
+}
+
+export interface ReviewText {
+    id: string;
+    text: string;
+    box: Box;
+    suggested: "keep" | "erase";
+    choice: "keep" | "erase";
+    reason: string;
 }
 
 export const FIELD_LABELS: Record<FieldKind, string> = {

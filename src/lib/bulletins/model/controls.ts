@@ -6,6 +6,7 @@
  * changée) la rend différente et le modèle redevient BROUILLON.
  */
 import { createHash } from "node:crypto";
+import { cleanBoxesFor } from "./plan";
 import type { Cycle } from "./scope";
 import { COLUMN_KIND_LABELS, FIELD_LABELS, type ColumnKind, type FieldKind, type TemplateLayout } from "./types";
 
@@ -92,6 +93,7 @@ export function layoutHash(layout: TemplateLayout): string {
         columns: layout.columns.map((c) => [c.kind, round(c.x0), round(c.x1)]),
         rows: layout.rows.map((r) => [round(r.y0), round(r.y1), r.printedLabel, r.subjectId]),
         extra: (layout.extraClean ?? []).map((b) => [round(b.x), round(b.y), round(b.w), round(b.h)]),
+        texts: (layout.textReview?.items ?? []).map((t) => [t.id, round(t.box.x), round(t.box.y), round(t.box.w), round(t.box.h), t.choice]),
         fields: layout.fields.map((f) => [f.kind, round(f.box.x), round(f.box.y), round(f.box.w), round(f.box.h)]).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (a[1] as number) - (b[1] as number)),
     };
     return createHash("sha256").update(JSON.stringify(canon)).digest("hex");
@@ -113,9 +115,30 @@ const intersects = (a: { x: number; y: number; w: number; h: number }, b: { x: n
  * Cases incohérentes avec le modèle : une case ne recouvre ni le texte imprimé du modèle (en-tête,
  * intitulés), ni une autre case, ni le tableau (hors cellules de valeurs) ; les colonnes ne se chevauchent pas.
  */
+export const REANALYSE_MESSAGE = "Ce modèle a été analysé avant un durcissement de l'application : déposez-le de nouveau pour qu'il soit relu.";
+
+/** Anciennes valeurs de l'exemple qu'aucune zone nettoyée ACTUELLE ne couvre plus (case déplacée, colonne changée…). */
+export function uncoveredOldValues(layout: TemplateLayout, cleaned: Array<{ x: number; y: number; w: number; h: number }>): string[] {
+    return (layout.sampleValueBoxes ?? [])
+        .filter((v) => !cleaned.some((b) => v.box.x + v.box.w / 2 >= b.x - 0.5 && v.box.x + v.box.w / 2 <= b.x + b.w + 0.5 && v.box.y + v.box.h / 2 >= b.y - 1 && v.box.y + v.box.h / 2 <= b.y + b.h + 1))
+        .map((v) => v.text);
+}
+
 export function layoutProblems(layout: TemplateLayout): string[] {
     const problems: string[] = [];
+    // Un modèle analysé avant ce contrôle n'est pas vérifié en silence : nouvelle analyse exigée
+    if (layout.keepOut === undefined || (layout.filled && layout.sampleValueBoxes === undefined)) return [REANALYSE_MESSAGE];
     const keepOut = layout.keepOut ?? [];
+    const old = uncoveredOldValues(layout, cleanBoxesFor(layout));
+    if (old.length > 0) problems.push(`Une ancienne valeur du bulletin d'exemple (« ${[...new Set(old)].slice(0, 5).join(" ")} ») n'est plus dans une zone à nettoyer : elle s'imprimerait sur tous les bulletins.`);
+    if (layout.rows.length > 0) {
+        const bodyTop = layout.rows[0].y0;
+        const bodyHeight = layout.rows[layout.rows.length - 1].y1 - bodyTop;
+        for (const c of layout.columns) {
+            if (c.kind === "subject") continue;
+            if (keepOut.some((k) => intersects({ x: c.x0, y: bodyTop, w: c.x1 - c.x0, h: bodyHeight }, k))) problems.push(`La colonne « ${c.label} » recouvre du texte imprimé du modèle.`);
+        }
+    }
     const table =
         layout.header && layout.rows.length > 0 && layout.columns.length > 0
             ? {

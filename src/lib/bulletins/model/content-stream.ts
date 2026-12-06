@@ -7,7 +7,8 @@
  * ', ") dont l'origine tombe dans l'une des zones données. Tout le reste (traits,
  * images, en-tête, texte hors des zones) est conservé octet pour octet.
  */
-import { PDFArray, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFDocument, type PDFPage } from "pdf-lib";
+import { PDFArray, PDFName, PDFRef, PDFStream, type PDFDocument, type PDFPage } from "pdf-lib";
+import { DecodeBudget, decodeStreamSafely } from "./safe-decode";
 
 export interface PdfBox {
     /** Zone en coordonnées PDF (origine en bas à gauche). */
@@ -260,7 +261,8 @@ export function stripTextInBoxes(content: Uint8Array, boxes: PdfBox[]): { bytes:
 }
 
 /** Contenu décodé (concaténé) d'une page. */
-function pageContent(doc: PDFDocument, page: PDFPage): Uint8Array {
+export function pageContent(doc: PDFDocument, page: PDFPage): Uint8Array {
+    const budget = new DecodeBudget();
     const contents = page.node.Contents();
     const streams: PDFStream[] = [];
     if (contents instanceof PDFStream) streams.push(contents);
@@ -270,7 +272,7 @@ function pageContent(doc: PDFDocument, page: PDFPage): Uint8Array {
             if (s instanceof PDFStream) streams.push(s);
         }
     }
-    const parts = streams.map((s) => (s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getContents()));
+    const parts = streams.map((s) => decodeStreamSafely(s, budget));
     const total = parts.reduce((sum, p) => sum + p.length + 1, 0);
     const out = new Uint8Array(total);
     let at = 0;
