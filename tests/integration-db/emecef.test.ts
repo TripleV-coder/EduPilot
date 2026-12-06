@@ -375,3 +375,24 @@ describe("souveraineté : le jeton d'une école n'est jamais lu ni utilisé par 
         expect(JSON.stringify(audits)).not.toContain(TOKEN_A);
     });
 });
+
+describe("Déclencheur : indépendant du contexte d'isolation, sans fuite de contournement", () => {
+    it("rôle applicatif : la facture est demandée et le contexte d'isolation est intact ensuite", async () => {
+        await activate(A, IFU_A, TOKEN_A);
+        const result = await inSchool(A.schoolId, () =>
+            appDb.$transaction(async (tx) => {
+                const created = await tx.payment.create({
+                    data: { studentId: A.ids.student, feeId: feeA, amount: 15000, method: "CASH", status: "VERIFIED", paidAt: new Date(), reference: uniqueCode("EMS") },
+                    select: { id: true },
+                });
+                const [{ bypass }] = await tx.$queryRaw<Array<{ bypass: string | null }>>`SELECT current_setting('app.rls_bypass', true) AS bypass`;
+                return { id: created.id, bypass };
+            }),
+        );
+        // La levée est limitée au déclencheur : la transaction de l'application n'en hérite pas.
+        expect(result.bypass === null || result.bypass === "" || result.bypass === "off").toBe(true);
+        const invoice = await invoiceOf(result.id);
+        expect(invoice?.status).toBe("TO_ISSUE");
+        expect(invoice?.schoolId).toBe(A.schoolId);
+    });
+});
