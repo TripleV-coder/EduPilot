@@ -13,6 +13,7 @@ import { hashIp, getSignatureSalt } from "@/lib/signatures/signature";
 import { buildBulletinFrom, loadBulletinStudent } from "./build-bulletin";
 import { bulletinDocId, bulletinSealPayload, computeBulletinHash, verificationPath } from "./seal";
 import { resolveSigningAuthority, type SigningAuthority } from "./delegations";
+import { enrolledDuringPeriod } from "@/lib/academic/class-averages";
 
 export type SealState = "SIGNED" | "MODIFIED" | "UNSIGNED";
 
@@ -44,7 +45,7 @@ async function inChunks<T, R>(items: T[], fn: (item: T) => Promise<R>): Promise<
 async function loadScope(schoolId: string, classId: string, periodId: string) {
     const [klass, period] = await Promise.all([
         prisma.class.findFirst({ where: { id: classId, schoolId }, select: { id: true, name: true } }),
-        prisma.period.findFirst({ where: { id: periodId, academicYear: { schoolId } }, select: { id: true, name: true, academicYearId: true } }),
+        prisma.period.findFirst({ where: { id: periodId, academicYear: { schoolId } }, select: { id: true, name: true, academicYearId: true, endDate: true } }),
     ]);
     if (!klass || !period) return null;
     return { klass, period };
@@ -60,8 +61,10 @@ export async function getClassSealStatus(schoolId: string, classId: string, peri
         select: { id: true },
     });
 
+    // Élèves de la classe pendant la période, même après le passage de fin
+    // d'année ou un départ ultérieur (la classe appartient à cette école).
     const enrollments = await prisma.enrollment.findMany({
-        where: { classId, academicYearId: scope.period.academicYearId, status: "ACTIVE", deletedAt: null, student: { schoolId } },
+        where: { classId, academicYearId: scope.period.academicYearId, ...enrolledDuringPeriod(scope.period.endDate) },
         select: { studentId: true },
     });
     const studentIds = [...new Set(enrollments.map((e) => e.studentId))];

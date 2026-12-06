@@ -841,6 +841,9 @@ model Enrollment {
   academicYearId String
   status         EnrollmentStatus @default(ACTIVE)
   enrolledAt     DateTime         @default(now())
+  /// Fin de l'inscription (quitte ACTIVE : passage, transfert, abandon), posée
+  /// en base par le déclencheur enrollments_ended_at. Null tant qu'elle est active.
+  endedAt        DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   deletedAt      DateTime?

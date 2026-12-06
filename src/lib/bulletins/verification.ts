@@ -67,9 +67,12 @@ export async function verifyBulletinToken(token: string | null | undefined, env:
             let hash: string | null = null;
             if (studentId && periodId) {
                 const student = await loadBulletinStudent(studentId, periodId);
-                if (student && student.schoolId === signature.schoolId) {
+                if (student) {
                     const bulletin = await buildBulletinFrom(student, studentId, periodId);
-                    if (bulletin) hash = computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin));
+                    // École de la classe de la période signée (l'élève a pu changer d'école depuis)
+                    if (bulletin && bulletin.class.schoolId === signature.schoolId) {
+                        hash = computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin));
+                    }
                 }
             }
             status = hash === signature.contentHash ? "VALID" : "MODIFIED";

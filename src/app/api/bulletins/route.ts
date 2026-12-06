@@ -81,7 +81,8 @@ const { searchParams } = new URL(request.url);
     }
 
     // Modèle et réglages de l'école + scellé de signature (même règle pour toutes les routes de bulletin)
-    const presentation = await loadBulletinPresentation(student.schoolId, studentId, periodId, bulletin);
+    // École de la classe de la période (l'élève a pu changer d'école depuis)
+    const presentation = await loadBulletinPresentation(bulletin.class.schoolId, studentId, periodId, bulletin);
 
     return NextResponse.json({ ...bulletin, ...presentation });
   } catch (error) {

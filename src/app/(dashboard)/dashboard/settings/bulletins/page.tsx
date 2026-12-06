@@ -28,6 +28,8 @@ import {
 
 interface SettingsResponse {
     design: BulletinDesign;
+    /** Niveau de l'école : défauts de l'aperçu (en-tête ministériel, colonnes du primaire). */
+    schoolLevel: string | null;
     hasSignatureImage: boolean;
     hasStampImage: boolean;
 }
@@ -138,7 +140,7 @@ function BulletinSettingsContent() {
                                     background: selected ? `${draft.primaryColor}0f` : "var(--eduflow-surface-card)",
                                 }}
                             >
-                                <Preview template={template} design={draft} />
+                                <Preview template={template} design={draft} schoolLevel={data?.schoolLevel ?? null} />
                                 <div className="mt-3 flex items-center gap-2">
                                     <span style={{ fontWeight: 700, fontSize: 14 }}>{TEMPLATE_LABELS[template].name}</span>
                                     {selected ? <Badge variant="brand" size="sm">Choisi</Badge> : null}
@@ -226,8 +228,8 @@ function BulletinSettingsContent() {
 }
 
 /** Aperçu schématique du modèle avec les couleurs et colonnes choisies. */
-function Preview({ template, design }: { template: BulletinTemplate; design: BulletinDesign }) {
-    const resolved = resolveDesign({ template, primaryColor: design.primaryColor, accentColor: design.accentColor, columns: template === design.template ? design.columns : null, ministryHeader: design.ministryHeader, showAppreciations: design.showAppreciations });
+function Preview({ template, design, schoolLevel }: { template: BulletinTemplate; design: BulletinDesign; schoolLevel: string | null }) {
+    const resolved = resolveDesign({ template, primaryColor: design.primaryColor, accentColor: design.accentColor, columns: template === design.template ? design.columns : null, ministryHeader: design.ministryHeader, showAppreciations: design.showAppreciations }, schoolLevel);
     const columns = ["Matière", ...resolved.columns.map((c) => COLUMN_LABELS[c].split(" ")[0])];
     return (
         <div aria-hidden className="rounded-lg bg-white p-2" style={{ border: "1px solid var(--eduflow-border-subtle)" }}>

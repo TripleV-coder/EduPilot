@@ -25,6 +25,9 @@ On l'ouvre dans *Notes → Bulletins* : on choisit la classe, la période, puis 
 - **Sur le dernier bulletin de l'année** : une ligne **« Moyenne annuelle »** ((T1 + T2 + T3) ÷ 3 ou (S1 + S2) ÷ 2) et le **rang annuel**. Elle porte la mention « provisoire » si une période n'a pas de moyenne.
 - **Vie scolaire de la période** : nombre de jours d'absence, de retards, d'absences excusées, et nombre d'incidents.
 - **Un numéro de référence** du bulletin, de la forme BJ-année-T(numéro de période)-fin du matricule.
+- **La décision du conseil** ✅ : la même que sur l'écran du conseil de classe (tableau d'honneur, encouragements, avertissement de travail ou de conduite ; voir 5.4). Les incidents de la période comptent : un élève à 17 de moyenne avec 3 incidents porte « Avertissement conduite », jamais « Tableau d'honneur ».
+- **Tant que le conseil n'est pas validé**, le bulletin porte la mention **« Provisoire · conseil de classe non validé »** : moyennes, rang et décision peuvent encore changer.
+- **Bulletins des années passées** ✅ : après le passage en classe supérieure, un transfert ou un départ, le bulletin d'une période passée reste **le même document** (même classe, mêmes notes, même rang, même école en en-tête). Son code QR, s'il a été signé, reste authentique.
 
 ### Notes « NC » sur le bulletin
 Si un élève a des notes « NC » (non tranchées par le professeur), un encadré l'indique au-dessus du bulletin. **L'impression n'est pas bloquée** : ces notes sont simplement retirées du calcul (chapitre 4).
@@ -46,6 +49,8 @@ Dans *Paramètres → Bulletin*, le chef d'établissement choisit parmi **trois 
 | **Officiel** | l'en-tête du ministère et le tableau habituel des bulletins béninois |
 | **Compact** | une seule page, avec le coefficient, la moyenne et l'appréciation |
 | **Détaillé** | toutes les colonnes, dont l'évolution et la plus faible et la plus forte moyenne de la classe |
+
+Par défaut, l'en-tête est celui du **ministère dont relève l'école** : Enseignements Maternel et Primaire pour une école primaire (sans colonne « moyenne des interrogations », le primaire n'ayant qu'une note sur 20 par matière), Enseignements Secondaire, Technique et Formation Professionnelle pour un collège ou un lycée.
 
 On peut aussi régler : le logo, les couleurs, l'en-tête du ministère, les **colonnes affichées** (la moyenne de l'élève est toujours présente), l'affichage des appréciations, le pied de page et le cachet.
 

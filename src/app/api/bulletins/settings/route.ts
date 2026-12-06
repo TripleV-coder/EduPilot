@@ -2,15 +2,22 @@ import { NextResponse } from "next/server";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { createAuditLog } from "@/lib/security/audit-log";
-import { resolveDesign, validateDesignInput } from "@/lib/bulletins/design";
-import { loadSettingsRow, saveSettings } from "@/lib/bulletins/settings";
+import { validateDesignInput } from "@/lib/bulletins/design";
+import { loadDesign, loadSettingsRow, saveSettings } from "@/lib/bulletins/settings";
+import prisma from "@/lib/prisma";
 
 const CHIEF_ROLES = ["SCHOOL_ADMIN", "DIRECTOR"];
 
 async function view(schoolId: string) {
-    const row = await loadSettingsRow(schoolId);
+    const [row, design, school] = await Promise.all([
+        loadSettingsRow(schoolId),
+        loadDesign(schoolId),
+        prisma.school.findUnique({ where: { id: schoolId }, select: { level: true } }),
+    ]);
     return {
-        design: resolveDesign(row),
+        design,
+        // Niveau de l'école : défauts de l'aperçu (en-tête ministériel, colonnes du primaire)
+        schoolLevel: school?.level ?? null,
         hasSignatureImage: Boolean(row?.signatureFile),
         hasStampImage: Boolean(row?.stampFile),
         updatedAt: row?.updatedAt?.toISOString() ?? null,

@@ -69,6 +69,8 @@ type BulletinData = {
     promotionSize: number | null;
     annual: { average: number | null; isProvisional: boolean; rank: number | null } | null;
     councilValidated: boolean;
+    /** Décision du conseil, calculée par le serveur comme à l'écran du conseil. */
+    councilDecision?: string | null;
     previousGeneralAverage: number | null;
     classGeneralAverage: number | null;
     rank: string | null;
@@ -630,7 +632,9 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
         : `Bulletin · ${periodLabel}`;
     const generatedLabel = `Année ${bulletin.academicYear} · édité le ${FR_DATE_LONG(bulletin.generatedAt)}`;
     const thresholds = useSchoolThresholds();
-    const honorsLabel = computeHonorsLabel(bulletin.generalAverage, thresholds);
+    // Décision du conseil calculée par le serveur (incidents compris) : jamais recalculée ici
+    const councilDecision = bulletin.councilDecision && bulletin.councilDecision !== "Aucune" ? bulletin.councilDecision : null;
+    const councilDecisionPositive = councilDecision === "Tableau d'honneur" || councilDecision === "Encouragements";
     const sanctionsCount = bulletin.vieScolaire.incidents;
     const design = bulletin.design ?? resolveDesign(null);
     const shown = (id: string) => id === "subject" || design.columns.includes(id as BulletinDesign["columns"][number]);
@@ -694,6 +698,12 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                     >
                         {periodSubtitle}
                     </div>
+                    {!bulletin.councilValidated ? (
+                        // Avant la validation du conseil, moyennes, rang et décision peuvent encore changer
+                        <div role="note" style={{ fontSize: 12, fontWeight: 700, color: "var(--eduflow-warning-700, #B45309)" }}>
+                            Provisoire · conseil de classe non validé
+                        </div>
+                    ) : null}
                     <div style={{ fontSize: 12, color: "var(--eduflow-text-tertiary)" }}>
                         {generatedLabel}
                     </div>
@@ -1038,15 +1048,17 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                         Sanctions :{" "}
                         <strong>{sanctionsCount === 0 ? "aucune" : sanctionsCount}</strong>
                         <br />
-                        Encouragements :{" "}
+                        Décision du conseil :{" "}
                         <strong
                             style={{
-                                color: honorsLabel
-                                    ? "var(--eduflow-success-700, #047857)"
+                                color: councilDecision
+                                    ? councilDecisionPositive
+                                        ? "var(--eduflow-success-700, #047857)"
+                                        : "var(--eduflow-danger-700, #B91C1C)"
                                     : undefined,
                             }}
                         >
-                            {honorsLabel || "—"}
+                            {councilDecision || "—"}
                         </strong>
                     </div>
                 </div>
@@ -1312,15 +1324,6 @@ function CardCell({ label, children }: { label: string; children: React.ReactNod
 function ordinalFr(n: number): string {
     if (n === 1) return "1er";
     return `${n}ᵉ`;
-}
-
-/** Distinctions aux seuils du conseil de classe réglés par l'école. */
-function computeHonorsLabel(avg: number | null, t: SchoolThresholds): string | null {
-    if (avg === null) return null;
-    if (avg >= t.council.honorMin) return "Tableau d'honneur";
-    if (avg >= t.council.encouragementMin) return "Encouragements";
-    if (avg >= t.performance.goodFrom) return "Satisfaisant";
-    return null;
 }
 
 function pickAverageVariant(

@@ -37,7 +37,12 @@ export async function loadSettingsRow(schoolId: string) {
 }
 
 export async function loadDesign(schoolId: string): Promise<BulletinDesign> {
-    return resolveDesign(await loadSettingsRow(schoolId));
+    const [row, school] = await Promise.all([
+        loadSettingsRow(schoolId),
+        prisma.school.findUnique({ where: { id: schoolId }, select: { level: true } }),
+    ]);
+    // Défauts selon le niveau de l'école (en-tête ministériel, colonnes du primaire)
+    return resolveDesign(row, school?.level ?? null);
 }
 
 export async function saveSettings(schoolId: string, userId: string, input: DesignInput) {

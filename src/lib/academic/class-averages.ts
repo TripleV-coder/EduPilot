@@ -14,6 +14,7 @@
  */
 import { createHash } from "node:crypto";
 import prisma from "@/lib/prisma";
+import type { EnrollmentStatus, Prisma } from "@prisma/client";
 import {
     OFFICIAL_RULES,
     competitionRank,
@@ -202,7 +203,31 @@ export interface ClassPeriodResult {
     formulaVersion: string;
 }
 
-/** Moyennes de période de tous les élèves inscrits actifs d'une classe. */
+/**
+ * Inscriptions qui comptent dans une classe pour une année : actives, ou
+ * clôturées par le passage de fin d'année (COMPLETED / GRADUATED). Ces deux
+ * statuts n'existent qu'une fois l'année finie : l'année en cours ne change
+ * pas, et une année passée garde ses moyennes, rangs et effectifs (bulletins
+ * consultables et QR toujours authentiques après le passage).
+ */
+const YEAR_COMPLETED_STATUSES = ["ACTIVE", "COMPLETED", "GRADUATED"] as const;
+
+/**
+ * Inscriptions qui comptent pour une période : celles de l'année, plus un élève
+ * transféré ou parti APRÈS la fin de la période (il y était : son bulletin de
+ * cette période reste le même document).
+ */
+export function enrolledDuringPeriod(periodEnd: Date | null): Prisma.EnrollmentWhereInput {
+    return {
+        deletedAt: null,
+        OR: [
+            { status: { in: [...YEAR_COMPLETED_STATUSES] } },
+            ...(periodEnd ? [{ status: { in: ["TRANSFERRED", "DROPPED"] as EnrollmentStatus[] }, endedAt: { gte: periodEnd } }] : []),
+        ],
+    };
+}
+
+/** Moyennes de période des élèves inscrits dans une classe pendant la période. */
 async function computeClassPeriodFresh(params: {
     classId: string;
     periodId: string;
@@ -210,9 +235,10 @@ async function computeClassPeriodFresh(params: {
     classSubjects: ClassSubjectRef[];
 }): Promise<ClassPeriodResult> {
     const { classId, periodId, academicYearId, classSubjects } = params;
+    const periodEnd = (await prisma.period.findUnique({ where: { id: periodId }, select: { endDate: true } }))?.endDate ?? null;
     const [enrollments, council] = await Promise.all([
         prisma.enrollment.findMany({
-            where: { classId, academicYearId, status: "ACTIVE" },
+            where: { classId, academicYearId, ...enrolledDuringPeriod(periodEnd) },
             select: { studentId: true, enrolledAt: true },
         }),
         prisma.classCouncil.findUnique({
@@ -332,7 +358,7 @@ async function computeClassAnnualFresh(params: {
     const { classId, academicYearId, classSubjects } = params;
     const [enrollments, periods, councils] = await Promise.all([
         prisma.enrollment.findMany({
-            where: { classId, academicYearId, status: "ACTIVE" },
+            where: { classId, academicYearId, deletedAt: null, status: { in: [...YEAR_COMPLETED_STATUSES] } },
             select: { studentId: true, enrolledAt: true },
         }),
         prisma.period.findMany({ where: { academicYearId }, select: { id: true }, orderBy: { sequence: "asc" } }),

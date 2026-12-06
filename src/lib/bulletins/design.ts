@@ -39,6 +39,14 @@ export const TEMPLATE_COLUMNS: Record<BulletinTemplate, BulletinColumn[]> = {
 export const DEFAULT_PRIMARY_COLOR = "#1d4ed8";
 export const DEFAULT_ACCENT_COLOR = "#0f766e";
 export const DEFAULT_MINISTRY_HEADER = "RÉPUBLIQUE DU BÉNIN\nMinistère des Enseignements Secondaire, Technique et de la Formation Professionnelle";
+/** Primaire : autre ministère (MEMP) — primaire et secondaire sont étanches (DECISIONS §4). */
+export const PRIMARY_MINISTRY_HEADER = "RÉPUBLIQUE DU BÉNIN\nMinistère des Enseignements Maternel et Primaire";
+
+/** Le primaire n'a qu'une note sur 20 par matière : pas de colonne « moyenne des interrogations ». */
+function defaultColumns(template: BulletinTemplate, schoolLevel: string | null | undefined): BulletinColumn[] {
+    const columns = [...TEMPLATE_COLUMNS[template]];
+    return schoolLevel === "PRIMARY" ? columns.filter((c) => c !== "interro") : columns;
+}
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -79,9 +87,9 @@ function cleanColumns(value: unknown): BulletinColumn[] | null {
 }
 
 /** Réglages effectifs (valeurs sûres) à partir de la ligne enregistrée, ou du modèle officiel par défaut. */
-export function resolveDesign(row: ReportCardSettingsRow | null | undefined): BulletinDesign {
+export function resolveDesign(row: ReportCardSettingsRow | null | undefined, schoolLevel?: string | null): BulletinDesign {
     const template: BulletinTemplate = row && (TEMPLATES as readonly string[]).includes(row.template) ? row.template : "OFFICIAL";
-    let columns = cleanColumns(row?.columns) ?? [...TEMPLATE_COLUMNS[template]];
+    let columns = cleanColumns(row?.columns) ?? defaultColumns(template, schoolLevel);
     if (!columns.includes("average")) columns = COLUMN_IDS.filter((id) => id === "average" || columns.includes(id));
     const ministry = row?.ministryHeader?.trim();
     return {
@@ -89,7 +97,7 @@ export function resolveDesign(row: ReportCardSettingsRow | null | undefined): Bu
         showLogo: row?.showLogo ?? true,
         primaryColor: row?.primaryColor && COLOR.test(row.primaryColor) ? row.primaryColor.toLowerCase() : DEFAULT_PRIMARY_COLOR,
         accentColor: row?.accentColor && COLOR.test(row.accentColor) ? row.accentColor.toLowerCase() : DEFAULT_ACCENT_COLOR,
-        ministryHeader: ministry ? ministry : row ? null : template === "COMPACT" ? null : DEFAULT_MINISTRY_HEADER,
+        ministryHeader: ministry ? ministry : row ? null : template === "COMPACT" ? null : schoolLevel === "PRIMARY" ? PRIMARY_MINISTRY_HEADER : DEFAULT_MINISTRY_HEADER,
         columns,
         showAppreciations: row?.showAppreciations ?? true,
         footerText: row?.footerText?.trim() || null,

@@ -9,9 +9,16 @@ import prisma from "@/lib/prisma";
 import { gradeStatus, toDisplay } from "@/lib/academic/average-engine";
 import { computeClassAnnual, computeClassPeriod, computePromotionRanks } from "@/lib/academic/class-averages";
 import { getGradingSettings, mentionFor } from "@/lib/academic/grading-settings";
+import { getCouncilRules, pickDecision } from "@/lib/academic/council-rules";
 
-/** Élève avec son inscription active, ses matières et les notes de la période. */
+/**
+ * Élève avec ses inscriptions de l'ANNÉE DE LA PÉRIODE (et non son inscription
+ * active du moment) : après un passage en classe supérieure, un transfert ou un
+ * départ, le bulletin d'une période passée reste le même document — même
+ * classe, mêmes notes, même empreinte signée.
+ */
 export async function loadBulletinStudent(studentId: string, periodId: string) {
+  const period = await prisma.period.findUnique({ where: { id: periodId }, select: { academicYearId: true } });
   return prisma.studentProfile.findUnique({
     where: { id: studentId },
     include: {
@@ -19,7 +26,8 @@ export async function loadBulletinStudent(studentId: string, periodId: string) {
         select: { firstName: true, lastName: true },
       },
       enrollments: {
-        where: { status: "ACTIVE" },
+        where: period ? { academicYearId: period.academicYearId, deletedAt: null } : { status: "ACTIVE" },
+        orderBy: { enrolledAt: "desc" },
         include: {
           class: {
             include: {
@@ -42,23 +50,37 @@ export async function loadBulletinStudent(studentId: string, periodId: string) {
           },
           academicYear: true,
         },
-        take: 1,
       },
     },
   });
+}
+
+type BulletinEnrollment = BulletinStudent["enrollments"][number];
+
+/**
+ * Inscription en place à la fin de la période (la plus récente commencée avant
+ * la fin et non terminée avant elle) ; à défaut, une inscription de l'année
+ * qui a mené l'année à son terme, sinon la plus récente.
+ */
+export function enrollmentForPeriod(enrollments: BulletinEnrollment[], periodEnd: Date | null): BulletinEnrollment | null {
+  if (enrollments.length === 0) return null;
+  if (periodEnd) {
+    const inPlace = enrollments.filter((e) => e.enrolledAt <= periodEnd && (e.endedAt === null || e.endedAt >= periodEnd));
+    if (inPlace.length > 0) return inPlace[0];
+  }
+  return enrollments.find((e) => ["ACTIVE", "COMPLETED", "GRADUATED"].includes(e.status)) ?? enrollments[0];
 }
 
 export type BulletinStudent = NonNullable<Awaited<ReturnType<typeof loadBulletinStudent>>>;
 
 /** Bulletin complet, ou null si l'élève n'a pas d'inscription active. */
 export async function buildBulletinFrom(student: BulletinStudent, studentId: string, periodId: string) {
-  const enrollment = student.enrollments[0];
-  if (!enrollment) return null;
-
   // Get period info + previous period (same year, sequence - 1)
   const period = await prisma.period.findUnique({
     where: { id: periodId },
   });
+  const enrollment = enrollmentForPeriod(student.enrollments, period?.endDate ?? null);
+  if (!enrollment) return null;
   const previousPeriod = period
     ? await prisma.period.findFirst({
         where: {
@@ -69,9 +91,10 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
       })
     : null;
 
-  // School identity (used on the printed bulletin header)
+  // École de la classe de CETTE période (après un transfert, un ancien bulletin
+  // garde l'en-tête de l'école qui l'a établi)
   const school = await prisma.school.findUnique({
-    where: { id: student.schoolId },
+    where: { id: enrollment.class.schoolId },
     select: {
       name: true,
       address: true,
@@ -113,7 +136,7 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
           select: { id: true },
         })
       : Promise.resolve(null),
-    getGradingSettings(student.schoolId),
+    getGradingSettings(enrollment.class.schoolId),
   ]);
   const mine = current.students.get(studentId);
   // Calculs adaptés par l'enseignant pour cet élève (signalés sur le bulletin)
@@ -192,7 +215,7 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
   // Rang par promotion (option de l'établissement)
   const promotion = gradingSettings.promotionRank
     ? await computePromotionRanks({
-        schoolId: student.schoolId,
+        schoolId: enrollment.class.schoolId,
         classLevelId: enrollment.class.classLevelId,
         academicYearId: enrollment.academicYearId,
         periodId,
@@ -238,6 +261,11 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
       ])
     : [0, 0, 0, 0];
 
+  // Décision du conseil : MÊME calcul que l'écran du conseil de classe
+  // (moyenne + incidents de la période, seuils de l'école), jamais recalculée
+  // autrement dans le navigateur. Elle fait partie du contenu signé.
+  const councilDecision = pickDecision(generalAverage, incidents, await getCouncilRules(enrollment.class.schoolId)).decision;
+
   // Reference number: BJ-{year}-T{seq}-{matricule-suffix}
   const yearLabel = enrollment.academicYear.name.split("-")[0]?.trim() || "2026";
   const matriculeSuffix = student.matricule.slice(-5).toUpperCase();
@@ -268,6 +296,7 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
     },
     class: {
       id: enrollment.class.id,
+      schoolId: enrollment.class.schoolId,
       name: enrollment.class.name,
       level: enrollment.class.classLevel.name,
     },
@@ -296,6 +325,7 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
         }
       : null,
     councilValidated: current.councilValidated,
+    councilDecision,
     appreciation: mentionFor(generalAverage, gradingSettings.mentions) ?? "Non évalué",
     vieScolaire: {
       absences,

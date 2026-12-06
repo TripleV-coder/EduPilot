@@ -39,3 +39,21 @@ describe("validateDesignInput", () => {
     expect(validateDesignInput({ footerText: "a".repeat(501) }).success).toBe(false);
   });
 });
+
+describe("défauts selon le niveau de l'école", () => {
+    it("primaire : en-tête du ministère des Enseignements Maternel et Primaire, sans colonne d'interrogations", () => {
+        const d = resolveDesign(null, "PRIMARY");
+        expect(d.ministryHeader).toContain("Maternel et Primaire");
+        expect(d.columns).not.toContain("interro");
+    });
+
+    it("secondaire : en-tête du MESTFP, colonne d'interrogations (MI)", () => {
+        const d = resolveDesign(null, "SECONDARY_COLLEGE");
+        expect(d.ministryHeader).toContain("Secondaire");
+        expect(d.columns).toContain("interro");
+    });
+
+    it("un en-tête saisi par l'école l'emporte toujours", () => {
+        expect(resolveDesign({ template: "OFFICIAL", ministryHeader: "Mon en-tête" } as never, "PRIMARY").ministryHeader).toBe("Mon en-tête");
+    });
+});

@@ -51,7 +51,8 @@ export async function loadPresentationForStudent(schoolId: string, studentId: st
     let bulletin: Awaited<ReturnType<typeof buildBulletinFrom>> = null;
     try {
         const student = await loadBulletinStudent(studentId, periodId);
-        bulletin = student && student.schoolId === schoolId ? await buildBulletinFrom(student, studentId, periodId) : null;
+        const built = student ? await buildBulletinFrom(student, studentId, periodId) : null;
+        bulletin = built && built.class.schoolId === schoolId ? built : null;
     } catch (error) {
         logger.error("Mise en forme du bulletin indisponible", error as Error);
     }

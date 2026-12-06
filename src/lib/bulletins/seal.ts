@@ -42,6 +42,7 @@ export interface SealableBulletin {
     classSize?: number | null;
     appreciation?: string | null;
     councilValidated?: boolean;
+    councilDecision?: string | null;
     annual?: { average: number | null; rank: number | null; isProvisional?: boolean } | null;
     promotionRank?: number | null;
     vieScolaire?: { absences: number; lates: number; excused: number; incidents: number } | null;
@@ -77,6 +78,7 @@ export function bulletinSealPayload(bulletin: SealableBulletin) {
         classSize: bulletin.classSize ?? null,
         appreciation: bulletin.appreciation ?? null,
         councilValidated: bulletin.councilValidated ?? false,
+        councilDecision: bulletin.councilDecision ?? null,
         annual: bulletin.annual
             ? { average: bulletin.annual.average ?? null, rank: bulletin.annual.rank ?? null, isProvisional: bulletin.annual.isProvisional ?? false }
             : null,
