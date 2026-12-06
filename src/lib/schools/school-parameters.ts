@@ -234,6 +234,7 @@ export const PARAMETER_SECTIONS = [
             p("parentLinkCodeDays", "Validité d'un code de rattachement parent", "jours", 1, 90, 14),
             p("canteenTicketDays", "Validité d'un ticket de cantine", "jours", 1, 365, 30),
             p("libraryLoanDays", "Durée d'un prêt de bibliothèque (proposée)", "jours", 1, 120, 14),
+            p("phoneLoginDailyCodes", "Codes de connexion par téléphone envoyés par jour", "codes par jour", 10, 5000, 300, "Plafond quotidien pour l'établissement : chaque code est un SMS ou un message WhatsApp à sa charge."),
         ],
     },
 ] as const;

@@ -273,6 +273,7 @@ model User {
   dataConsents                      DataConsent[]
   examTemplatesCreated              ExamTemplate[]
   firstLoginTokens                  FirstLoginToken[]
+  loginCodes                        LoginCode[]
   homeworksGraded                   HomeworkSubmission[]        @relation("GradedBy")
   homeworksCreated                  Homework[]
   importTemplatesCreated            ImportTemplate[]
@@ -395,6 +396,32 @@ model FirstLoginToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("first_login_tokens")
+}
+
+/// Code de connexion par téléphone (parents et élèves seulement, décision 2026-12-03).
+/// Six chiffres, 10 minutes, 5 essais, usage unique. Seule l'empreinte HMAC du code
+/// est conservée. Une ligne SANS `userId` est un leurre : numéro inconnu, compte du
+/// personnel, numéro partagé ou plafond atteint. Elle se comporte comme une vraie
+/// (essais, expiration), pour que « Envoyer le code » ne révèle jamais l'existence
+/// d'un compte.
+model LoginCode {
+  id          String    @id @default(cuid())
+  /// Numéro au format international sans « + » (2290197000000)
+  phoneDigits String
+  userId      String?
+  /// École du compte, pour le plafond quotidien d'envois (null pour un leurre)
+  schoolId    String?
+  codeHash    String
+  attempts    Int       @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phoneDigits, createdAt])
+  @@index([schoolId, createdAt])
+  @@index([expiresAt])
+  @@map("login_codes")
 }
 
 /// Sessions fermées (déconnexion) : identifiant de session stable porté par

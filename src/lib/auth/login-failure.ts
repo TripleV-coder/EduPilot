@@ -30,6 +30,23 @@ export class InvalidTwoFactorSignin extends CredentialsSignin {
     code = "invalid_2fa";
 }
 
+/** Connexion par téléphone : code erroné, expiré, ou 5 essais épuisés. */
+export const INVALID_LOGIN_CODE = "invalid_code";
+export const EXPIRED_LOGIN_CODE = "code_expired";
+export const TOO_MANY_CODE_ATTEMPTS = "too_many_attempts";
+
+export class InvalidLoginCodeSignin extends CredentialsSignin {
+    code = INVALID_LOGIN_CODE;
+}
+
+export class ExpiredLoginCodeSignin extends CredentialsSignin {
+    code = EXPIRED_LOGIN_CODE;
+}
+
+export class TooManyCodeAttemptsSignin extends CredentialsSignin {
+    code = TOO_MANY_CODE_ATTEMPTS;
+}
+
 /** Établissement suspendu par la plateforme (voir ./school-suspension). */
 export class SchoolSuspendedSignin extends CredentialsSignin {
     code = SCHOOL_SUSPENDED_CODE;

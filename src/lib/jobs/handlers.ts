@@ -45,7 +45,7 @@ export const JOB_HANDLERS: JobHandlers = {
         const reason = result.error ?? "WhatsApp non envoyé";
         if (result.permanent) {
             // Refus définitif (numéro, modèle, configuration) : SMS de secours s'il est permis
-            await markFailedAndFallback(payload.logId, reason);
+            await markFailedAndFallback(payload.logId, reason, payload.text);
             return;
         }
         await prisma.communicationLog.update({ where: { id: payload.logId }, data: { status: "RETRYING", error: reason } });

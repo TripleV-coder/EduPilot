@@ -23,7 +23,16 @@ import { assignedRoles } from "@/lib/rbac/permissions";
 import { getSchoolAccessForAssignedRoles, resolveActiveSchoolId } from "./school-access";
 import { getUserStatus, invalidateUserStatusCache } from "./user-status-cache";
 import { isSessionRevoked, revokeSession } from "./session-revocation";
-import { InvalidTwoFactorSignin, SchoolSuspendedSignin, withSigninErrorMapping } from "./login-failure";
+import {
+  ExpiredLoginCodeSignin,
+  InvalidLoginCodeSignin,
+  InvalidTwoFactorSignin,
+  SchoolSuspendedSignin,
+  TooManyCodeAttemptsSignin,
+  withSigninErrorMapping,
+} from "./login-failure";
+import { checkLoginCode, isPhoneLoginEligible } from "./phone-login";
+import { toInternationalDigits } from "@/lib/notifications/phone";
 import { isBlockedBySchoolSuspension } from "./school-suspension";
 import { resolveAuthRedirect } from "@/lib/security/safe-redirect";
 import {
@@ -86,7 +95,136 @@ const loginSchema = z.object({
   remember: z.unknown().optional(),
 });
 
+const phoneLoginSchema = z.object({
+  phone: z.string().trim().min(6).max(30),
+  code: z.string().trim().regex(/^\d{6}$/),
+  remember: z.unknown().optional(),
+});
+
 export { invalidateUserStatusCache };
+
+type SignedInAccount = {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  roles: UserRole[];
+  schoolId: string | null;
+  isTwoFactorEnabled: boolean;
+  mustChangePassword: boolean | null;
+  avatar: string | null;
+};
+
+/** Utilisateur de session : rôles, accès aux établissements, permissions. */
+async function buildAuthUser(
+  user: SignedInAccount,
+  isTwoFactorAuthenticated: boolean,
+  rememberMe: boolean,
+): Promise<AuthUser> {
+  const effectiveRoles = assignedRoles(user) as UserRole[];
+  const organizationAccess = await getOrganizationAccessForUser(user.id);
+  const schoolAccess = await getSchoolAccessForAssignedRoles({
+    userId: user.id,
+    roles: effectiveRoles,
+    primarySchoolId: user.schoolId,
+  });
+  const activeSchoolId = resolveActiveSchoolId({
+    primarySchoolId: user.schoolId,
+    accessibleSchoolIds: schoolAccess.accessibleSchoolIds,
+  });
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: `${user.firstName} ${user.lastName}`,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    role: user.role,
+    roles: effectiveRoles,
+    primaryOrganizationId: organizationAccess.primaryOrganizationId,
+    organizationIds: organizationAccess.organizationIds,
+    isOrganizationManager: organizationAccess.isOrganizationManager,
+    primarySchoolId: user.schoolId,
+    schoolId: activeSchoolId,
+    accessibleSchoolIds: schoolAccess.accessibleSchoolIds,
+    schoolIdsByRole: schoolAccess.schoolIdsByRole,
+    isTwoFactorEnabled: user.isTwoFactorEnabled,
+    isTwoFactorAuthenticated,
+    mustChangePassword: user.mustChangePassword === true,
+    rememberMe,
+    permissions: getRolePermissions(effectiveRoles),
+    avatar: user.avatar,
+  };
+}
+
+
+/**
+ * Connexion par téléphone (parents et élèves). Le code vérifié remplace le
+ * mot de passe, rien d'autre : verrouillage du compte, suspension de l'école et
+ * 2FA s'appliquent comme avec le mot de passe. Un compte du personnel n'arrive
+ * jamais ici : aucun code ne lui est émis, et les rôles sont revérifiés.
+ */
+export const authorizePhoneCode = withSigninErrorMapping(
+  async (credentials: Partial<Record<string, unknown>> | undefined): Promise<AuthUser | null> => {
+    const parsed = phoneLoginSchema.safeParse(credentials);
+    if (!parsed.success || !toInternationalDigits(parsed.data.phone)) return null;
+    const { phone, code } = parsed.data;
+
+    const outcome = await checkLoginCode(phone, code);
+    if (outcome.status !== "ok") {
+      if (outcome.status !== "expired" && outcome.userId) {
+        await prisma.auditLog.create({
+          data: {
+            userId: outcome.userId,
+            action: "LOGIN_FAILED_PHONE_CODE",
+            entity: "user",
+            entityId: outcome.userId,
+            newValues: { reason: outcome.status },
+          },
+        });
+      }
+      if (outcome.status === "too_many") throw new TooManyCodeAttemptsSignin();
+      if (outcome.status === "invalid") throw new InvalidLoginCodeSignin();
+      throw new ExpiredLoginCodeSignin();
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: outcome.userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        roles: true,
+        schoolId: true,
+        isActive: true,
+        isTwoFactorEnabled: true,
+        mustChangePassword: true,
+        avatar: true,
+        school: { select: { isActive: true } },
+      },
+    });
+    if (!user || !user.isActive || !isPhoneLoginEligible(user)) return null;
+    if ((await isAccountLocked(user.id)).isLocked) return null;
+    if (isBlockedBySchoolSuspension(user)) throw new SchoolSuspendedSignin();
+
+    const rememberMe = parseRememberFlag(parsed.data.remember) && rememberAllowed(user.role);
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: "LOGIN_SUCCESS",
+        entity: "user",
+        entityId: user.id,
+        newValues: { rememberMe, method: "PHONE_CODE", twoFactorPending: user.isTwoFactorEnabled },
+      },
+    });
+    // 2FA activée : le code ne vaut que premier facteur, la session reste confinée
+    // à la saisie du second facteur (proxy.ts), comme après un mot de passe.
+    return buildAuthUser(user, !user.isTwoFactorEnabled, rememberMe);
+  },
+);
 
 export const authConfig: NextAuthConfig = {
   // Auth.js (NextAuth v5) bloque par défaut certains hosts en production.
@@ -252,41 +390,18 @@ export const authConfig: NextAuthConfig = {
           },
         });
 
-        const effectiveRoles = assignedRoles(user) as UserRole[];
-        const organizationAccess = await getOrganizationAccessForUser(user.id);
-        const schoolAccess = await getSchoolAccessForAssignedRoles({
-          userId: user.id,
-          roles: effectiveRoles,
-          primarySchoolId: user.schoolId,
-        });
-        const activeSchoolId = resolveActiveSchoolId({
-          primarySchoolId: user.schoolId,
-          accessibleSchoolIds: schoolAccess.accessibleSchoolIds,
-        });
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: `${user.firstName} ${user.lastName}`,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          role: user.role,
-          roles: effectiveRoles,
-          primaryOrganizationId: organizationAccess.primaryOrganizationId,
-          organizationIds: organizationAccess.organizationIds,
-          isOrganizationManager: organizationAccess.isOrganizationManager,
-          primarySchoolId: user.schoolId,
-          schoolId: activeSchoolId,
-          accessibleSchoolIds: schoolAccess.accessibleSchoolIds,
-          schoolIdsByRole: schoolAccess.schoolIdsByRole,
-          isTwoFactorEnabled: user.isTwoFactorEnabled,
-          isTwoFactorAuthenticated,
-          mustChangePassword: user.mustChangePassword === true,
-          rememberMe,
-          permissions: getRolePermissions(effectiveRoles),
-          avatar: user.avatar,
-        };
+        return buildAuthUser(user, isTwoFactorAuthenticated, rememberMe);
       }),
+    }),
+    Credentials({
+      id: "phone-code",
+      name: "phone-code",
+      credentials: {
+        phone: { label: "Téléphone", type: "tel" },
+        code: { label: "Code reçu", type: "text" },
+        remember: { label: "Rester connecté", type: "checkbox" },
+      },
+      authorize: authorizePhoneCode,
     }),
   ],
   events: {

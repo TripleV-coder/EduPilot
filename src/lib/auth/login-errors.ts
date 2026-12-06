@@ -11,6 +11,9 @@ const MESSAGES_BY_CODE: Record<string, string> = {
   service_unavailable:
     "Service momentanément indisponible. Vos identifiants ne sont pas en cause : réessayez dans quelques instants.",
   invalid_2fa: "Code de vérification incorrect.",
+  invalid_code: "Code incorrect. Vérifiez le message reçu et réessayez.",
+  code_expired: "Ce code a expiré ou n'existe pas. Demandez un nouveau code.",
+  too_many_attempts: "Trop d'essais avec ce code. Demandez un nouveau code.",
   school_suspended:
     "L'accès de votre établissement est suspendu. Contactez sa direction ou le support EduPilot.",
 };
