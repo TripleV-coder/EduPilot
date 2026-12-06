@@ -43,6 +43,7 @@ const id = (key: keyof Ids) => (ids: Ids) => ({ id: ids[key] });
 const t = (model: string, key: keyof Ids) => ({ model, id: (ids: Ids) => ids[key] });
 
 const ROUTES: SweptRoute[] = [
+  { route: "accounting/fiscal-deadlines/[id]", load: () => import("@/app/api/accounting/fiscal-deadlines/[id]/route"), params: id("fiscalDeadline"), target: t("configOption", "fiscalDeadline") },
   { route: "admin/subjects/[id]", load: () => import("@/app/api/admin/subjects/[id]/route"), params: id("subject"), target: t("subject", "subject") },
   { route: "alumni/[id]", load: () => import("@/app/api/alumni/[id]/route"), params: id("alumni"), target: t("alumni", "alumni") },
   { route: "analytics/class/[classId]", load: () => import("@/app/api/analytics/class/[classId]/route"), params: (i) => ({ classId: i.class }) },

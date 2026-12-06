@@ -91,6 +91,9 @@ export async function seedTenantGraph(prefix: string) {
   });
   const subjectCategory = await prisma.subjectCategory.create({ data: { schoolId, name: "Sciences", code: uniqueCode("SCI") } });
   const configOption = await prisma.configOption.create({ data: { schoolId, category: "room", code: uniqueCode("R"), label: "Salle 1" } });
+  const fiscalDeadline = await prisma.configOption.create({
+    data: { schoolId, category: "FISCAL_DEADLINE", code: uniqueCode("FD"), label: "ITS et VPS", metadata: { day: 10, month: null } },
+  });
   const importTemplate = await prisma.importTemplate.create({ data: { schoolId, name: "Modèle", type: "STUDENTS", mappings: {}, createdById: admin.id } });
   const communicationTemplate = await prisma.communicationTemplate.create({ data: { schoolId, name: "Relance", content: "Bonjour" } });
   const cagnotte = await prisma.cagnotte.create({ data: { schoolId, title: "Voyage", targetFcfa: BigInt(100000), deadline: day("2026-06-01") } });
@@ -139,7 +142,7 @@ export async function seedTenantGraph(prefix: string) {
     ids: {
       school: schoolId, subject: subject.id, alumni: alumni.id, class: klass.id, announcement: announcement.id,
       appointment: appointment.id, cagnotte: cagnotte.id, holiday: holiday.id, certificate: certificate.id,
-      communicationTemplate: communicationTemplate.id, dataRequest: dataRequest.id, configOption: configOption.id,
+      communicationTemplate: communicationTemplate.id, dataRequest: dataRequest.id, configOption: configOption.id, fiscalDeadline: fiscalDeadline.id,
       course: course.id, evaluationType: evaluationType.id, event: event.id, examTemplate: examTemplate.id,
       examSession: examSession.id, payment: payment.id, grade: grade.id, homework: homework.id, submission: submission.id,
       importTemplate: importTemplate.id, incident: incident.id, lesson: lesson.id, medicalRecord: medicalRecord.id,
