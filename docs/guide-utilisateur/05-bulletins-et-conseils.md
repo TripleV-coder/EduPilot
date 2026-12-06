@@ -58,10 +58,19 @@ Si votre fichier est un bulletin **déjà rempli** (d'un élève de l'école), l
 ### Les anciennes valeurs sont effacées ✅
 Un bulletin déjà rempli est **nettoyé** avant d'être rempli de nouveau : seulement dans les cases de valeurs, jamais les bordures, les titres, le logo ni l'en-tête. Pour un PDF, l'ancien texte est **retiré du fichier** (il n'est pas seulement caché) : les notes d'un autre élève ne se retrouvent jamais dans un bulletin. Si un fichier ne permet pas ce nettoyage propre, l'application le refuse et explique : déposez un bulletin vierge ou un PDF exporté depuis Word ou Excel.
 
+### Fichiers refusés au dépôt ✅
+L'application refuse, en expliquant pourquoi :
+- un PDF avec des **champs de formulaire ou des annotations** : enregistrez-le « à plat » (Imprimer, puis Enregistrer en PDF) ;
+- un bulletin déjà rempli qui contient, **en dehors des cases de notes**, des textes qui ne font pas partie du bulletin (absences, appréciations, décision du conseil, moyennes de la classe, nom de l'élève d'exemple ailleurs que dans sa case) : l'application vous liste ces textes ; déposez un bulletin vierge ou retirez-les ;
+- un fichier dont les anciennes valeurs ne peuvent pas être effacées proprement.
+
 ### Brouillon et prouvé ✅
 - **Brouillon** : aucun bulletin n'est produit depuis ce modèle.
 - **Prouvé** : par un bulletin d'exemple qui concorde, ou parce que vous avez vérifié l'aperçu et cliqué « C'est bon ».
+- **Essai de production** : avant d'être prouvé, l'application écrit réellement un bulletin sur votre modèle pour chaque cycle couvert (avec un vrai élève de l'école, ou des notes d'essai s'il manque des notes) et le relit. Si une matière, une case ou un texte pose problème, « C'est bon » est refusé avec la raison.
+- Une case ne peut pas être placée sur le texte du modèle (en-tête, intitulés), sur une autre case ni dans le tableau.
 - Si vous **déplacez une case** après coup, le modèle redevient brouillon : il faut confirmer de nouveau.
+- Limites : 12 modèles au plus par école, 10 dépôts par heure, 120 élèves au plus pour un PDF de classe.
 
 ### Un modèle par cycle, par niveau, par série ✅
 Le primaire, le **premier cycle** (collège, 6ᵉ à 3ᵉ) et le **second cycle** (lycée, 2nde à Tle) ont chacun leur bulletin. Au dépôt, vous indiquez les classes couvertes : **tout un cycle**, **certains niveaux** (6ᵉ, 5ᵉ…), ou **une série du lycée** (C, D, A1…) si l'école a un bulletin par série.

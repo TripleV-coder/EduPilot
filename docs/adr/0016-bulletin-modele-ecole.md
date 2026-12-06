@@ -91,6 +91,19 @@ sont **conservées mais inutilisées** — une suppression ne gagne rien et risq
 migration paraissent « modifiés depuis la signature » et se re-signent (l'ancienne signature est marquée
 remplacée, jamais effacée). Rien n'est en production : acceptable, documenté dans la migration.
 
+## Durcissement après revue de sécurité indépendante
+
+- **Document neuf** : le fichier déposé n'est jamais réutilisé. La page 1 est nettoyée (texte retiré du flux, `/Annots`, `/AA`, `/Metadata`… supprimés de la page) puis **copiée dans un `PDFDocument` neuf** : ni catalogue, ni formulaire, ni pièces jointes, ni anciens flux orphelins, ni `/Info` ou XMP d'origine. Métadonnées posées par EduPilot. Constat à l'origine : remplacer `/Contents` laissait l'ancien flux (avec les notes de l'exemple) dans le fichier enregistré.
+- **Dépôt refusé** pour un PDF avec champs de formulaire ou annotations autres que des liens (message : l'enregistrer « à plat »).
+- **Texte hors des cases** d'un modèle rempli : dans le corps du tableau hors colonne des matières, la zone est ajoutée aux zones nettoyées ; ailleurs, une note décimale, un rang, un mot de l'identité de l'élève d'exemple, ou une valeur écrite après « absences », « appréciation », « décision du conseil », « moyenne de la classe »… fait **refuser** le dépôt avec la liste précise. Un affichage de texte qui part d'une case mais déborde sur du texte du modèle (le retirer emporterait le modèle) est refusé aussi.
+- **Contrôle final du fichier produit** : relecture pdf.js COMPLÈTE (le texte hors des cases est identique à celui du modèle ; chaque valeur est dans sa case) ET recherche des anciennes valeurs dans **tous les objets** décodés du fichier (flux, dictionnaires, annotations, métadonnées).
+- **Essai de production avant toute preuve** : un modèle n'est PROUVÉ que si, pour chaque cycle couvert, un bulletin a été réellement produit dessus (élève réel de l'école ; à défaut de notes complètes, ses matières avec des notes d'essai, cas le plus chargé avec moyenne annuelle) et relu sans refus. Pour un modèle image, le résultat est relu par reconnaissance de caractères (valeurs en place, anciennes valeurs disparues, 10 % de désaccords tolérés pour les erreurs de lecture). L'essai est enregistré dans la preuve, avec l'empreinte de la mise en page.
+- **Cases** posées ou déplacées : elles ne recouvrent jamais le texte imprimé du modèle (zone `keepOut` relevée au dépôt), une autre case, ni le tableau ; les colonnes ne se chevauchent pas. Vérifié à chaque modification et à la confirmation.
+- **Accès** : l'école visée est celle de la **période** ; aucune exemption pour SUPER_ADMIN (DECISIONS §1), le personnel n'accède qu'à son école active, parents et élèves qu'aux écoles de leurs enfants.
+- **Scellé** : l'empreinte couvre aussi nom, prénoms, matricule, classe, période, année et noms des matières imprimés.
+- **Calcul** : pdf.js sans évaluation de code ni police web, dimensions de page contrôlées avant la lecture complète, 2 traitements simultanés au plus avec file bornée et délai (`limits.ts`), un worker de reconnaissance réutilisé, recherche de traits linéaire et bornée, une seule lecture du modèle pour toute une classe (120 élèves au plus par PDF), 12 modèles actifs et 10 dépôts par heure au plus par école, fichier et modèle créés dans une transaction. Limite assumée : le délai libère la requête mais n'interrompt pas un calcul déjà parti (pas de `worker_threads`).
+- **Déploiement** : `outputFileTracingIncludes` couvre pdf.js (`legacy/build`, polices), tesseract.js (worker, cœur, données françaises), `@napi-rs/canvas`, `sharp` ; vérifié après `npm run build` en chargeant ces modules depuis `.next/standalone` (lecture PDF, rendu, OCR).
+
 ## Dépendances ajoutées
 
 | Paquet | Rôle | Taille installée | Licence |
