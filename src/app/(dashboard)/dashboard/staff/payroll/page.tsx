@@ -9,7 +9,8 @@ import { PageGuard } from "@/components/guard/page-guard";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageLoading, PageError } from "@/components/layout/page-states";
 import { Badge, Button, Card, Icon } from "@/components/edu";
-import { STAFF_MEMBER_ROLES, computePayrollNet, type AmountLine } from "@/lib/staff/hr";
+import { STAFF_MEMBER_ROLES, type AmountLine } from "@/lib/staff/hr";
+import { computePayslip, type Payslip, type PayrollRates } from "@/lib/payroll/benin";
 import { formatUserRoleLabel } from "@/lib/utils/role-label";
 
 type PayrollStatus = "DRAFT" | "VALIDATED" | "PAID";
@@ -23,6 +24,10 @@ interface PayrollEntry {
     allowances: AmountLine[];
     deductions: AmountLine[];
     netAmount: number;
+    /** Calcul béninois (null pour une fiche saisie avant le calcul automatique). */
+    grossAmount: number | null;
+    employerCost: number | null;
+    breakdown: Payslip | null;
     status: PayrollStatus;
     paidAt: string | null;
     journalEntryId: string | null;
@@ -58,12 +63,27 @@ async function downloadPayslip(entry: PayrollEntry, period: string) {
     doc.setFontSize(11);
     doc.text(`Agent : ${entry.name} (${formatUserRoleLabel(entry.role)})`, 14, 30);
     doc.text(`Période : ${period}`, 14, 37);
-    const rows: [string, string][] = [
-        ["Salaire de base", fcfa(entry.baseSalary)],
-        ...entry.allowances.map((a): [string, string] => [`Prime — ${a.label}`, fcfa(a.amount)]),
-        ...entry.deductions.map((d): [string, string] => [`Retenue — ${d.label}`, `− ${fcfa(d.amount)}`]),
-        ["Net à payer", fcfa(entry.netAmount)],
-    ];
+    const slip = entry.breakdown;
+    const rows: [string, string][] = slip
+        ? [
+              ["Salaire de base", fcfa(slip.baseSalary)],
+              ...entry.allowances.map((a): [string, string] => [`Prime — ${a.label}`, fcfa(a.amount)]),
+              ["Salaire brut", fcfa(slip.gross)],
+              ["CNSS — part salariale", `− ${fcfa(slip.cnssEmployee)}`],
+              [`ITS (base ${fcfa(slip.itsBase)})`, `− ${fcfa(slip.its)}`],
+              ...(slip.ortb > 0 ? [["Redevance ORTB", `− ${fcfa(slip.ortb)}`] as [string, string]] : []),
+              ...entry.deductions.map((d): [string, string] => [`Retenue — ${d.label}`, `− ${fcfa(d.amount)}`]),
+              ["Net à payer", fcfa(slip.net)],
+              ["Charges patronales (CNSS pension, prestations familiales, risques professionnels)", fcfa(slip.employer.pension + slip.employer.familyAllowance + slip.employer.occupationalRisk)],
+              ["Versement patronal sur salaires (VPS)", fcfa(slip.employer.vps)],
+              ["Coût total employeur", fcfa(slip.employerCost)],
+          ]
+        : [
+              ["Salaire de base", fcfa(entry.baseSalary)],
+              ...entry.allowances.map((a): [string, string] => [`Prime — ${a.label}`, fcfa(a.amount)]),
+              ...entry.deductions.map((d): [string, string] => [`Retenue — ${d.label}`, `− ${fcfa(d.amount)}`]),
+              ["Net à payer", fcfa(entry.netAmount)],
+          ];
     autoTable(doc, {
         startY: 45,
         head: [["Rubrique", "Montant"]],
@@ -99,9 +119,14 @@ function PayrollContent() {
         [data],
     );
 
-    const editorNet = editor
-        ? computePayrollNet(editor.baseSalary, editor.allowances, editor.deductions)
-        : 0;
+    // Taux de paie de l'école : même calcul que le serveur, pour l'aperçu.
+    const { data: ratesData, mutate: mutateRates } = useSWR<{ rates: PayrollRates; customized: boolean }>(
+        canManage ? "/api/staff/payroll/rates" : null,
+        fetcher,
+    );
+    const editorSlip = editor && ratesData
+        ? computePayslip({ baseSalary: editor.baseSalary, allowances: editor.allowances, deductions: editor.deductions, period }, ratesData.rates)
+        : null;
 
     function openEditor(userId: string, name: string) {
         const existing = entriesByUser.get(userId);
@@ -196,15 +221,20 @@ function PayrollContent() {
     // Vue gestionnaire : personnel × fiches.
     const roster = staffData?.staff ?? [];
     const total = data.entries.reduce((acc, e) => acc + e.netAmount, 0);
+    const employerTotal = data.entries.reduce((acc, e) => acc + (e.employerCost ?? e.netAmount), 0);
 
     return (
         <div className="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <PeriodPicker period={period} setPeriod={setPeriod} />
                 <div style={{ fontSize: 13, color: "var(--eduflow-text-secondary)" }}>
-                    Masse salariale (net) : <strong>{fcfa(total)}</strong>
+                    Masse salariale (net) : <strong>{fcfa(total)}</strong> · coût employeur : <strong>{fcfa(employerTotal)}</strong>
                 </div>
             </div>
+
+            {ratesData ? (
+                <PayrollRatesCard rates={ratesData.rates} customized={ratesData.customized} onSaved={() => void mutateRates()} />
+            ) : null}
 
             <Card padding={0}>
                 <ul className="divide-y" style={{ borderColor: "var(--eduflow-border-subtle)" }}>
@@ -251,7 +281,7 @@ function PayrollContent() {
             {editor ? (
                 <PayrollEditor
                     editor={editor}
-                    net={editorNet}
+                    slip={editorSlip}
                     saving={saving}
                     onChange={setEditor}
                     onSave={saveEditor}
@@ -282,10 +312,10 @@ function PeriodPicker({ period, setPeriod }: { period: string; setPeriod: (p: st
 }
 
 function PayrollEditor({
-    editor, net, saving, onChange, onSave, onClose,
+    editor, slip, saving, onChange, onSave, onClose,
 }: {
     editor: EditorState;
-    net: number;
+    slip: Payslip | null;
     saving: boolean;
     onChange: (e: EditorState) => void;
     onSave: () => void;
@@ -314,14 +344,158 @@ function PayrollEditor({
                 <LineEditor title="Primes / indemnités" lines={editor.allowances} onEdit={(i, p) => editLine("allowances", i, p)} onAdd={() => addLine("allowances")} onRemove={(i) => removeLine("allowances", i)} />
                 <LineEditor title="Retenues" lines={editor.deductions} onEdit={(i, p) => editLine("deductions", i, p)} onAdd={() => addLine("deductions")} onRemove={(i) => removeLine("deductions", i)} />
 
+                {slip ? (
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 border-t pt-4" style={{ fontSize: 13, borderColor: "var(--eduflow-border-subtle)" }}>
+                        <dt>Salaire brut</dt><dd style={{ textAlign: "right" }}>{fcfa(slip.gross)}</dd>
+                        <dt>CNSS — part salariale</dt><dd style={{ textAlign: "right" }}>− {fcfa(slip.cnssEmployee)}</dd>
+                        <dt>ITS (base {fcfa(slip.itsBase)})</dt><dd style={{ textAlign: "right" }}>− {fcfa(slip.its)}</dd>
+                        {slip.ortb > 0 ? (<><dt>Redevance ORTB</dt><dd style={{ textAlign: "right" }}>− {fcfa(slip.ortb)}</dd></>) : null}
+                        {slip.otherDeductions > 0 ? (<><dt>Retenues saisies</dt><dd style={{ textAlign: "right" }}>− {fcfa(slip.otherDeductions)}</dd></>) : null}
+                        <dt>Charges patronales + VPS</dt><dd style={{ textAlign: "right" }}>{fcfa(slip.employer.total)}</dd>
+                        <dt>Coût employeur</dt><dd style={{ textAlign: "right" }}>{fcfa(slip.employerCost)}</dd>
+                    </dl>
+                ) : null}
                 <div className="flex items-center justify-between border-t pt-4" style={{ borderColor: "var(--eduflow-border-subtle)" }}>
-                    <div style={{ fontSize: 15 }}>Net à payer : <strong>{fcfa(net)}</strong></div>
+                    <div style={{ fontSize: 15 }}>
+                        Net à payer : <strong>{slip ? fcfa(slip.net) : "calcul en attente des taux…"}</strong>
+                    </div>
                     <div className="flex gap-2">
                         <Button variant="ghost" onClick={onClose}>Annuler</Button>
                         <Button icon="check" loading={saving} onClick={onSave}>Enregistrer</Button>
                     </div>
                 </div>
             </div>
+        </Card>
+    );
+}
+
+/** Taux de paie de l'école (valeurs béninoises par défaut, toutes modifiables). */
+function PayrollRatesCard({ rates, customized, onSaved }: { rates: PayrollRates; customized: boolean; onSaved: () => void }) {
+    const [open, setOpen] = useState(false);
+    const [draft, setDraft] = useState<PayrollRates>(rates);
+    const [saving, setSaving] = useState(false);
+
+    const num = (value: string) => (value.trim() === "" ? 0 : Number(value.replace(",", ".")));
+    const field = (key: "cnssEmployeeRate" | "cnssEmployerPensionRate" | "familyAllowanceRate" | "occupationalRiskRate" | "vpsRate", label: string) => (
+        <label className="flex flex-col gap-1" key={key}>
+            <span style={editorLabel}>{label} (%)</span>
+            <input type="number" step="0.1" min={0} max={100} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: num(e.target.value) })} style={editorInput} />
+        </label>
+    );
+
+    async function save() {
+        setSaving(true);
+        try {
+            const res = await fetch("/api/staff/payroll/rates", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(draft),
+            });
+            if (!res.ok) {
+                const body = (await res.json().catch(() => ({}))) as { error?: string; details?: { message?: string }[] };
+                throw new Error(body.details?.[0]?.message ?? body.error ?? "Enregistrement impossible");
+            }
+            toast.success("Taux de paie enregistrés.");
+            setOpen(false);
+            onSaved();
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Enregistrement impossible");
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <Card padding={16}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>Taux de paie de l&apos;établissement</div>
+                    <div style={{ fontSize: 12, color: "var(--eduflow-text-tertiary)" }}>
+                        CNSS {rates.cnssEmployeeRate} % salarié · {rates.cnssEmployerPensionRate + rates.familyAllowanceRate + rates.occupationalRiskRate} % employeur · VPS {rates.vpsRate} % · ITS par tranches
+                        {customized ? "" : " — valeurs béninoises par défaut, à faire confirmer par votre comptable"}
+                    </div>
+                </div>
+                <Button variant="ghost" size="sm" icon="settings" onClick={() => { setDraft(rates); setOpen(!open); }}>
+                    {open ? "Fermer" : "Régler"}
+                </Button>
+            </div>
+            {open ? (
+                <div className="mt-4 space-y-4">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {field("cnssEmployeeRate", "CNSS salarié")}
+                        {field("cnssEmployerPensionRate", "CNSS pension employeur")}
+                        {field("familyAllowanceRate", "Prestations familiales")}
+                        {field("occupationalRiskRate", "Risques professionnels")}
+                        {field("vpsRate", "VPS")}
+                        <label className="flex flex-col gap-1">
+                            <span style={editorLabel}>Plafond CNSS mensuel (FCFA, vide = aucun)</span>
+                            <input
+                                type="number"
+                                min={0}
+                                value={draft.cnssMonthlyCeiling ?? ""}
+                                onChange={(e) => setDraft({ ...draft, cnssMonthlyCeiling: e.target.value.trim() === "" ? null : Math.round(num(e.target.value)) })}
+                                style={editorInput}
+                            />
+                        </label>
+                    </div>
+                    <label className="flex items-center gap-2" style={{ fontSize: 13 }}>
+                        <input type="checkbox" checked={draft.itsBaseDeductsCnss} onChange={(e) => setDraft({ ...draft, itsBaseDeductsCnss: e.target.checked })} />
+                        Déduire la CNSS salariale de la base de l&apos;ITS
+                    </label>
+                    <fieldset className="space-y-2">
+                        <legend style={editorLabel}>Barème ITS mensuel</legend>
+                        {draft.itsBrackets.map((b, i) => (
+                            <div key={i} className="flex items-center gap-2" style={{ fontSize: 13 }}>
+                                <span style={{ minWidth: 90 }}>{i === draft.itsBrackets.length - 1 ? "au-delà" : "jusqu'à"}</span>
+                                {b.upTo === null ? (
+                                    <span style={{ minWidth: 120 }}>—</span>
+                                ) : (
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        aria-label={`Plafond de la tranche ${i + 1}`}
+                                        value={b.upTo}
+                                        onChange={(e) => setDraft({ ...draft, itsBrackets: draft.itsBrackets.map((x, j) => (j === i ? { ...x, upTo: Math.round(num(e.target.value)) } : x)) })}
+                                        style={{ ...editorInput, width: 120 }}
+                                    />
+                                )}
+                                <input
+                                    type="number"
+                                    step="0.1"
+                                    min={0}
+                                    max={100}
+                                    aria-label={`Taux de la tranche ${i + 1}`}
+                                    value={b.rate}
+                                    onChange={(e) => setDraft({ ...draft, itsBrackets: draft.itsBrackets.map((x, j) => (j === i ? { ...x, rate: num(e.target.value) } : x)) })}
+                                    style={{ ...editorInput, width: 80 }}
+                                />
+                                <span>%</span>
+                            </div>
+                        ))}
+                    </fieldset>
+                    <fieldset className="space-y-2">
+                        <legend style={editorLabel}>Redevance ORTB (ajoutée à l&apos;ITS du mois indiqué)</legend>
+                        {draft.ortb.map((o, i) => (
+                            <div key={i} className="flex flex-wrap items-center gap-2" style={{ fontSize: 13 }}>
+                                <span>Mois {o.month}</span>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    aria-label={`Montant ORTB du mois ${o.month}`}
+                                    value={o.amount}
+                                    onChange={(e) => setDraft({ ...draft, ortb: draft.ortb.map((x, j) => (j === i ? { ...x, amount: Math.round(num(e.target.value)) } : x)) })}
+                                    style={{ ...editorInput, width: 100 }}
+                                />
+                                <span>FCFA{o.exemptUpTo !== null ? `, non due si la base ITS ≤ ${fcfa(o.exemptUpTo)}` : ""}</span>
+                            </div>
+                        ))}
+                    </fieldset>
+                    <div className="flex justify-end gap-2">
+                        <Button variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+                        <Button icon="check" loading={saving} onClick={save}>Enregistrer les taux</Button>
+                    </div>
+                </div>
+            ) : null}
         </Card>
     );
 }

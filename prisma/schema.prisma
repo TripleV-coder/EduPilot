@@ -3460,6 +3460,13 @@ model PayrollEntry {
   allowances     Json          @default("[]") // [{ label, amount }]
   deductions     Json          @default("[]") // [{ label, amount }]
   netAmount      Int
+  /// Calcul automatique (paie béninoise, 2026-12-06) : brut, détail des
+  /// cotisations et impôts, coût employeur, taux appliqués figés. Null pour
+  /// une fiche saisie avant ce calcul.
+  grossAmount    Int?
+  employerCost   Int?
+  breakdown      Json?
+  ratesSnapshot  Json?
   status         PayrollStatus @default(DRAFT)
   paidAt         DateTime?
   pdfUrl         String?

@@ -139,3 +139,7 @@
 | **Connexion par téléphone** | Parents et élèves : code SMS de 6 chiffres, valable 10 min, 5 essais, en plus de l'e-mail. Le personnel garde mot de passe + 2FA, jamais le code seul |
 | **Hors-ligne étendu** | Emploi du temps, notes, devoirs, solde et historique des paiements, derniers bulletins. **Jamais le médical.** Effacé à la déconnexion et après 7 jours sans connexion |
 | **Délégation de signature** | Accordée pour **une période scolaire** précise, révocable à tout moment par le chef d'établissement, tracée |
+| **Seuil d'exclusion** | Seuil bas réglable par école et par cycle (défauts à confirmer : 6,50 collège, 7,50 lycée, arrêté 012/MESTFP du 7 février 2020). Sous ce seuil, le conseil voit « exclusion proposée » ; la décision reste humaine |
+| **Gratuité des filles (public)** | Pas maintenant : les clients visés sont des écoles privées |
+| **Facture normalisée (e-MECeF)** | Raccordement codé d'après le manuel public de la DGI, jeton par école (comme FedaPay), **désactivé tant qu'aucun jeton n'est saisi** ; recette réelle à l'obtention de l'accès DGI |
+| **Base de l'ITS** | Brut arrondi au millier inférieur par défaut, avec un réglage « déduire la CNSS salariale » ; à confirmer par un comptable |

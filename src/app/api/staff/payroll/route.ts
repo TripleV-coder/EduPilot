@@ -3,7 +3,9 @@ import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
-import { STAFF_MEMBER_ROLES, isHrManager, computePayrollNet, type AmountLine } from "@/lib/staff/hr";
+import { STAFF_MEMBER_ROLES, isHrManager } from "@/lib/staff/hr";
+import { computePayslip } from "@/lib/payroll/benin";
+import { getPayrollRates } from "@/lib/payroll/rates-store";
 
 function currentPeriod(): string {
     return new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -54,6 +56,9 @@ export const GET = createApiHandler(
                 allowances: e.allowances,
                 deductions: e.deductions,
                 netAmount: e.netAmount,
+                grossAmount: e.grossAmount,
+                employerCost: e.employerCost,
+                breakdown: e.breakdown,
                 status: e.status,
                 paidAt: e.paidAt ? e.paidAt.toISOString() : null,
                 journalEntryId: e.journalEntryId,
@@ -65,7 +70,8 @@ export const GET = createApiHandler(
 
 /**
  * POST /api/staff/payroll — crée ou met à jour une fiche de paie (brouillon).
- * Le net est recalculé serveur. Une fiche validée/payée n'est plus modifiable.
+ * Brut, CNSS, ITS, ORTB, VPS, net et coût employeur sont calculés serveur
+ * avec les taux de l'école (paie béninoise, 2026-12-06). Une fiche validée/payée n'est plus modifiable.
  * Gestionnaires RH uniquement.
  */
 export const POST = createApiHandler(
@@ -94,11 +100,22 @@ export const POST = createApiHandler(
             return NextResponse.json({ error: "Fiche déjà validée : modification impossible." }, { status: 409 });
         }
 
-        const netAmount = computePayrollNet(baseSalary, allowances as AmountLine[], deductions as AmountLine[]);
+        // Calcul béninois complet côté serveur, avec les taux de l'école ; les
+        // taux appliqués sont figés sur la fiche (un réglage ultérieur ne
+        // modifie pas une fiche déjà calculée).
+        const { rates } = await getPayrollRates(schoolId);
+        const slip = computePayslip({ baseSalary, allowances, deductions, period }, rates);
+        const computed = {
+            netAmount: slip.net,
+            grossAmount: slip.gross,
+            employerCost: slip.employerCost,
+            breakdown: slip,
+            ratesSnapshot: rates,
+        };
 
         const entry = await prisma.payrollEntry.upsert({
             where: { userId_period: { userId, period } },
-            update: { baseSalary, allowances, deductions, netAmount },
+            update: { baseSalary, allowances, deductions, ...computed },
             create: {
                 schoolId,
                 userId,
@@ -106,13 +123,13 @@ export const POST = createApiHandler(
                 baseSalary,
                 allowances,
                 deductions,
-                netAmount,
+                ...computed,
                 status: "DRAFT",
                 createdById: context.session.user.id,
             },
         });
 
-        return NextResponse.json({ id: entry.id, netAmount });
+        return NextResponse.json({ id: entry.id, netAmount: slip.net, payslip: slip });
     },
     { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"] },
 );

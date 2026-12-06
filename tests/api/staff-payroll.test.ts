@@ -11,6 +11,9 @@ vi.mock("@/lib/prisma", () => ({
     user: { findFirst: vi.fn() },
     payrollEntry: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     fiscalYear: { findFirst: vi.fn() },
+    // Taux de paie de l'école (aucun réglage : valeurs béninoises par défaut)
+    configOption: { findUnique: vi.fn(async () => null) },
+    school: { findUnique: vi.fn(async () => ({ type: "PRIVATE" })) },
     $transaction: vi.fn(),
   },
 }));
@@ -137,19 +140,24 @@ describe("POST /api/staff/payroll", () => {
     expect((await res.json()).error).toBe("Fiche déjà validée : modification impossible.");
   });
 
-  it("should upsert the slip with a server-computed net amount", async () => {
+  it("calcule la fiche côté serveur (paie béninoise) et fige les taux appliqués", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
     vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: cuid("staff1") } as never);
     vi.mocked(prisma.payrollEntry.findUnique).mockResolvedValue(null);
-    vi.mocked(prisma.payrollEntry.upsert).mockResolvedValue({ id: "pe1", netAmount: 115000 } as never);
+    vi.mocked(prisma.payrollEntry.upsert).mockResolvedValue({ id: "pe1" } as never);
 
     const res = await POST(makeRequest("http://localhost/api/staff/payroll", { method: "POST", body: PAYROLL_BODY }));
     expect(res.status).toBe(200);
     const resBody = await res.json();
-    expect(resBody.netAmount).toBe(115000);
-    const upsertCall = vi.mocked(prisma.payrollEntry.upsert).mock.calls[0][0] as { create: { status: string; schoolId: string } };
-    expect(upsertCall.create.status).toBe("DRAFT");
-    expect(upsertCall.create.schoolId).toBe(FIXTURES.schoolA);
+    // Brut 120 000 − CNSS 4 320 (3,6 %) − ITS 6 000 (60 000 × 10 %) − avance 5 000 ; pas d'ORTB en août
+    expect(resBody.netAmount).toBe(104_680);
+    const upsertCall = vi.mocked(prisma.payrollEntry.upsert).mock.calls[0][0] as {
+      create: { status: string; schoolId: string; netAmount: number; grossAmount: number; employerCost: number; ratesSnapshot: { vpsRate: number } };
+    };
+    expect(upsertCall.create).toMatchObject({ status: "DRAFT", schoolId: FIXTURES.schoolA, netAmount: 104_680, grossAmount: 120_000 });
+    // Employeur : pension 7 680 + prestations familiales 10 800 + risques 1 200 + VPS 2 % 2 400
+    expect(upsertCall.create.employerCost).toBe(142_080);
+    expect(upsertCall.create.ratesSnapshot.vpsRate).toBe(2);
   });
 });
 

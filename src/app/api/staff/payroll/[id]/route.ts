@@ -5,6 +5,16 @@ import prisma from "@/lib/prisma";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { buildPayrollJournalLines } from "@/lib/staff/hr";
+import { PAYROLL_ACCOUNTS, payrollJournalLines, type Payslip } from "@/lib/payroll/benin";
+
+/** Fiche calculée (paie béninoise) : détail exploitable pour l'écriture détaillée. */
+function storedPayslip(value: unknown): Payslip | null {
+    if (!value || typeof value !== "object") return null;
+    const v = value as Partial<Payslip>;
+    const numbers = [v.gross, v.net, v.cnssEmployee, v.its, v.ortb, v.otherDeductions];
+    if (numbers.some((n) => typeof n !== "number") || !v.employer || typeof v.employer.vps !== "number") return null;
+    return v as Payslip;
+}
 
 const patchSchema = z.object({ action: z.enum(["validate", "pay"]) });
 
@@ -79,8 +89,30 @@ export const PATCH = createApiHandler(
         const label = `Salaire ${entry.period} — ${entry.user.firstName} ${entry.user.lastName}`.trim();
 
         const result = await prisma.$transaction(async (tx) => {
-            const expense = await ensureAccount(tx, schoolId, "66", "Charges de personnel", "EXPENSE");
-            const payable = await ensureAccount(tx, schoolId, "42", "Personnel — rémunérations dues", "LIABILITY");
+            // Fiche calculée : écriture SYSCOHADA détaillée (brut, CNSS, ITS,
+            // ORTB, VPS, net, retenues), équilibrée par construction. Fiche
+            // saisie avant le calcul automatique : écriture d'origine (net).
+            const slip = storedPayslip(entry.breakdown);
+            type Line = { accountId: string; side: "DEBIT" | "CREDIT"; amount: number; label: string };
+            const lines: Line[] = [];
+            if (slip) {
+                for (const l of payrollJournalLines(slip, label)) {
+                    const account = PAYROLL_ACCOUNTS[l.account];
+                    const { id: accountId } = await ensureAccount(tx, schoolId, account.code, account.label, account.type);
+                    lines.push({ accountId, side: l.side, amount: l.amount, label: l.label });
+                }
+            } else {
+                const expense = await ensureAccount(tx, schoolId, "66", "Charges de personnel", "EXPENSE");
+                const payable = await ensureAccount(tx, schoolId, "42", "Personnel — rémunérations dues", "LIABILITY");
+                for (const l of buildPayrollJournalLines(net, expense.id, payable.id, label)) {
+                    lines.push({
+                        accountId: (l.debitAccountId ?? l.creditAccountId)!,
+                        side: l.debitAccountId ? "DEBIT" : "CREDIT",
+                        amount: l.amountFcfa,
+                        label: l.label,
+                    });
+                }
+            }
 
             const now = new Date();
             const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -88,8 +120,6 @@ export const PATCH = createApiHandler(
                 where: { schoolId, pieceRef: { startsWith: `PIECE-${ym}` } },
             });
             const pieceRef = `PIECE-${ym}-${String(countThisMonth + 1).padStart(4, "0")}`;
-
-            const lines = buildPayrollJournalLines(net, expense.id, payable.id, label);
 
             const journal = await tx.journalEntry.create({
                 data: {
@@ -101,9 +131,9 @@ export const PATCH = createApiHandler(
                     status: "POSTED",
                     lines: {
                         create: lines.map((l) => ({
-                            debitAccountId: l.debitAccountId || null,
-                            creditAccountId: l.creditAccountId || null,
-                            amountFcfa: BigInt(l.amountFcfa),
+                            debitAccountId: l.side === "DEBIT" ? l.accountId : null,
+                            creditAccountId: l.side === "CREDIT" ? l.accountId : null,
+                            amountFcfa: BigInt(l.amount),
                             label: l.label,
                         })),
                     },
@@ -111,9 +141,13 @@ export const PATCH = createApiHandler(
                 select: { id: true, pieceRef: true },
             });
 
-            // Soldes : charge (débit) +, dette (crédit) − (cf. écritures existantes).
-            await tx.ohadaAccount.update({ where: { id: expense.id }, data: { balanceFcfa: { increment: BigInt(net) } } });
-            await tx.ohadaAccount.update({ where: { id: payable.id }, data: { balanceFcfa: { decrement: BigInt(net) } } });
+            // Soldes : débit +, crédit − (cf. écritures existantes).
+            for (const l of lines) {
+                await tx.ohadaAccount.update({
+                    where: { id: l.accountId },
+                    data: { balanceFcfa: l.side === "DEBIT" ? { increment: BigInt(l.amount) } : { decrement: BigInt(l.amount) } },
+                });
+            }
 
             const updated = await tx.payrollEntry.update({
                 where: { id },
