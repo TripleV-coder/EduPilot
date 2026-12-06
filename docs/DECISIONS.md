@@ -128,3 +128,14 @@
 | **Paie** | Calcul automatique (CNSS salarié et employeur, risques professionnels, VPS, ITS par tranches, redevance ORTB) avec **taux configurés par l'établissement** ; valeurs officielles béninoises préremplies |
 | **Assistant** | Moteur local déterministe couvrant les questions courantes de chaque rôle + brouillons d'appréciations ; aucun service externe |
 | **Application** | Connexion par numéro de téléphone (code SMS) en plus de l'e-mail ; installation sur téléphone (PWA, pas d'application native : décision 2026-07-04) ; consultation hors connexion étendue |
+
+## 9quater. Tranché le 2026-12-06 (bouclage)
+
+| Décision | Règle |
+|---|---|
+| **Dossier médical** | L'élève lit le sien ; le parent **lit et complète** celui de ses enfants (création, contacts d'urgence). Vaccinations et allergies restent saisies par le personnel de santé et la direction. Accès borné à ses propres enfants et tracé |
+| **Échéances fiscales** | Réglables **par école** (libellé, jour, mois ou mensuel) ; aucune échéance affichée par défaut |
+| **Paie : valeurs préremplies** | Valeurs béninoises en vigueur, toutes modifiables : ITS par tranches (CGI art. 125), CNSS, **VPS 2 % pour l'enseignement privé** (4 % sinon), ORTB 1 000 F en mars et 3 000 F en juin. Points à confirmer : `docs/conformite/TEXTES_BENIN_2026-12-06.md` §2 |
+| **Connexion par téléphone** | Parents et élèves : code SMS de 6 chiffres, valable 10 min, 5 essais, en plus de l'e-mail. Le personnel garde mot de passe + 2FA, jamais le code seul |
+| **Hors-ligne étendu** | Emploi du temps, notes, devoirs, solde et historique des paiements, derniers bulletins. **Jamais le médical.** Effacé à la déconnexion et après 7 jours sans connexion |
+| **Délégation de signature** | Accordée pour **une période scolaire** précise, révocable à tout moment par le chef d'établissement, tracée |
