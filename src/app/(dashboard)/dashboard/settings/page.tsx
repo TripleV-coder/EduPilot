@@ -121,6 +121,13 @@ const ADMIN_SETTINGS: SettingItem[] = [
         accent: "brand",
     },
     {
+        icon: "cards",
+        title: "Bulletin",
+        desc: "Modèle, signature, cachet et délégation de signature",
+        href: "/dashboard/settings/bulletins",
+        accent: "brand",
+    },
+    {
         icon: "chart",
         title: "Règles de l'établissement",
         desc: "Calcul des moyennes, mentions, rachat, orientation",

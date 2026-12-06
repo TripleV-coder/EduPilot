@@ -46,7 +46,7 @@ export const GET = createApiHandler(
             candidates: candidates.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim(), role: u.role })),
         });
     },
-    { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER", "STAFF"] },
+    { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER"] },
 );
 
 /** POST /api/bulletins/delegations : le chef d'établissement délègue la signature pour une période. */

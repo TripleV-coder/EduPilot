@@ -10,7 +10,7 @@ import prisma from "@/lib/prisma";
 import { roleSatisfies } from "@/lib/rbac/permissions";
 
 /** Fonctions qui peuvent recevoir une délégation (personnel de l'école). */
-export const DELEGATE_ROLES = ["DIRECTOR", "SCHOOL_ADMIN", "STAFF", "TEACHER"] as const;
+export const DELEGATE_ROLES = ["DIRECTOR", "SCHOOL_ADMIN", "TEACHER"] as const;
 
 /** Le chef d'établissement signe sans délégation. */
 export function isChiefRole(role: string | null | undefined): boolean {

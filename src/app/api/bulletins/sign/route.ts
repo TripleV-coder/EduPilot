@@ -38,7 +38,7 @@ export const GET = createApiHandler(
             reason: can.ok ? null : can.error,
         });
     },
-    { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER", "STAFF"] },
+    { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER"] },
 );
 
 /**
@@ -79,5 +79,5 @@ export const POST = createApiHandler(
         });
         return NextResponse.json(result.value);
     },
-    { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER", "STAFF"] },
+    { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER"] },
 );

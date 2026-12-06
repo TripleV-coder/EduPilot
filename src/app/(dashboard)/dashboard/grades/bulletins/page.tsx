@@ -12,6 +12,9 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageLoading } from "@/components/layout/page-states";
 import { useSchoolThresholds } from "@/hooks/use-school-thresholds";
 import type { SchoolThresholds } from "@/lib/schools/school-thresholds";
+import { toast } from "sonner";
+import QRCode from "qrcode";
+import { resolveDesign, type BulletinDesign } from "@/lib/bulletins/design";
 
 type BulletinSubject = {
     subjectId: string;
@@ -79,6 +82,28 @@ type BulletinData = {
     };
     referenceNumber: string;
     generatedAt: string;
+    /** Modèle et réglages de l'école (absent sur d'anciennes réponses : modèle officiel). */
+    design?: BulletinDesign;
+    seal?: {
+        state: "SIGNED" | "MODIFIED" | "UNSIGNED";
+        signedAt?: string;
+        signerName?: string;
+        delegated?: boolean;
+        verificationPath?: string;
+    };
+    signatureImageUrl?: string | null;
+    stampImageUrl?: string | null;
+};
+
+type SigningStatus = {
+    councilValidated: boolean;
+    total: number;
+    signed: number;
+    modified: number;
+    unsigned: number;
+    canSign: boolean;
+    via: "CHIEF" | "DELEGATE" | null;
+    reason: string | null;
 };
 
 type ClassOption = { id: string; name: string };
@@ -421,6 +446,16 @@ function BulletinsPageContent() {
                     </Card>
                 ) : null}
 
+                {selectedClass && selectedPeriod ? (
+                    <SigningPanel
+                        classId={selectedClass}
+                        periodId={selectedPeriod}
+                        onSigned={() => {
+                            if (selectedStudent) void handleGenerate();
+                        }}
+                    />
+                ) : null}
+
                 {bulletin ? (
                     <div className="flex flex-col gap-4">
                         {/* Action bar (above the printable area) */}
@@ -597,9 +632,21 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
     const thresholds = useSchoolThresholds();
     const honorsLabel = computeHonorsLabel(bulletin.generalAverage, thresholds);
     const sanctionsCount = bulletin.vieScolaire.incidents;
+    const design = bulletin.design ?? resolveDesign(null);
+    const shown = (id: string) => id === "subject" || design.columns.includes(id as BulletinDesign["columns"][number]);
+    const showAppreciationColumn = shown("appreciation") && design.showAppreciations;
+    const compact = design.template === "COMPACT";
+    const seal = bulletin.seal;
 
     return (
         <>
+            {design.ministryHeader ? (
+                <div
+                    style={{ textAlign: "center", fontSize: 12, fontWeight: 700, whiteSpace: "pre-line", marginBottom: 14, color: "var(--eduflow-text-secondary)" }}
+                >
+                    {design.ministryHeader}
+                </div>
+            ) : null}
             {/* Header */}
             <div
                 style={{
@@ -607,12 +654,19 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                     justifyContent: "space-between",
                     alignItems: "flex-start",
                     paddingBottom: 18,
-                    borderBottom: "2px solid var(--brand-700)",
+                    borderBottom: `2px solid ${design.primaryColor}`,
                     marginBottom: 24,
                 }}
             >
                 <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-                    <Logo size={56} />
+                    {design.showLogo ? (
+                        bulletin.school?.logo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={bulletin.school.logo} alt={`Logo de ${schoolName}`} style={{ width: 56, height: 56, objectFit: "contain" }} />
+                        ) : (
+                            <Logo size={56} />
+                        )
+                    ) : null}
                     <div>
                         <div
                             className="eduflow-display"
@@ -664,7 +718,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                     display: "grid",
                     gridTemplateColumns: "1fr 1fr 1fr",
                     padding: 14,
-                    background: "var(--brand-50)",
+                    background: `${design.primaryColor}14`,
                     borderRadius: 10,
                     marginBottom: 20,
                     gap: 16,
@@ -722,29 +776,31 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                 }}
             >
                 <thead>
-                    <tr style={{ background: "var(--neutral-900, #0F172A)", color: "#fff" }}>
+                    <tr style={{ background: design.primaryColor, color: "#fff" }}>
                         {[
-                            "Matière",
-                            "Coef.",
-                            "Moy. interro",
-                            bulletin.previousPeriod ? `Moy. ${bulletin.previousPeriod.name}` : "Moy. préc.",
-                            `Moy. ${bulletin.period}`,
-                            "Moy. classe",
-                            "Min · Max",
-                            "Appréciation",
-                        ].map((h) => (
-                            <th
-                                key={h}
-                                style={{
-                                    padding: "8px 10px",
-                                    textAlign: "left",
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                }}
-                            >
-                                {h}
-                            </th>
-                        ))}
+                            { id: "subject", label: "Matière" },
+                            { id: "coefficient", label: "Coef." },
+                            { id: "interro", label: "Moy. interro" },
+                            { id: "previous", label: bulletin.previousPeriod ? `Moy. ${bulletin.previousPeriod.name}` : "Moy. préc." },
+                            { id: "average", label: `Moy. ${bulletin.period}` },
+                            { id: "classAverage", label: "Moy. classe" },
+                            { id: "minMax", label: "Min · Max" },
+                            { id: "appreciation", label: "Appréciation" },
+                        ]
+                            .filter((h) => (h.id === "appreciation" ? showAppreciationColumn : shown(h.id)))
+                            .map((h) => (
+                                <th
+                                    key={h.id}
+                                    style={{
+                                        padding: compact ? "6px 8px" : "8px 10px",
+                                        textAlign: "left",
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {h.label}
+                                </th>
+                            ))}
                     </tr>
                 </thead>
                 <tbody>
@@ -766,16 +822,16 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                         "1px solid var(--eduflow-border-subtle, #E2E8F0)",
                                 }}
                             >
-                                <td style={{ padding: "9px 10px", fontWeight: 600 }}>
+                                <td hidden={!shown("subject")} style={{ padding: "9px 10px", fontWeight: 600 }}>
                                     {s.subjectName}
                                 </td>
-                                <td
+                                <td hidden={!shown("coefficient")}
                                     style={{ padding: "9px 10px" }}
                                     className="tabular"
                                 >
                                     {s.coefficient}
                                 </td>
-                                <td
+                                <td hidden={!shown("interro")}
                                     style={{
                                         padding: "9px 10px",
                                         color: "var(--eduflow-text-secondary)",
@@ -784,7 +840,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                 >
                                     {s.interroAverage !== null ? FR_NUM(s.interroAverage) : "—"}
                                 </td>
-                                <td
+                                <td hidden={!shown("previous")}
                                     style={{
                                         padding: "9px 10px",
                                         color: "var(--eduflow-text-secondary)",
@@ -795,7 +851,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                         ? FR_NUM(s.previousAverage)
                                         : "—"}
                                 </td>
-                                <td
+                                <td hidden={!shown("average")}
                                     style={{
                                         padding: "9px 10px",
                                         fontWeight: 700,
@@ -808,7 +864,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                         <sup title="Calcul adapté pour cet élève (voir la note sous le tableau)"> *</sup>
                                     ) : null}
                                 </td>
-                                <td
+                                <td hidden={!shown("classAverage")}
                                     style={{
                                         padding: "9px 10px",
                                         color: "var(--eduflow-text-secondary)",
@@ -819,7 +875,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                         ? FR_NUM(s.classAverage)
                                         : "—"}
                                 </td>
-                                <td
+                                <td hidden={!shown("minMax")}
                                     style={{
                                         padding: "9px 10px",
                                         color: "var(--eduflow-text-tertiary)",
@@ -831,7 +887,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                         ? `${FR_NUM(s.classMin, 0)}—${FR_NUM(s.classMax, 0)}`
                                         : "—"}
                                 </td>
-                                <td
+                                <td hidden={!showAppreciationColumn}
                                     style={{
                                         padding: "9px 10px",
                                         fontSize: 12,
@@ -846,24 +902,24 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                     })}
                 </tbody>
                 <tfoot>
-                    <tr style={{ background: "var(--brand-50)" }}>
-                        <td style={{ padding: "12px 10px", fontWeight: 800 }}>
+                    <tr style={{ background: `${design.primaryColor}14` }}>
+                        <td hidden={!shown("subject")} style={{ padding: "12px 10px", fontWeight: 800 }}>
                             MOYENNE GÉNÉRALE
                         </td>
-                        <td style={{ padding: "12px 10px" }} className="tabular">
+                        <td hidden={!shown("coefficient")} style={{ padding: "12px 10px" }} className="tabular">
                             <strong>
                                 {bulletin.subjects.reduce((sum, s) => sum + s.coefficient, 0)}
                             </strong>
                         </td>
-                        <td style={{ padding: "12px 10px" }} />
-                        <td style={{ padding: "12px 10px" }} className="tabular">
+                        <td hidden={!shown("interro")} style={{ padding: "12px 10px" }} />
+                        <td hidden={!shown("previous")} style={{ padding: "12px 10px" }} className="tabular">
                             <strong>
                                 {bulletin.previousGeneralAverage !== null
                                     ? FR_NUM(bulletin.previousGeneralAverage)
                                     : "—"}
                             </strong>
                         </td>
-                        <td
+                        <td hidden={!shown("average")}
                             style={{
                                 padding: "12px 10px",
                                 fontSize: 16,
@@ -877,7 +933,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                                     : "—"}
                             </strong>
                         </td>
-                        <td style={{ padding: "12px 10px" }} className="tabular">
+                        <td hidden={!shown("classAverage")} style={{ padding: "12px 10px" }} className="tabular">
                             <strong>
                                 {bulletin.classGeneralAverage !== null
                                     ? FR_NUM(bulletin.classGeneralAverage)
@@ -942,7 +998,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
             <div
                 style={{
                     display: "grid",
-                    gridTemplateColumns: "1fr 2fr",
+                    gridTemplateColumns: design.showAppreciations && !compact ? "1fr 2fr" : "1fr",
                     gap: 14,
                     marginBottom: 20,
                 }}
@@ -994,6 +1050,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                         </strong>
                     </div>
                 </div>
+                {design.showAppreciations ? (
                 <div
                     style={{
                         padding: 14,
@@ -1023,6 +1080,7 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                             "Le conseil de classe se réunira pour statuer sur les résultats."}
                     </div>
                 </div>
+                ) : null}
             </div>
 
             {/* Signatures */}
@@ -1038,7 +1096,12 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                     { l: "Le professeur principal", n: " " },
                     { l: "La Direction", n: " " },
                     { l: "Le parent / tuteur", n: " " },
-                ].map((s) => (
+                ].map((s) => s.l === "La Direction" ? (
+                    <div key={s.l} style={{ paddingTop: 8, borderTop: "1px solid var(--eduflow-border-strong, #CBD5E1)" }}>
+                        <div style={{ fontSize: 12, color: "var(--eduflow-text-tertiary)" }}>{s.l}</div>
+                        <SealBlock bulletin={bulletin} />
+                    </div>
+                ) : (
                     <div
                         key={s.l}
                         style={{
@@ -1072,8 +1135,10 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                 }}
             >
                 <span>
-                    EduPilot · document authentique · vérifiable sur
-                    {" "}edupilot.bj/v/{bulletin.referenceNumber}
+                    {design.footerText ??
+                        (seal?.state === "SIGNED"
+                            ? "Document signé · authenticité vérifiable en scannant le code QR"
+                            : "Document non signé")}
                 </span>
                 <span
                     className="eduflow-mono"
@@ -1086,6 +1151,145 @@ function BulletinDocument({ bulletin }: { bulletin: BulletinData }) {
                 </span>
             </div>
         </>
+    );
+}
+
+/**
+ * « Signer les bulletins de la classe » : visible du chef d'établissement et des
+ * personnes à qui il a délégué la signature pour la période. Masqué pour les
+ * autres rôles (la route refuse leur consultation).
+ */
+function SigningPanel({ classId, periodId, onSigned }: { classId: string; periodId: string; onSigned: () => void }) {
+    const [status, setStatus] = useState<SigningStatus | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    const load = async () => {
+        try {
+            const res = await fetch(`/api/bulletins/sign?classId=${classId}&periodId=${periodId}`);
+            setStatus(res.ok ? ((await res.json()) as SigningStatus) : null);
+        } catch {
+            setStatus(null);
+        }
+    };
+
+    useEffect(() => {
+        void load();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [classId, periodId]);
+
+    if (!status) return null;
+    // Rien à proposer à quelqu'un qui n'a pas le droit de signer et pour qui rien n'est signé
+    if (!status.canSign && status.signed === 0 && status.modified === 0) return null;
+
+    const sign = async () => {
+        setBusy(true);
+        try {
+            const res = await fetch("/api/bulletins/sign", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ classId, periodId }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "La signature a échoué.");
+            const done = (data.signed ?? 0) + (data.resigned ?? 0);
+            toast.success(done > 0 ? `${done} bulletin${done > 1 ? "s" : ""} signé${done > 1 ? "s" : ""}.` : "Tous les bulletins étaient déjà signés.");
+            await load();
+            onSigned();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "La signature a échoué.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const pending = status.unsigned + status.modified;
+    return (
+        <Card padding={16} className="print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <Icon name="check" size={18} color="var(--brand-700)" />
+                    <div>
+                        <div style={{ fontSize: 14, fontWeight: 600 }}>Signature des bulletins de la classe</div>
+                        <div style={{ fontSize: 13, color: "var(--eduflow-text-secondary)", marginTop: 2 }}>
+                            {status.signed} signé{status.signed > 1 ? "s" : ""} sur {status.total}
+                            {status.modified > 0 ? ` · ${status.modified} modifié${status.modified > 1 ? "s" : ""} depuis la signature` : ""}
+                            {status.unsigned > 0 ? ` · ${status.unsigned} à signer` : ""}
+                        </div>
+                        {!status.councilValidated ? (
+                            <div role="status" style={{ fontSize: 13, color: "var(--eduflow-warning-700)", marginTop: 4 }}>
+                                Le conseil de classe n&apos;est pas encore validé pour cette période : la signature sera possible après sa validation.
+                            </div>
+                        ) : null}
+                        {status.via === "DELEGATE" ? (
+                            <div style={{ fontSize: 13, color: "var(--eduflow-text-tertiary)", marginTop: 4 }}>
+                                Vous signez par délégation du chef d&apos;établissement.
+                            </div>
+                        ) : null}
+                    </div>
+                </div>
+                {status.canSign ? (
+                    <Button variant="primary" icon="check" loading={busy} disabled={!status.councilValidated || pending === 0 || busy} onClick={sign}>
+                        {status.modified > 0 && status.unsigned === 0 ? "Signer de nouveau les bulletins modifiés" : "Signer les bulletins de la classe"}
+                    </Button>
+                ) : null}
+            </div>
+        </Card>
+    );
+}
+
+function SealBlock({ bulletin }: { bulletin: BulletinData }) {
+    const seal = bulletin.seal;
+    const [qr, setQr] = useState<string | null>(null);
+    const path = seal?.state === "SIGNED" ? seal.verificationPath : undefined;
+
+    useEffect(() => {
+        if (!path) {
+            setQr(null);
+            return;
+        }
+        let cancelled = false;
+        QRCode.toDataURL(`${window.location.origin}${path}`, { margin: 0, width: 160 })
+            .then((url) => {
+                if (!cancelled) setQr(url);
+            })
+            .catch(() => {
+                if (!cancelled) setQr(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [path]);
+
+    if (!seal || seal.state === "UNSIGNED") return <div style={{ height: 56 }} />;
+    if (seal.state === "MODIFIED") {
+        return (
+            <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: "var(--eduflow-danger-700, #B91C1C)" }}>
+                Bulletin modifié depuis la signature : en attente de nouvelle signature.
+            </div>
+        );
+    }
+    return (
+        <div style={{ marginTop: 6, display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <div style={{ flex: 1, fontSize: 12 }}>
+                {bulletin.signatureImageUrl && !seal.delegated ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={bulletin.signatureImageUrl} alt="Signature du chef d'établissement" style={{ maxHeight: 48, maxWidth: "100%", objectFit: "contain" }} />
+                ) : null}
+                {bulletin.stampImageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={bulletin.stampImageUrl} alt="Cachet de l'établissement" style={{ maxHeight: 56, maxWidth: "100%", objectFit: "contain" }} />
+                ) : null}
+                <div style={{ fontWeight: 600, marginTop: 2 }}>
+                    {seal.delegated ? "Par délégation : " : ""}
+                    {seal.signerName}
+                </div>
+                {seal.signedAt ? <div style={{ color: "var(--eduflow-text-tertiary)" }}>Signé le {FR_DATE_LONG(seal.signedAt)}</div> : null}
+            </div>
+            {qr ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={qr} alt="Code QR de vérification du bulletin" width={64} height={64} />
+            ) : null}
+        </div>
     );
 }
 
