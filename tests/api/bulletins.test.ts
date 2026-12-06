@@ -77,6 +77,8 @@ const PERIOD = {
   name: "Semestre 1",
   sequence: 1,
   academicYearId: cuid("ay1"),
+  // École de la période : c'est elle que vise le contrôle d'accès (aucune exemption SUPER_ADMIN)
+  academicYear: { schoolId: FIXTURES.schoolA },
   startDate: new Date("2026-01-01"),
   endDate: new Date("2026-06-30"),
 };
@@ -131,7 +133,10 @@ function makeStudent(overrides: Record<string, unknown> = {}) {
 }
 
 describe("GET /api/bulletins", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.period.findUnique).mockResolvedValue(PERIOD as never);
+  });
 
   it("should return 401 when unauthenticated", async () => {
     vi.mocked(auth).mockResolvedValue(null);
@@ -155,6 +160,8 @@ describe("GET /api/bulletins", () => {
   it("should forbid cross-school access", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
     vi.mocked(prisma.studentProfile.findUnique).mockResolvedValue(makeStudent({ schoolId: FIXTURES.schoolB }));
+    // La période appartient à l'école B : un directeur de l'école A n'y accède pas
+    vi.mocked(prisma.period.findUnique).mockResolvedValue({ ...PERIOD, academicYear: { schoolId: FIXTURES.schoolB } } as never);
     const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${FIXTURES.studentA}&periodId=p1`), { session: makeSession("DIRECTOR") });
     expect(res.status).toBe(403);
   });
@@ -265,7 +272,9 @@ describe("GET /api/bulletins", () => {
         academicYear: { name: "2025-2026" },
       }],
     }));
-    vi.mocked(prisma.period.findUnique).mockResolvedValue(null);
+    // Chargement de l'élève (sans fiche de période), puis contrôle d'accès (école de la période), puis calcul (sans fiche)
+    vi.mocked(prisma.period.findUnique).mockReset();
+    vi.mocked(prisma.period.findUnique).mockResolvedValueOnce(null).mockResolvedValueOnce(PERIOD as never).mockResolvedValue(null);
     vi.mocked(prisma.school.findUnique).mockResolvedValue(null);
     vi.mocked(computeClassPeriod).mockResolvedValue({
       ...classPeriodResult(),

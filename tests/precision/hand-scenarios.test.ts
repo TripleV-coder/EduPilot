@@ -202,12 +202,12 @@ function wire() {
 
 async function bulletin(studentId: string, periodId: string) {
     currentPeriod = periodId;
-    const { GET } = await import("@/app/api/bulletins/route");
-    const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${studentId}&periodId=${periodId}`), {
-        session: makeSession("DIRECTOR", { schoolId: SCHOOL }),
-    } as never);
-    expect(res.status).toBe(200);
-    return (await res.json()) as Record<string, unknown>;
+    // Le calcul lui-même (champs internes compris) : la route ne sert plus que ce que le bulletin imprime (§9quinquies)
+    const { loadBulletinStudent, buildBulletinFrom } = await import("@/lib/bulletins/build-bulletin");
+    const student = await loadBulletinStudent(studentId, periodId);
+    const built = student ? await buildBulletinFrom(student, studentId, periodId) : null;
+    expect(built).not.toBeNull();
+    return JSON.parse(JSON.stringify(built)) as Record<string, unknown>;
 }
 
 // ─────────────────────────── Jeu de base ───────────────────────────
