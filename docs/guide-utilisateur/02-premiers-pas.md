@@ -11,6 +11,20 @@ La case **« Rester connecté sur cet appareil »** garde la session ouverte **3
 ### Lien d'activation ✅
 La direction peut envoyer à un compte **pas encore activé** un **lien d'activation** (liste des comptes, statut « À activer »). Le lien, valable **72 heures** et à usage unique, permet de choisir directement son mot de passe, sans mot de passe provisoire. Il part par e-mail ; s'il ne peut pas partir, la direction le voit et peut le transmettre elle-même (SMS, WhatsApp). Un nouveau lien annule le précédent ; un compte déjà activé n'en reçoit plus.
 
+### Se connecter avec son numéro de téléphone (parents et élèves) ✅
+Sur l'écran de connexion, l'onglet **« Téléphone »** permet de se connecter sans mot de passe :
+
+1. saisissez votre numéro (avec ou sans l'indicatif +229) ;
+2. vous recevez un **code à 6 chiffres** par WhatsApp, ou par SMS si WhatsApp n'est pas possible ;
+3. saisissez ce code : il est valable **10 minutes**, ne sert **qu'une fois**, et on a **5 essais**. Après cela, ou si le code a expiré, demandez-en un nouveau.
+
+Bon à savoir :
+- l'écran répond de la même façon que le numéro soit connu ou non : il ne dit jamais si un compte existe. Si rien n'arrive, vérifiez que l'établissement a bien enregistré votre numéro ;
+- le numéro doit être celui d'**un seul** compte parent ou élève ; si plusieurs comptes le partagent, aucun code n'est envoyé, demandez à l'établissement de le corriger ;
+- le **personnel** (enseignants, direction, comptabilité, administrateurs) ne peut pas se connecter par code : il garde son mot de passe et sa double vérification ;
+- si la double vérification est activée sur votre compte, elle reste demandée après le code ;
+- les demandes de code sont limitées (3 par numéro et par quart d'heure) ; l'établissement fixe aussi un nombre maximal de codes envoyés par jour (*Paramètres → Paramètres de l'établissement*, « Communication et services »), car chaque message a un coût.
+
 ### La double vérification (recommandée)
 Dans *Paramètres → Sécurité & accès*, on peut activer la **double vérification**. En plus du mot de passe, un code à 6 chiffres est alors demandé à chaque connexion ; il est donné par une application de codes sur le téléphone. Des **codes de secours** sont fournis à l'activation : gardez-les en lieu sûr.
 

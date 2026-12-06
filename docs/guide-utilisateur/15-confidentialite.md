@@ -42,5 +42,8 @@ Ces modules sont **désactivables** (chapitre 1). La comparaison entre les sites
 ## 15.5 Données sensibles
 Les modules **Santé** et **Bien-être** contiennent des données sensibles. Ils ne doivent être activés qu'avec une infirmerie ou une personne formée. Les signalements anonymes du bien-être ne gardent aucun lien avec leur auteur.
 
+### Connexion par téléphone ✅
+Les codes de connexion ne sont jamais conservés tels quels : seule une empreinte illisible est gardée, et le journal des messages n'en garde pas le texte. Chaque connexion par code est inscrite dans le journal d'activité.
+
 ## 15.6 Suppression définitive d'un compte ✅
 L'administrateur de la plateforme ne peut supprimer définitivement qu'un compte **sans aucun historique** (par exemple un compte créé par erreur). Un élève qui a une inscription, une note ou un paiement est **anonymisé**, jamais effacé : les pièces comptables et l'historique scolaire sont conservés.
