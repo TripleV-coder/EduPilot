@@ -1,5 +1,8 @@
 /**
- * Réglages du bulletin d'une école et images déposées (signature, cachet).
+ * Images du bulletin d'une école (signature du chef d'établissement, cachet).
+ *
+ * Depuis le 2026-12-07 le bulletin est le modèle déposé par l'école (model/service.ts) : les anciens
+ * réglages d'apparence (modèle maison, couleurs, colonnes, en-tête) ne sont plus lus.
  *
  * Les images sont stockées comme les autres fichiers de l'application (en
  * base, `StoredFile`) ; un remplacement garde l'ancien fichier (archivage) et
@@ -8,7 +11,6 @@
 import prisma from "@/lib/prisma";
 import { randomId } from "@/lib/utils/random-id";
 import { findStoredFile, saveUploadedFile } from "@/lib/storage/stored-files";
-import { resolveDesign, type BulletinDesign, type DesignInput } from "./design";
 
 export const ASSET_KINDS = ["signature", "stamp"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -34,35 +36,6 @@ export function sniffImage(data: Uint8Array): { mime: string; ext: string } | nu
 
 export async function loadSettingsRow(schoolId: string) {
     return prisma.reportCardSettings.findUnique({ where: { schoolId } });
-}
-
-export async function loadDesign(schoolId: string): Promise<BulletinDesign> {
-    const [row, school] = await Promise.all([
-        loadSettingsRow(schoolId),
-        prisma.school.findUnique({ where: { id: schoolId }, select: { level: true } }),
-    ]);
-    // Défauts selon le niveau de l'école (en-tête ministériel, colonnes du primaire)
-    return resolveDesign(row, school?.level ?? null);
-}
-
-export async function saveSettings(schoolId: string, userId: string, input: DesignInput) {
-    const data = {
-        ...(input.template !== undefined ? { template: input.template } : {}),
-        ...(input.showLogo !== undefined ? { showLogo: input.showLogo } : {}),
-        ...(input.primaryColor !== undefined ? { primaryColor: input.primaryColor } : {}),
-        ...(input.accentColor !== undefined ? { accentColor: input.accentColor } : {}),
-        ...(input.ministryHeader !== undefined ? { ministryHeader: input.ministryHeader || null } : {}),
-        ...(input.columns !== undefined ? { columns: input.columns ?? undefined } : {}),
-        ...(input.showAppreciations !== undefined ? { showAppreciations: input.showAppreciations } : {}),
-        ...(input.footerText !== undefined ? { footerText: input.footerText || null } : {}),
-        ...(input.showStamp !== undefined ? { showStamp: input.showStamp } : {}),
-        updatedById: userId,
-    };
-    return prisma.reportCardSettings.upsert({
-        where: { schoolId },
-        create: { schoolId, ...data },
-        update: data,
-    });
 }
 
 export type AssetResult = { ok: true; filename: string } | { ok: false; status: number; error: string };
