@@ -6,6 +6,7 @@ import { sendVoiceCall } from "@/lib/notifications/voice-service";
 import { deliverPushItems } from "@/lib/push/deliver";
 import prisma from "@/lib/prisma";
 import { CIRCUITS, getCircuitBreaker } from "@/lib/resilience/circuit-breaker";
+import { issueEmecefInvoice } from "@/lib/finance/emecef/service";
 import { PermanentJobError } from "./queue";
 import type { JobHandlers } from "./types";
 
@@ -70,5 +71,12 @@ export const JOB_HANDLERS: JobHandlers = {
     "push.send": async (payload) => {
         // Meilleur effort : les échecs d'appareil sont gérés abonnement par abonnement
         await deliverPushItems(payload.items);
+    },
+    "emecef.issue": async (payload) => {
+        const outcome = await issueEmecefInvoice(payload.invoiceId);
+        // DGI injoignable ou facture d'origine pas encore confirmée : nouvel essai avec attente croissante
+        if (outcome.status === "retry") throw new Error(outcome.reason);
+        // Jeton refusé ou raccordement inactif : inutile d'insister, la comptabilité le voit sur la facture
+        if (outcome.status === "blocked" && outcome.reason !== "rejected") throw new PermanentJobError(outcome.message);
     },
 };

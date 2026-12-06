@@ -118,6 +118,9 @@ model School {
   evaluationTypes            EvaluationType[]
   fees                       Fee[]
   paymentAccounts            SchoolPaymentAccount[]
+  emecefSettings             EmecefSettings?
+  emecefInvoices             EmecefInvoice[]
+  emecefAttempts             EmecefAttempt[]
   receiptSequences           ReceiptSequence[]
   importTemplates            ImportTemplate[]
   leaderboard                Leaderboard[]
@@ -1002,6 +1005,7 @@ model Payment {
   reconciledByUser      User?                      @relation("PaymentReconciledBy", fields: [reconciledBy], references: [id])
   student               StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Cascade)
   paymentAccount        SchoolPaymentAccount?      @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  emecefInvoice         EmecefInvoice?
 
   @@unique([receiptSchoolId, receiptNumber])
   @@index([studentId, feeId])
@@ -1021,22 +1025,22 @@ model Payment {
 /// est retraité (le traitement est idempotent) ; `outcome` garde le dernier
 /// résultat. Sert au rapprochement et à l'instruction d'un litige.
 model PaymentProviderEvent {
-  id              String    @id @default(cuid())
-  provider        String
+  id               String   @id @default(cuid())
+  provider         String
   /// Clé de l'événement : nom + transaction + référence (ou empreinte du corps)
-  eventKey        String
-  eventName       String
-  schoolId        String?
+  eventKey         String
+  eventName        String
+  schoolId         String?
   paymentAccountId String?
-  reference       String?
-  transactionId   String?
-  amount          Int?
-  currency        String?
-  providerStatus  String?
-  receivedCount   Int       @default(1)
-  outcome         String?
-  firstReceivedAt DateTime  @default(now())
-  lastReceivedAt  DateTime  @default(now())
+  reference        String?
+  transactionId    String?
+  amount           Int?
+  currency         String?
+  providerStatus   String?
+  receivedCount    Int      @default(1)
+  outcome          String?
+  firstReceivedAt  DateTime @default(now())
+  lastReceivedAt   DateTime @default(now())
 
   @@unique([provider, eventKey])
   @@index([reference])
@@ -1088,6 +1092,110 @@ model SchoolPaymentAccount {
 
   @@index([schoolId, provider, environment, status])
   @@map("school_payment_accounts")
+}
+
+enum EmecefInvoiceType {
+  /// Facture de vente
+  FV
+  /// Facture d'avoir (remboursement)
+  FA
+}
+
+enum EmecefInvoiceStatus {
+  /// À émettre : demandée, pas encore confirmée par la DGI (DGI injoignable, jeton refusé…)
+  TO_ISSUE
+  /// Créée chez la DGI, confirmation en attente (reprise sans recréer la facture)
+  AWAITING_CONFIRMATION
+  /// Confirmée par la DGI : code MECeF, NIM, compteurs et QR enregistrés
+  ISSUED
+  /// Refusée par la DGI : données à corriger puis relance manuelle
+  REJECTED
+  /// Aucune facture normalisée à émettre (avoir sur un paiement sans facture d'origine)
+  NOT_APPLICABLE
+}
+
+/// Raccordement e-MECeF (DGI) d'une école, ADR-0015. Une ligne par école.
+/// Le jeton fourni par la DGI est chiffré (AES-256-GCM, même clé que les comptes
+/// marchands) et lié à l'école ; jamais renvoyé par l'API ni journalisé.
+/// Actif = `enabled` et jeton non expiré.
+model EmecefSettings {
+  id                   String    @id @default(cuid())
+  schoolId             String    @unique
+  /// Identifiant fiscal unique de l'école (13 chiffres)
+  ifu                  String
+  tokenCiphertext      String
+  encryptionKeyVersion Int
+  /// 4 derniers caractères du jeton, pour l'affichage
+  tokenLast4           String
+  /// Date d'expiration lue dans le jeton (champ standard exp), si lisible
+  tokenExpiresAt       DateTime?
+  /// Groupe de taxation des frais de scolarité, choisi par l'école (A à F)
+  taxGroup             String
+  enabled              Boolean   @default(true)
+  lastCheckedAt        DateTime?
+  lastCheckResult      String?
+  createdById          String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  school               School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("emecef_settings")
+}
+
+/// Facture normalisée d'un paiement (une seule par paiement, garanti en base).
+/// Créée par le déclencheur de la base au moment où le paiement est validé,
+/// seulement si l'école a un jeton actif ; jamais bloquante pour l'encaissement.
+model EmecefInvoice {
+  id                String              @id @default(cuid())
+  schoolId          String
+  paymentId         String              @unique
+  type              EmecefInvoiceType
+  status            EmecefInvoiceStatus @default(TO_ISSUE)
+  /// Avoir : facture normalisée du paiement d'origine
+  originalInvoiceId String?
+  /// Identifiant de la facture chez la DGI, posé dès la création (reprise)
+  dgiUid            String?
+  codeMecef         String?
+  nim               String?
+  counters          String?
+  dgiDateTime       String?
+  qrCode            String?
+  attempts          Int                 @default(0)
+  lastError         String?
+  lockedAt          DateTime?
+  issuedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  school            School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  payment           Payment             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  original          EmecefInvoice?      @relation("EmecefCredit", fields: [originalInvoiceId], references: [id], onDelete: Restrict)
+  credits           EmecefInvoice[]     @relation("EmecefCredit")
+  attemptLog        EmecefAttempt[]
+
+  @@index([schoolId, status])
+  @@index([status, updatedAt])
+  @@map("emecef_invoices")
+}
+
+/// Journal des tentatives auprès de la DGI : jamais de jeton, jamais de donnée
+/// personnelle (message de la DGI tronqué).
+model EmecefAttempt {
+  id         String        @id @default(cuid())
+  schoolId   String
+  invoiceId  String
+  /// CREATE ou CONFIRM
+  step       String
+  /// OK, UNAUTHORIZED, REJECTED, TRANSIENT, INVALID_RESPONSE
+  outcome    String
+  httpStatus Int?
+  message    String?
+  createdAt  DateTime      @default(now())
+  school     School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  invoice    EmecefInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, createdAt])
+  @@index([schoolId, createdAt])
+  @@map("emecef_attempts")
 }
 
 model PaymentPlan {
@@ -1953,6 +2061,7 @@ model StudentAnalytics {
   /// Version de la formule appliquée (DEF-018) : empreinte des règles,
   /// coefficients et formules ; null pour une moyenne antérieure.
   formulaVersion String? @db.VarChar(32)
+
   @@unique([studentId, periodId])
   @@index([studentId])
   @@index([periodId])
@@ -1982,6 +2091,7 @@ model SubjectPerformance {
   /// Version de la formule appliquée (DEF-018) : empreinte des règles,
   /// coefficients et formules ; null pour une moyenne antérieure.
   formulaVersion String? @db.VarChar(32)
+
   @@unique([analyticsId, subjectId])
   @@index([analyticsId])
   @@index([subjectId])
@@ -2007,6 +2117,7 @@ model GradeHistory {
   /// Version de la formule appliquée (DEF-018) : empreinte des règles,
   /// coefficients et formules ; null pour une moyenne antérieure.
   formulaVersion String? @db.VarChar(32)
+
   @@unique([studentId, subjectId, periodId])
   @@index([studentId])
   @@index([subjectId])
@@ -2675,22 +2786,22 @@ enum ScholarshipType {
 // ─── Communication Models ────────────────────────────────────────────────────
 
 model CommunicationLog {
-  id        String   @id @default(cuid())
-  schoolId  String
-  userId    String?
-  recipient String
-  channel   String
-  type      String   @default("TRANSACTIONAL")
-  status    String   @default("PENDING")
-  error     String?
-  metadata  Json?    @default("{}")
+  id         String   @id @default(cuid())
+  schoolId   String
+  userId     String?
+  recipient  String
+  channel    String
+  type       String   @default("TRANSACTIONAL")
+  status     String   @default("PENDING")
+  error      String?
+  metadata   Json?    @default("{}")
   /// Identifiant du message chez le fournisseur (WhatsApp : wamid) — relie
   /// les statuts reçus (livré, lu, échoué) au message envoyé.
   externalId String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([schoolId])
   @@index([userId])
@@ -3124,27 +3235,27 @@ model OhadaAccount {
 }
 
 model JournalEntry {
-  id           String             @id @default(cuid())
-  schoolId     String
-  fiscalYearId String
-  pieceRef     String // ex. "PIECE-2026-04-0123"
-  entryDate    DateTime
-  label        String
-  status       JournalEntryStatus @default(POSTED)
+  id               String             @id @default(cuid())
+  schoolId         String
+  fiscalYearId     String
+  pieceRef         String // ex. "PIECE-2026-04-0123"
+  entryDate        DateTime
+  label            String
+  status           JournalEntryStatus @default(POSTED)
   /// FIN-04 : écriture générée par un paiement de frais (encaissement,
   /// contre-passation, remboursement). `sourceAmountFcfa` = effet signé sur
   /// l'encaissé ; la somme par paiement égale son montant encaissé actuel.
   sourcePaymentId  String?
   sourceAmountFcfa BigInt?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   school     School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   fiscalYear FiscalYear         @relation(fields: [fiscalYearId], references: [id], onDelete: Cascade)
   lines      JournalEntryLine[]
 
-  @@index([sourcePaymentId])
   @@unique([schoolId, pieceRef])
+  @@index([sourcePaymentId])
   @@index([schoolId, entryDate])
   @@map("journal_entries")
 }

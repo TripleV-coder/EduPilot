@@ -13,6 +13,11 @@ export interface JobPayloads {
     "voice.send": { to: string; lang: string; text: string; audioUrl: string | null; campaignId: string; schoolId: string };
     /** Notifications push web vers les appareils abonnés (lib/push). */
     "push.send": { items: PushItem[] };
+    /**
+     * Émission d'une facture normalisée e-MECeF (DGI) pour un paiement validé.
+     * Posée par la base à la validation du paiement ; ne bloque jamais l'encaissement.
+     */
+    "emecef.issue": { invoiceId: string; schoolId: string };
 }
 
 export type JobType = keyof JobPayloads;
