@@ -250,7 +250,10 @@ async function computeClassPeriodFresh(params: {
 
     const classMaterial = {
         rules,
-        subjects: subjectsWithCoef.map((cs) => ({ id: cs.id, coefficient: String(cs.coefficient), formula: cs.formula })),
+        // Trié par identifiant : l'ordre de lecture en base ne change pas la version.
+        subjects: subjectsWithCoef
+            .map((cs) => ({ id: cs.id, coefficient: String(cs.coefficient), formula: cs.formula }))
+            .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
     };
     const classFormulaVersion = formulaFingerprint(classMaterial);
 

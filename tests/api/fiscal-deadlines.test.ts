@@ -9,7 +9,7 @@ import { makeRequest, makeSession, FIXTURES } from "./test-helpers";
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   default: {
-    configOption: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+    configOption: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), count: vi.fn(async () => 0) },
     auditLog: { create: vi.fn() },
     school: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id })) },
   },
@@ -63,6 +63,13 @@ describe("POST", () => {
     const data = vi.mocked(prisma.configOption.create).mock.calls[0][0].data;
     expect(data).toMatchObject({ schoolId: FIXTURES.schoolA, category: "FISCAL_DEADLINE", label: "ITS et VPS", metadata: { day: 10, month: null } });
     expect(prisma.auditLog.create).toHaveBeenCalled();
+  });
+
+  it("au-delà de 50 échéances actives : refus (409)", async () => {
+    vi.mocked(prisma.configOption.count).mockResolvedValueOnce(50 as never);
+    const res = await POST(makeRequest(url, { method: "POST", body: { label: "X", day: 10, month: null } }));
+    expect(res.status).toBe(409);
+    expect(prisma.configOption.create).not.toHaveBeenCalled();
   });
 
   it("refuse un jour invalide (400) sans rien écrire", async () => {

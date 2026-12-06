@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   default: {
     user: { findFirst: vi.fn() },
-    payrollEntry: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    payrollEntry: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn(), create: vi.fn(), updateMany: vi.fn(), findUniqueOrThrow: vi.fn() },
     fiscalYear: { findFirst: vi.fn() },
     // Taux de paie de l'école (aucun réglage : valeurs béninoises par défaut)
     configOption: { findUnique: vi.fn(async () => null) },
@@ -144,20 +144,43 @@ describe("POST /api/staff/payroll", () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
     vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: cuid("staff1") } as never);
     vi.mocked(prisma.payrollEntry.findUnique).mockResolvedValue(null);
-    vi.mocked(prisma.payrollEntry.upsert).mockResolvedValue({ id: "pe1" } as never);
+    vi.mocked(prisma.payrollEntry.create).mockResolvedValue({ id: "pe1" } as never);
 
     const res = await POST(makeRequest("http://localhost/api/staff/payroll", { method: "POST", body: PAYROLL_BODY }));
     expect(res.status).toBe(200);
     const resBody = await res.json();
     // Brut 120 000 − CNSS 4 320 (3,6 %) − ITS 6 000 (60 000 × 10 %) − avance 5 000 ; pas d'ORTB en août
     expect(resBody.netAmount).toBe(104_680);
-    const upsertCall = vi.mocked(prisma.payrollEntry.upsert).mock.calls[0][0] as {
-      create: { status: string; schoolId: string; netAmount: number; grossAmount: number; employerCost: number; ratesSnapshot: { vpsRate: number } };
+    const created = vi.mocked(prisma.payrollEntry.create).mock.calls[0][0].data as {
+      status: string; schoolId: string; netAmount: number; grossAmount: number; employerCost: number; ratesSnapshot: { vpsRate: number };
     };
-    expect(upsertCall.create).toMatchObject({ status: "DRAFT", schoolId: FIXTURES.schoolA, netAmount: 104_680, grossAmount: 120_000 });
+    expect(created).toMatchObject({ status: "DRAFT", schoolId: FIXTURES.schoolA, netAmount: 104_680, grossAmount: 120_000 });
     // Employeur : pension 7 680 + prestations familiales 10 800 + risques 1 200 + VPS 2 % 2 400
-    expect(upsertCall.create.employerCost).toBe(142_080);
-    expect(upsertCall.create.ratesSnapshot.vpsRate).toBe(2);
+    expect(created.employerCost).toBe(142_080);
+    expect(created.ratesSnapshot.vpsRate).toBe(2);
+  });
+
+  it("refuse une fiche dont les retenues dépassent le disponible (400), sans rien écrire", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: cuid("staff1") } as never);
+    vi.mocked(prisma.payrollEntry.findUnique).mockResolvedValue(null);
+    const res = await POST(makeRequest("http://localhost/api/staff/payroll", {
+      method: "POST",
+      body: { ...PAYROLL_BODY, deductions: [{ label: "Avance", amount: 500_000 }] },
+    }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("PAYSLIP_NEGATIVE");
+    expect(prisma.payrollEntry.create).not.toHaveBeenCalled();
+    expect(prisma.payrollEntry.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("une fiche validée entre-temps n'est pas écrasée (409)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: cuid("staff1") } as never);
+    vi.mocked(prisma.payrollEntry.findUnique).mockResolvedValue({ status: "DRAFT" } as never);
+    vi.mocked(prisma.payrollEntry.updateMany).mockResolvedValue({ count: 0 } as never);
+    const res = await POST(makeRequest("http://localhost/api/staff/payroll", { method: "POST", body: PAYROLL_BODY }));
+    expect(res.status).toBe(409);
   });
 });
 
@@ -248,8 +271,9 @@ describe("PATCH /api/staff/payroll/[id]", () => {
           count: vi.fn().mockResolvedValue(0),
           create: vi.fn().mockResolvedValue({ id: cuid("journal1"), pieceRef: "PIECE-2026-08-0001" }),
         },
-        payrollEntry: { update: vi.fn().mockResolvedValue({ id: "pe1" }) },
+        payrollEntry: { update: vi.fn().mockResolvedValue({ id: "pe1" }), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
         auditLog: { create: vi.fn() },
+        $executeRaw: vi.fn().mockResolvedValue(1),
       };
       return (fn as (t: typeof tx) => Promise<unknown>)(tx);
     });
@@ -263,5 +287,25 @@ describe("PATCH /api/staff/payroll/[id]", () => {
       pieceRef: "PIECE-2026-08-0001",
     });
     expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it("deux validations simultanées : la seconde est refusée (409) sans écriture", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.payrollEntry.findFirst).mockResolvedValue(makeEntry({ status: "DRAFT", netAmount: 115000 }));
+    vi.mocked(prisma.fiscalYear.findFirst).mockResolvedValue({ id: cuid("fy1") } as never);
+    const journalCreate = vi.fn();
+    vi.mocked(prisma.$transaction).mockImplementation(async (fn: unknown) => {
+      const tx = {
+        ohadaAccount: { upsert: vi.fn(), update: vi.fn() },
+        journalEntry: { count: vi.fn(), create: journalCreate },
+        payrollEntry: { update: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        auditLog: { create: vi.fn() },
+        $executeRaw: vi.fn(),
+      };
+      return (fn as (t: typeof tx) => Promise<unknown>)(tx);
+    });
+    const res = await PATCH(makeRequest("http://localhost/api/staff/payroll/pe1", { method: "PATCH", body: { action: "validate" } }), { params: Promise.resolve({ id: "pe1" }) });
+    expect(res.status).toBe(409);
+    expect(journalCreate).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageLoading, PageError } from "@/components/layout/page-states";
 import { Badge, Button, Card, Icon } from "@/components/edu";
 import { STAFF_MEMBER_ROLES, type AmountLine } from "@/lib/staff/hr";
-import { computePayslip, type Payslip, type PayrollRates } from "@/lib/payroll/benin";
+import { computePayslip, payslipProblem, type Payslip, type PayrollRates } from "@/lib/payroll/benin";
 import { formatUserRoleLabel } from "@/lib/utils/role-label";
 
 type PayrollStatus = "DRAFT" | "VALIDATED" | "PAID";
@@ -355,13 +355,18 @@ function PayrollEditor({
                         <dt>Coût employeur</dt><dd style={{ textAlign: "right" }}>{fcfa(slip.employerCost)}</dd>
                     </dl>
                 ) : null}
+                {slip && payslipProblem(slip) ? (
+                    <p role="alert" style={{ fontSize: 13, color: "var(--danger-700)", margin: 0 }}>
+                        {payslipProblem(slip)} Réduisez les retenues pour enregistrer la fiche.
+                    </p>
+                ) : null}
                 <div className="flex items-center justify-between border-t pt-4" style={{ borderColor: "var(--eduflow-border-subtle)" }}>
                     <div style={{ fontSize: 15 }}>
                         Net à payer : <strong>{slip ? fcfa(slip.net) : "calcul en attente des taux…"}</strong>
                     </div>
                     <div className="flex gap-2">
                         <Button variant="ghost" onClick={onClose}>Annuler</Button>
-                        <Button icon="check" loading={saving} onClick={onSave}>Enregistrer</Button>
+                        <Button icon="check" loading={saving} disabled={!slip || payslipProblem(slip) !== null} onClick={onSave}>Enregistrer</Button>
                     </div>
                 </div>
             </div>

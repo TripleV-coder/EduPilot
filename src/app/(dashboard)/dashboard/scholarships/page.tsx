@@ -168,7 +168,7 @@ function ScholarshipsPageContent() {
                 s.percentage != null ? `${s.percentage} %` : "",
                 new Date(s.startDate).toLocaleDateString("fr-FR"),
                 s.endDate ? new Date(s.endDate).toLocaleDateString("fr-FR") : "",
-                s.isActive ? "Active" : "En attente",
+                s.isActive ? "Active" : "Désactivée",
             ]),
         });
     };
@@ -214,6 +214,7 @@ function ScholarshipsPageContent() {
         }));
     }, [scholarships, totalBudget]);
 
+    // Une bourse inactive a été désactivée (retirée) : jamais « en attente ».
     const pending = scholarships.filter((s) => !s.isActive).length;
 
     const typeCounts = useMemo(() => {
@@ -231,7 +232,7 @@ function ScholarshipsPageContent() {
                     title="Bourses & aides scolaires"
                     description={
                         scholarships.length > 0
-                            ? `${activeScholarships.length} boursier${activeScholarships.length > 1 ? "s" : ""} actif${activeScholarships.length > 1 ? "s" : ""} · ${compactAmount(totalBudget)} FCFA distribués · ${pending} en attente`
+                            ? `${activeScholarships.length} boursier${activeScholarships.length > 1 ? "s" : ""} actif${activeScholarships.length > 1 ? "s" : ""} · ${compactAmount(totalBudget)} FCFA distribués · ${pending} désactivée${pending > 1 ? "s" : ""}`
                             : "Suivi des bourses et aides distribuées aux élèves"
                     }
                     breadcrumbs={[
@@ -272,10 +273,10 @@ function ScholarshipsPageContent() {
                         variant="brand"
                     />
                     <MetricCard
-                        label="En attente"
+                        label="Désactivées"
                         value={String(pending)}
                         icon="clock"
-                        variant={pending > 0 ? "warning" : "neutral"}
+                        variant="neutral"
                     />
                     <MetricCard
                         label="Sources distinctes"
@@ -522,14 +523,14 @@ function ScholarshipsPageContent() {
                                                                 variant={
                                                                     s.isActive
                                                                         ? "success"
-                                                                        : "warning"
+                                                                        : "neutral"
                                                                 }
                                                                 size="sm"
                                                                 dot={!s.isActive}
                                                             >
                                                                 {s.isActive
                                                                     ? "Active"
-                                                                    : "À valider"}
+                                                                    : "Désactivée"}
                                                             </Badge>
                                                         </td>
                                                     </tr>

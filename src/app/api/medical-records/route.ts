@@ -5,6 +5,7 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 import { Permission } from "@/lib/rbac/permissions";
 import {
   HEALTH_READ_ROLES,
+  HEALTH_RECORD_WRITE_ROLES,
   HEALTH_STAFF_ROLES,
   ensureStudentHealthAccess,
   getOwnStudentProfile,
@@ -88,15 +89,48 @@ export const GET = createApiHandler(
 
 export const POST = createApiHandler(
   async (request: NextRequest, { session }): Promise<NextResponse> => {
-    // Additional health-specific staff role check
-    const roleError = requireHealthRole(session, HEALTH_STAFF_ROLES);
+    // Personnel de santé : création ou mise à jour. Parent : OUVERTURE seule du
+    // dossier de son enfant (décision du 2026-12-06) — il ne peut jamais
+    // écraser ce que l'infirmerie a saisi.
+    const roleError = requireHealthRole(session, HEALTH_RECORD_WRITE_ROLES);
     if (roleError) return roleError;
+    const staff = (HEALTH_STAFF_ROLES as readonly string[]).includes(session.user.role);
 
     const body = await request.json();
     const validatedData = createMedicalRecordSchema.parse(body);
 
     const access = await ensureStudentHealthAccess(session, validatedData.studentId);
     if ("response" in access) return access.response!;
+
+    if (!staff) {
+      const existing = await prisma.medicalRecord.findUnique({ where: { studentId: validatedData.studentId }, select: { id: true } });
+      if (existing) {
+        return NextResponse.json(
+          { error: "Le dossier médical existe déjà : seul le personnel de santé peut le modifier." },
+          { status: 409 }
+        );
+      }
+      const created = await prisma.medicalRecord.create({
+        data: {
+          studentId: validatedData.studentId,
+          bloodType: validatedData.bloodType,
+          medicalHistory: validatedData.medicalHistory,
+          medications: validatedData.medications || [],
+          conditions: validatedData.conditions || [],
+          notes: validatedData.notes,
+        },
+      });
+      await prisma.auditLog.create({
+        data: {
+          userId: session.user.id,
+          action: "CREATE_MEDICAL_RECORD",
+          entity: "MedicalRecord",
+          entityId: created.id,
+          newValues: { ...validatedData, by: "PARENT" },
+        },
+      });
+      return NextResponse.json(created, { status: 201 });
+    }
 
     const medicalRecord = await prisma.medicalRecord.upsert({
       where: { studentId: validatedData.studentId },

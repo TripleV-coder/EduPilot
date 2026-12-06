@@ -4,7 +4,8 @@ import prisma from "@/lib/prisma";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { STAFF_MEMBER_ROLES, isHrManager } from "@/lib/staff/hr";
-import { computePayslip } from "@/lib/payroll/benin";
+import { Prisma } from "@prisma/client";
+import { computePayslip, payslipProblem } from "@/lib/payroll/benin";
 import { getPayrollRates } from "@/lib/payroll/rates-store";
 
 function currentPeriod(): string {
@@ -105,6 +106,8 @@ export const POST = createApiHandler(
         // modifie pas une fiche déjà calculée).
         const { rates } = await getPayrollRates(schoolId);
         const slip = computePayslip({ baseSalary, allowances, deductions, period }, rates);
+        const problem = payslipProblem(slip);
+        if (problem) return NextResponse.json({ error: problem, code: "PAYSLIP_NEGATIVE", payslip: slip }, { status: 400 });
         const computed = {
             netAmount: slip.net,
             grossAmount: slip.gross,
@@ -113,23 +116,45 @@ export const POST = createApiHandler(
             ratesSnapshot: rates,
         };
 
-        const entry = await prisma.payrollEntry.upsert({
-            where: { userId_period: { userId, period } },
-            update: { baseSalary, allowances, deductions, ...computed },
-            create: {
-                schoolId,
-                userId,
-                period,
-                baseSalary,
-                allowances,
-                deductions,
-                ...computed,
-                status: "DRAFT",
-                createdById: context.session.user.id,
-            },
-        });
+        // Écriture conditionnée au statut BROUILLON : une validation intercalée
+        // entre le contrôle ci-dessus et l'écriture n'est jamais écrasée.
+        let entryId: string;
+        if (existing) {
+            const updated = await prisma.payrollEntry.updateMany({
+                where: { schoolId, userId, period, status: "DRAFT" },
+                data: { baseSalary, allowances, deductions, ...computed },
+            });
+            if (updated.count === 0) {
+                return NextResponse.json({ error: "Fiche déjà validée : modification impossible." }, { status: 409 });
+            }
+            const row = await prisma.payrollEntry.findUniqueOrThrow({ where: { userId_period: { userId, period } }, select: { id: true } });
+            entryId = row.id;
+        } else {
+            try {
+                const created = await prisma.payrollEntry.create({
+                    data: {
+                        schoolId,
+                        userId,
+                        period,
+                        baseSalary,
+                        allowances,
+                        deductions,
+                        ...computed,
+                        status: "DRAFT",
+                        createdById: context.session.user.id,
+                    },
+                    select: { id: true },
+                });
+                entryId = created.id;
+            } catch (error) {
+                if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+                    return NextResponse.json({ error: "Une fiche vient d'être créée pour cet agent et cette période : rechargez la page." }, { status: 409 });
+                }
+                throw error;
+            }
+        }
 
-        return NextResponse.json({ id: entry.id, netAmount: slip.net, payslip: slip });
+        return NextResponse.json({ id: entryId, netAmount: slip.net, payslip: slip });
     },
     { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"] },
 );

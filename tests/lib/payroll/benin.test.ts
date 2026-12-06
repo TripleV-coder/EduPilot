@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computePayslip, defaultPayrollRates, itsFor, payrollJournalLines, payrollRatesSchema } from "@/lib/payroll/benin";
+import { computePayslip, defaultPayrollRates, itsFor, journalTotals, payrollJournalLines, payrollRatesSchema, payslipProblem, storedPayslipSchema } from "@/lib/payroll/benin";
 
 /**
  * Paie béninoise : chaque attendu est calculé à la main (voir les commentaires).
@@ -35,6 +35,12 @@ describe("bulletin complet", () => {
         expect(slip.net).toBe(281_400); // 350 000 − 12 600 − 43 000 − 3 000 − 10 000
         expect(slip.employer).toEqual({ pension: 22_400, familyAllowance: 31_500, occupationalRisk: 3_500, vps: 7_000, total: 64_400 });
         expect(slip.employerCost).toBe(414_400);
+    });
+
+    it("le détail stocké se relit par le schéma complet ; un détail tronqué est refusé", () => {
+        expect(storedPayslipSchema.safeParse(slip).success).toBe(true);
+        const { employer, ...rest } = slip;
+        expect(storedPayslipSchema.safeParse({ ...rest, employer: { vps: employer.vps } }).success).toBe(false);
     });
 
     it("écriture comptable équilibrée", () => {
@@ -83,9 +89,19 @@ describe("ORTB, base ITS, plafond, VPS", () => {
         expect(defaultPayrollRates("PUBLIC").vpsRate).toBe(4);
     });
 
-    it("le net ne descend jamais sous 0", () => {
+    it("retenues au-delà du disponible : net négatif signalé (jamais ramené à 0 en silence)", () => {
         const slip = computePayslip({ baseSalary: 50_000, allowances: [], deductions: [{ label: "Avance", amount: 80_000 }], period: "2026-04" }, PRIVATE);
+        expect(slip.available).toBe(48_200); // 50 000 − 1 800 (CNSS), ITS nul
+        expect(slip.net).toBe(-31_800);
+        expect(payslipProblem(slip)).toMatch(/dépassent le salaire disponible/);
+    });
+
+    it("une fiche correcte n'a pas de problème et son écriture est équilibrée", () => {
+        const slip = computePayslip({ baseSalary: 50_000, allowances: [], deductions: [{ label: "Avance", amount: 48_200 }], period: "2026-04" }, PRIVATE);
         expect(slip.net).toBe(0);
+        expect(payslipProblem(slip)).toBeNull();
+        const totals = journalTotals(payrollJournalLines(slip, "x"));
+        expect(totals.debit).toBe(totals.credit);
     });
 });
 

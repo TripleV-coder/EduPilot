@@ -47,6 +47,12 @@ export const POST = createApiHandler(
       return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
     }
 
+    // Garde-fou : une école n'a pas besoin de plus de 50 échéances actives.
+    const count = await prisma.configOption.count({ where: { schoolId, category: FISCAL_DEADLINE_CATEGORY, isActive: true } });
+    if (count >= 50) {
+      return NextResponse.json({ error: "Limite de 50 échéances atteinte : retirez-en une avant d'en ajouter." }, { status: 409 });
+    }
+
     const option = await prisma.configOption.create({
       data: {
         schoolId,

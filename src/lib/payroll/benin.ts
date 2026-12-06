@@ -94,6 +94,13 @@ export type Payslip = {
     its: number;
     ortb: number;
     otherDeductions: number;
+    /** Brut − CNSS salariale − ITS − ORTB : plafond des retenues saisies. */
+    available: number;
+    /**
+     * Net à payer = disponible − retenues saisies. Peut être NÉGATIF : la
+     * fiche est alors refusée (jamais ramenée à 0 sans le dire, sinon
+     * l'écriture comptable serait déséquilibrée).
+     */
     net: number;
     employer: { pension: number; familyAllowance: number; occupationalRisk: number; vps: number; total: number };
     employerCost: number;
@@ -141,7 +148,8 @@ export function computePayslip(
         .reduce((acc, o) => acc + o.amount, 0);
 
     const otherDeductions = sum(input.deductions);
-    const net = Math.max(0, gross - cnssEmployee - its - ortb - otherDeductions);
+    const available = gross - cnssEmployee - its - ortb;
+    const net = available - otherDeductions;
 
     const pension = pct(cnssBase, rates.cnssEmployerPensionRate);
     const familyAllowance = pct(cnssBase, rates.familyAllowanceRate);
@@ -159,6 +167,7 @@ export function computePayslip(
         its,
         ortb,
         otherDeductions,
+        available,
         net,
         employer: { pension, familyAllowance, occupationalRisk, vps, total: employerTotal },
         employerCost: gross + employerTotal,
@@ -179,10 +188,54 @@ export const PAYROLL_ACCOUNTS = {
 export type PayrollAccountKey = keyof typeof PAYROLL_ACCOUNTS;
 export type PayrollJournalLine = { account: PayrollAccountKey; side: "DEBIT" | "CREDIT"; amount: number; label: string };
 
+/** Totaux débit et crédit d'une écriture (contrôle d'équilibre avant écriture). */
+export function journalTotals(lines: Array<{ side: "DEBIT" | "CREDIT"; amount: number }>): { debit: number; credit: number } {
+    return lines.reduce(
+        (acc, l) => (l.side === "DEBIT" ? { ...acc, debit: acc.debit + l.amount } : { ...acc, credit: acc.credit + l.amount }),
+        { debit: 0, credit: 0 },
+    );
+}
+
+const nonNegativeInt = z.number().int().min(0);
+/** Bulletin stocké sur la fiche, relu avant l'écriture : validé en entier. */
+export const storedPayslipSchema = z.object({
+    baseSalary: nonNegativeInt,
+    allowancesTotal: nonNegativeInt,
+    gross: nonNegativeInt,
+    cnssBase: nonNegativeInt,
+    cnssEmployee: nonNegativeInt,
+    itsBase: nonNegativeInt,
+    its: nonNegativeInt,
+    ortb: nonNegativeInt,
+    otherDeductions: nonNegativeInt,
+    available: nonNegativeInt,
+    net: nonNegativeInt,
+    employer: z.object({
+        pension: nonNegativeInt,
+        familyAllowance: nonNegativeInt,
+        occupationalRisk: nonNegativeInt,
+        vps: nonNegativeInt,
+        total: nonNegativeInt,
+    }),
+    employerCost: nonNegativeInt,
+});
+
+/** Motif de refus d'une fiche, ou null si elle peut être enregistrée. */
+export function payslipProblem(slip: Payslip): string | null {
+    if (slip.available < 0) {
+        return `Les cotisations et impôts (${slip.gross - slip.available} F) dépassent le salaire brut (${slip.gross} F).`;
+    }
+    if (slip.net < 0) {
+        return `Les retenues saisies (${slip.otherDeductions} F) dépassent le salaire disponible après cotisations et impôts (${slip.available} F).`;
+    }
+    return null;
+}
+
 /**
- * Écriture de paie en partie double, équilibrée par construction :
+ * Écriture de paie en partie double :
  * brut + charges patronales + VPS = net + CNSS (2 parts) + ITS + ORTB + VPS + retenues.
- * Les lignes à 0 sont omises.
+ * Équilibrée dès que net = brut − CNSS salariale − ITS − ORTB − retenues
+ * (garanti pour une fiche sans `payslipProblem`). Les lignes à 0 sont omises.
  */
 export function payrollJournalLines(slip: Payslip, label: string): PayrollJournalLine[] {
     const employerCnss = slip.employer.pension + slip.employer.familyAllowance + slip.employer.occupationalRisk;
