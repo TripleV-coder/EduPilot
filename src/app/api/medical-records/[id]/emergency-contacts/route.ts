@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { z } from "zod";
 import { logger } from "@/lib/utils/logger";
 import {
+  HEALTH_CONTACT_WRITE_ROLES,
   HEALTH_STAFF_ROLES,
   ensureMedicalRecordHealthAccess,
   requireHealthRole,
@@ -23,7 +24,7 @@ export const POST = createApiHandler(
   async (request, { session, params }): Promise<NextResponse> => {
     try {
       const { id } = await params;
-      const roleError = requireHealthRole(session, HEALTH_STAFF_ROLES);
+      const roleError = requireHealthRole(session, HEALTH_CONTACT_WRITE_ROLES);
       if (roleError) return roleError;
 
       const access = await ensureMedicalRecordHealthAccess(session, id);
@@ -61,7 +62,7 @@ export const PUT = createApiHandler(
   async (request, { session, params }): Promise<NextResponse> => {
     try {
       const { id } = await params;
-      const roleError = requireHealthRole(session, HEALTH_STAFF_ROLES);
+      const roleError = requireHealthRole(session, HEALTH_CONTACT_WRITE_ROLES);
       if (roleError) return roleError;
 
       const access = await ensureMedicalRecordHealthAccess(session, id);

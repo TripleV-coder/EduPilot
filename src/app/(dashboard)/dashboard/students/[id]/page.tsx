@@ -431,7 +431,11 @@ function StudentDetailPageContent() {
               {/* Santé tab */}
               {tabs.health ? (
                 <TabsContent value="sante" className="mt-0">
-                  <StudentHealthTab studentId={id} />
+                  <StudentHealthTab
+                    studentId={id}
+                    // Mêmes rôles que HEALTH_CONTACT_WRITE_ROLES (serveur) : santé + parent.
+                    canComplete={["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "NURSE", "SECRETARY", "PARENT"].includes(role)}
+                  />
                 </TabsContent>
               ) : null}
 

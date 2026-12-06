@@ -66,7 +66,7 @@ Ce même agenda servira à la prise de rendez-vous des **réclamations de notes*
 - À n'activer qu'avec une personne formée.
 
 ## 8.6 Infirmerie et dossiers médicaux ✅ (module sensible)
-Fiches de santé, antécédents, allergies, vaccinations, contacts d'urgence. Le parent et l'élève consultent leur propre fiche. À n'activer qu'avec une infirmerie. Les dossiers médicaux des élèves partis sont supprimés selon la durée fixée par l'école (chapitre 15).
+Fiches de santé, antécédents, allergies, vaccinations, contacts d'urgence. Le parent et l'élève consultent leur propre fiche ✅. Le parent peut aussi **ouvrir le dossier** de son enfant s'il n'existe pas et **ajouter ou modifier un contact d'urgence** ✅ ; il ne peut ni supprimer un contact, ni saisir les vaccinations ou les allergies, qui restent au personnel de santé et à la direction. Chacun ne voit que son dossier ou ceux de ses propres enfants. À n'activer qu'avec une infirmerie. Les dossiers médicaux des élèves partis sont supprimés selon la durée fixée par l'école (chapitre 15).
 
 ## 8.7 Calendrier et événements ✅
 *Calendrier* : vacances, jours fériés, dates clés, conseils de classe. *Agenda & événements* : sorties, fêtes, réunions, avec inscription des élèves. L'élève s'inscrit lui-même ; le parent inscrit son enfant et voit qui est inscrit. Une inscription s'annule tant que l'événement n'a pas commencé.

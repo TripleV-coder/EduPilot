@@ -421,6 +421,9 @@ export const rolePermissions: Record<UserRole, Permission[]> = {
     Permission.AI_PREDICT_VIEW_OWN,
     Permission.CANTEEN_READ,
     Permission.LIBRARY_READ,
+    // Son propre dossier médical seulement (borné par ensureStudentHealthAccess,
+    // décision du 2026-12-06).
+    Permission.MEDICAL_READ,
   ],
 
   PARENT: [
@@ -439,6 +442,9 @@ export const rolePermissions: Record<UserRole, Permission[]> = {
     Permission.ANALYTICS_VIEW_CHILDREN,
     Permission.AI_PREDICT_VIEW_CHILDREN,
     Permission.CANTEEN_READ,
+    // Dossier médical de ses enfants seulement : lecture, création, contacts
+    // d'urgence (borné par ensureStudentHealthAccess, décision du 2026-12-06).
+    Permission.MEDICAL_READ,
   ],
 
   ACCOUNTANT: [
