@@ -62,7 +62,25 @@ L'assistant ne voit que ce que la personne a le droit de voir : toute l'école p
 ---
 
 ## 2.4 Hors connexion
-EduPilot peut être installé comme une application sur le téléphone. Certaines pages restent consultables sans réseau, et l'application indique clairement quand on est hors connexion.
+EduPilot peut être installé comme une application sur le téléphone ✅. L'application indique clairement quand on est hors connexion.
+
+### Ce que parents et élèves peuvent relire sans réseau ✅
+Quand vous avez consulté ces informations avec du réseau, votre téléphone en garde une copie pour que vous puissiez les **relire sans connexion** :
+- l'**emploi du temps** ;
+- les **notes** ;
+- les **devoirs** ;
+- le **solde** et l'**historique des paiements** ;
+- les **derniers bulletins** que vous avez ouverts.
+
+Ce qu'il faut savoir :
+- Un bandeau indique toujours **la date et l'heure** de ce que vous lisez : « Données du 06/12 à 08:05 — hors connexion ». Il disparaît dès que la connexion revient et que les informations sont remises à jour.
+- La **page « Vous êtes hors ligne »** affiche ces informations quand l'application ne peut pas s'ouvrir normalement.
+- **Rien de médical** n'est jamais gardé sur l'appareil.
+- La copie est **protégée** (chiffrée) et ne sert qu'à la personne connectée. **Elle est effacée quand vous vous déconnectez**, quand quelqu'un d'autre se connecte sur le même appareil, quand vous changez d'école active, et **après 7 jours sans connexion**. Sur un téléphone partagé, pensez à vous déconnecter.
+- Sans réseau, on ne peut que **lire** : payer, écrire un message ou modifier une information demande une connexion.
+- Cette lecture hors connexion est prévue pour les **parents** et les **élèves**. Pour le personnel de l'école, rien n'est gardé sur l'appareil.
+
+🔧 Pas encore disponible : l'appel et la saisie de notes sans réseau avec envoi automatique au retour de la connexion.
 
 ---
 

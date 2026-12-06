@@ -71,7 +71,8 @@ export class MemoryOfflineBackend implements OfflineBackend {
     }
 }
 
-const DB_NAME = "edupilot-offline";
+// Base distincte de la file d'envoi (outbox.ts, « edupilot-offline » v1) : deux schémas dans une même base se gêneraient à la création des tables.
+const DB_NAME = "edupilot-offline-vault";
 const DB_VERSION = 1;
 const STORE_RECORDS = "records";
 const STORE_SINGLETONS = "singletons"; // clés « meta » et « key »

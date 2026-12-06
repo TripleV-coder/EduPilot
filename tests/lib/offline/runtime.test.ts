@@ -98,7 +98,7 @@ describe("fetcher et consultation hors connexion", () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse([1])));
         await fetcher("/api/schedules");
         await vi.waitFor(async () => expect(await backend.listRecords()).toHaveLength(1));
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ error: "Accès refusé" }, 403)));
+        vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => jsonResponse({ error: "Accès refusé" }, 403)));
         await expect(fetcher("/api/schedules")).rejects.toThrow("Accès refusé");
         expect(getServedSnapshot()).toBeNull();
     });

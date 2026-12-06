@@ -10,6 +10,8 @@ import { fetcher } from "@/lib/fetcher";
 import { OnboardingChecklist } from "@/components/dashboard/OnboardingChecklist";
 import { OfflineOutboxSync } from "@/components/offline/offline-outbox";
 import { ModuleGuard } from "@/components/guard/module-guard";
+import { OfflineDataBanner } from "@/components/pwa/offline-data-banner";
+import { OfflineSessionSync } from "@/components/pwa/offline-session-sync";
 import { SchoolScopedContent } from "@/components/dashboard/school-scoped-content";
 import { isThemeValue, persistTheme, readStoredTheme, type ThemeValue } from "@/lib/theme";
 
@@ -290,6 +292,8 @@ export function DashboardLayoutClient({
                                 density === "dense" ? "p-3 md:p-4" : "p-4 md:p-6"
                             )}
                         >
+                            <OfflineSessionSync />
+                            <OfflineDataBanner />
                             <ModuleGuard>
                                 <SchoolScopedContent>{children}</SchoolScopedContent>
                             </ModuleGuard>

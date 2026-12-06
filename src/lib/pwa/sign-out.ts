@@ -2,6 +2,7 @@
 
 import { getSession, signOut } from "next-auth/react";
 import { purgePrivateCaches } from "./cache-policy";
+import { endOfflineSession } from "@/lib/offline/runtime";
 import { unsubscribeThisDevice } from "./push-client";
 import { browserOutbox, flushOutbox, pendingFor } from "@/lib/offline/outbox";
 import { sendOutboxOp } from "@/lib/offline/senders";
@@ -64,9 +65,22 @@ async function settleOfflineOutbox(knownUserId: string | undefined): Promise<boo
     return true;
 }
 
-/** Déconnexion : file hors ligne réglée, arrêt du push sur cet appareil, purge des caches privés, puis fin de session. */
+/**
+ * Efface le coffre de consultation hors connexion (données chiffrées et clé).
+ * Une panne de stockage ne doit jamais empêcher la déconnexion.
+ */
+async function purgeOfflineVault(): Promise<void> {
+    try {
+        await endOfflineSession();
+    } catch {
+        // Stockage indisponible : rien d'autre à effacer
+    }
+}
+
+/** Déconnexion : file hors ligne réglée, coffre de consultation effacé, arrêt du push sur cet appareil, purge des caches privés, puis fin de session. */
 export async function signOutAndPurge(options?: Parameters<typeof signOut>[0], userId?: string) {
     if (!(await settleOfflineOutbox(userId))) return;
+    await purgeOfflineVault();
     await stopPushOnThisDevice();
     await purgeBrowserPrivateCaches();
     return signOut(options);
