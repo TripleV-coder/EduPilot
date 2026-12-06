@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
 import prisma from "./owner-db";
 import { actAs, callRoute, sessionFor } from "./helpers";
 import { seedTenantGraph, type TenantGraph } from "./fixtures/tenant-graph";
@@ -7,6 +8,7 @@ import { GET as delegationsGet, POST as delegationsPost } from "@/app/api/bullet
 import { DELETE as delegationDelete } from "@/app/api/bulletins/delegations/[id]/route";
 import { GET as settingsGet, PUT as settingsPut } from "@/app/api/bulletins/settings/route";
 import { GET as bulletinGet } from "@/app/api/bulletins/route";
+import { GET as assetGet } from "@/app/api/bulletins/settings/assets/[kind]/route";
 import { verifyBulletinToken } from "@/lib/bulletins/verification";
 import { parseVerificationToken } from "@/lib/bulletins/seal";
 
@@ -182,7 +184,9 @@ describe("isolation entre écoles", () => {
         expect(revoke.status).toBe(404);
 
         const list = (await callRoute(delegationsGet, { path: "/api/bulletins/delegations" })).body as { delegations: unknown[]; candidates: { id: string }[] };
-        expect(list.delegations).toHaveLength(0);
+        const ofA = new Set((await prisma.signatureDelegation.findMany({ where: { schoolId: A.schoolId }, select: { id: true } })).map((d) => d.id));
+        expect(ofA.size).toBeGreaterThan(0);
+        expect((list.delegations as { id: string }[]).some((d) => ofA.has(d.id))).toBe(false);
         expect(list.candidates.some((c) => c.id === A.teacherUserId)).toBe(false);
 
         const forged = await callRoute(delegationsPost, {
@@ -191,6 +195,26 @@ describe("isolation entre écoles", () => {
             body: { delegateId: A.teacherUserId, periodId: A.ids.period },
         });
         expect(forged.status).toBe(404);
+    });
+
+    it("l'image de signature d'une école n'est servie qu'à cette école", async () => {
+        const filename = `signature_test_${Date.now()}.png`;
+        await prisma.storedFile.create({
+            data: {
+                type: "signature", storedFilename: filename, originalFilename: "s.png", mimeType: "image/png", size: 8,
+                data: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), uploaderId: A.adminId, schoolId: A.schoolId,
+            },
+        });
+        await prisma.reportCardSettings.upsert({ where: { schoolId: A.schoolId }, create: { schoolId: A.schoolId, signatureFile: filename }, update: { signatureFile: filename } });
+
+        asChief();
+        const own = await assetGet(new NextRequest("http://localhost:3000/api/bulletins/settings/assets/signature"), { params: Promise.resolve({ kind: "signature" }) });
+        expect(own.status).toBe(200);
+        expect(own.headers.get("content-type")).toBe("image/png");
+
+        actAs(sessionFor("SCHOOL_ADMIN", B.schoolId, B.adminId));
+        const foreign = await callRoute(assetGet, { path: "/api/bulletins/settings/assets/signature", params: { kind: "signature" } });
+        expect(foreign.status).toBe(404);
     });
 
     it("le super-administrateur ne signe pas à la place d'une école", async () => {

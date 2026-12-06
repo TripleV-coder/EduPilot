@@ -52,6 +52,7 @@ const ROUTES: SweptRoute[] = [
   { route: "appointments/[id]", load: () => import("@/app/api/appointments/[id]/route"), params: id("appointment"), target: t("appointment", "appointment") },
   { route: "cagnottes/[cagnotteId]/contributions", load: () => import("@/app/api/cagnottes/[cagnotteId]/contributions/route"), params: (i) => ({ cagnotteId: i.cagnotte }), target: t("cagnotte", "cagnotte"), body: () => ({ amountFcfa: 1000 }) },
   { route: "cagnottes/[cagnotteId]", load: () => import("@/app/api/cagnottes/[cagnotteId]/route"), params: (i) => ({ cagnotteId: i.cagnotte }), target: t("cagnotte", "cagnotte"), body: () => ({ title: "Cagnotte étrangère" }) },
+  { route: "bulletins/delegations/[id]", load: () => import("@/app/api/bulletins/delegations/[id]/route"), params: id("delegation"), target: t("signatureDelegation", "delegation") },
   { route: "calendar/holidays/[id]", load: () => import("@/app/api/calendar/holidays/[id]/route"), params: id("holiday"), target: t("schoolHoliday", "holiday") },
   { route: "certificates/[id]", load: () => import("@/app/api/certificates/[id]/route"), params: id("certificate"), target: t("certificate", "certificate") },
   { route: "classes/[id]/cards", load: () => import("@/app/api/classes/[id]/cards/route"), params: id("class") },
@@ -163,6 +164,7 @@ const EXCLUDED: Record<string, string> = {
   "auth/[...nextauth]": "pas une ressource (NextAuth)",
   "public/schools/[code]": "vitrine publique, par conception",
   "uploads/[type]/[filename]": "fichiers : contrôle par manifeste, testé à part",
+  "bulletins/settings/assets/[kind]": "image de signature ou de cachet de l'école active, sans identifiant de ressource : bulletin-signatures.test.ts",
   "payments/fedapay/webhook/[accountId]": "authentifié par signature du fournisseur, pas par session : online-payment-binding.test.ts",
 };
 

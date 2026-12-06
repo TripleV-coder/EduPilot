@@ -106,6 +106,9 @@ export async function seedTenantGraph(prefix: string) {
   const signature = await prisma.documentSignature.create({
     data: { schoolId, docType: "REPORT_CARD", docId: student.id, signerName: "Directeur", signerRole: "DIRECTOR", method: "DRAWN", contentHash: "0".repeat(64) },
   });
+  const delegation = await prisma.signatureDelegation.create({
+    data: { schoolId, delegateId: studentUser.id, periodId: period.id, grantedById: admin.id },
+  });
   const alumni = await prisma.alumni.create({ data: { schoolId, firstName: "Ancien", lastName: prefix, graduationYear: 2020 } });
 
   // Ressources adressées par les routes [id] ajoutées le 2026-11-05 (modification/suppression)
@@ -157,6 +160,7 @@ export async function seedTenantGraph(prefix: string) {
       walletAccount: walletAccount.id, psyAppointment: psyAppointment.id, parentUser: parentUser.id,
       fee: fee.id, classSubject: classSubject.id, club: club.id, question: question.id, correction: correction.id,
       contribution: contribution.id, invitation: invitation.id, paymentAccount: paymentAccount.id,
+      delegation: delegation.id,
     },
   };
 }
