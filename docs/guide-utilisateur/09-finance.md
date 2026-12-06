@@ -148,6 +148,8 @@ Pour un départ d'élève, un trop-perçu, une activité annulée…
 - le total des débits doit **égaler** le total des crédits ;
 - chaque montant est un nombre entier de francs, strictement positif.
 
+**Échéances fiscales et sociales** ✅ : la page Comptabilité n'affiche que les échéances **saisies par l'école** (aucune par défaut, car elles dépendent de son régime auprès de la DGI et de la CNSS). Pour chacune : un libellé, un jour, et soit un mois précis (chaque année), soit « chaque mois ». La plus proche apparaît en premier, en rouge à 7 jours ou moins, en orange à 30 jours ou moins. Le directeur, l'administrateur et le comptable peuvent en ajouter ou en retirer.
+
 ## 9.12 Points sensibles réglés ✅
 - ✅ Réglé : les reçus ont une **numérotation continue** par école et par année scolaire (voir plus haut).
 - ✅ Réglé : un élève qui a des paiements ne peut plus être supprimé définitivement ; il est anonymisé et ses pièces comptables sont conservées (chapitre 15.6).

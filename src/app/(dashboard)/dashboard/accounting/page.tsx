@@ -68,13 +68,23 @@ const EXPENSE_TONES: Array<"brand" | "info" | "warning" | "success" | "danger" |
     "neutral",
 ];
 
-// Static DGI deadlines — fiscal calendar, not driven by transactional data.
-const DGI_DEADLINES: { label: string; when: string; tone: "danger" | "warning" | "info" }[] = [
-    { label: "Déclaration TVA · mai", when: "15 juin", tone: "warning" },
-    { label: "Acompte IS · trim 2", when: "15 juin", tone: "warning" },
-    { label: "CNSS · cotisations mai", when: "30 mai", tone: "danger" },
-    { label: "Patente municipale", when: "31 juil.", tone: "info" },
-];
+// Échéances fiscales : saisies par l'école (décision du 2026-12-06), jamais
+// inventées — les dates dépendent du régime de chaque établissement.
+const MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+type UpcomingDeadline = { id: string; label: string; day: number; month: number | null; dueDate: string; daysLeft: number };
+
+function deadlineTone(daysLeft: number): "danger" | "warning" | "info" {
+    if (daysLeft <= 7) return "danger";
+    if (daysLeft <= 30) return "warning";
+    return "info";
+}
+
+function deadlineWhen(d: UpcomingDeadline): string {
+    const date = new Date(`${d.dueDate}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+    if (d.daysLeft === 0) return `aujourd'hui · ${date}`;
+    return d.daysLeft === 1 ? `demain · ${date}` : `${date} · J-${d.daysLeft}`;
+}
 
 function fmtMillions(value: string | bigint | number): string {
     const n = typeof value === "bigint" ? Number(value) : Number(value);
@@ -797,6 +807,51 @@ function ExpensesCard({
 }
 
 function DeadlinesCard() {
+    const { data, error, isLoading, mutate } = useSWR<{ deadlines: UpcomingDeadline[] }>("/api/accounting/fiscal-deadlines", fetcher);
+    const [adding, setAdding] = React.useState(false);
+    const [saving, setSaving] = React.useState(false);
+    const [form, setForm] = React.useState({ label: "", day: "", month: "" });
+    const deadlines = data?.deadlines ?? [];
+    const dayNumber = Number(form.day);
+    const valid = form.label.trim() !== "" && Number.isInteger(dayNumber) && dayNumber >= 1 && dayNumber <= 31;
+
+    const add = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!valid) return;
+        setSaving(true);
+        try {
+            const res = await fetch("/api/accounting/fiscal-deadlines", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ label: form.label.trim(), day: dayNumber, month: form.month === "" ? null : Number(form.month) }),
+            });
+            if (!res.ok) {
+                const body = (await res.json().catch(() => ({}))) as { error?: string };
+                throw new Error(body.error ?? "Enregistrement impossible");
+            }
+            toast.success("Échéance ajoutée.");
+            setForm({ label: "", day: "", month: "" });
+            setAdding(false);
+            await mutate();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Enregistrement impossible");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const remove = async (id: string) => {
+        const res = await fetch(`/api/accounting/fiscal-deadlines/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (!res.ok) {
+            toast.error("Impossible de retirer cette échéance.");
+            return;
+        }
+        toast.success("Échéance retirée.");
+        await mutate();
+    };
+
+    const fieldStyle: React.CSSProperties = { fontSize: 13, padding: "6px 8px", borderRadius: 6, border: "1px solid var(--brand-200)", background: "white", width: "100%" };
+
     return (
         <Card
             padding={16}
@@ -805,56 +860,89 @@ function DeadlinesCard() {
                 border: "1px solid var(--brand-200)",
             }}
         >
-            <SubLabel>Calendrier fiscal · indicatif</SubLabel>
-            <div
-                style={{
-                    marginTop: 8,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                }}
-            >
-                {DGI_DEADLINES.map((e, i) => (
-                    <div
-                        key={e.label}
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 10,
-                            padding: "6px 0",
-                            borderTop:
-                                i > 0 ? "1px solid var(--brand-200)" : 0,
-                        }}
-                    >
-                        <span
-                            aria-hidden
-                            style={{
-                                width: 6,
-                                height: 6,
-                                borderRadius: 3,
-                                background: `var(--${e.tone}-600)`,
-                            }}
-                        />
-                        <span
-                            style={{
-                                flex: 1,
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: "var(--brand-900)",
-                            }}
-                        >
-                            {e.label}
-                        </span>
-                        <Badge variant={e.tone} size="sm">
-                            {e.when}
-                        </Badge>
-                    </div>
-                ))}
+            <SubLabel>Échéances fiscales et sociales</SubLabel>
+            <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+                {isLoading ? (
+                    <p style={{ fontSize: 12, color: "var(--brand-700)", margin: 0 }}>Chargement…</p>
+                ) : error ? (
+                    <p role="alert" style={{ fontSize: 12, color: "var(--danger-700)", margin: 0 }}>
+                        Échéances indisponibles.{" "}
+                        <button type="button" onClick={() => void mutate()} style={{ textDecoration: "underline", background: "none", border: 0, padding: 0, color: "inherit", cursor: "pointer" }}>
+                            Réessayer
+                        </button>
+                    </p>
+                ) : deadlines.length === 0 ? (
+                    <p style={{ fontSize: 12, color: "var(--brand-700)", margin: 0, lineHeight: 1.45 }}>
+                        Aucune échéance saisie. Ajoutez celles de votre régime (DGI, CNSS) : elles s&apos;afficheront ici, la plus proche en premier.
+                    </p>
+                ) : (
+                    deadlines.map((e, i) => {
+                        const tone = deadlineTone(e.daysLeft);
+                        return (
+                            <div
+                                key={e.id}
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 10,
+                                    padding: "6px 0",
+                                    borderTop: i > 0 ? "1px solid var(--brand-200)" : 0,
+                                }}
+                            >
+                                <span aria-hidden style={{ width: 6, height: 6, borderRadius: 3, background: `var(--${tone}-600)` }} />
+                                <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: "var(--brand-900)" }}>
+                                    {e.label}
+                                    <span style={{ display: "block", fontWeight: 400, color: "var(--brand-700)" }}>
+                                        {e.month === null ? `chaque mois, le ${e.day}` : `chaque année, le ${e.day} ${MONTHS_FR[e.month - 1]}`}
+                                    </span>
+                                </span>
+                                <Badge variant={tone} size="sm">
+                                    {deadlineWhen(e)}
+                                </Badge>
+                                <button
+                                    type="button"
+                                    onClick={() => void remove(e.id)}
+                                    aria-label={`Retirer l'échéance ${e.label}`}
+                                    style={{ background: "none", border: 0, cursor: "pointer", color: "var(--brand-700)", fontSize: 14, padding: 2 }}
+                                >
+                                    ×
+                                </button>
+                            </div>
+                        );
+                    })
+                )}
             </div>
-            <p style={{ fontSize: 12, color: "var(--brand-700)", margin: "10px 0 0", lineHeight: 1.45 }}>
-                Échéances récurrentes standard — à confirmer auprès de la DGI et
-                de la CNSS selon votre régime.
-            </p>
+            {adding ? (
+                <form onSubmit={add} aria-label="Nouvelle échéance" style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <label style={{ fontSize: 12 }}>
+                        Libellé
+                        <input style={fieldStyle} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} required maxLength={120} />
+                    </label>
+                    <div style={{ display: "flex", gap: 8 }}>
+                        <label style={{ fontSize: 12, flex: 1 }}>
+                            Jour
+                            <input style={fieldStyle} type="number" min={1} max={31} value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} required />
+                        </label>
+                        <label style={{ fontSize: 12, flex: 2 }}>
+                            Mois
+                            <select style={fieldStyle} value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })}>
+                                <option value="">Chaque mois</option>
+                                {MONTHS_FR.map((m, i) => (
+                                    <option key={m} value={String(i + 1)}>{m}</option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                        <Button type="submit" size="sm" disabled={!valid || saving}>Enregistrer</Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={saving}>Annuler</Button>
+                    </div>
+                </form>
+            ) : (
+                <div style={{ marginTop: 10 }}>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(true)}>Ajouter une échéance</Button>
+                </div>
+            )}
         </Card>
     );
 }
