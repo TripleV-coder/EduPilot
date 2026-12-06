@@ -370,7 +370,7 @@ Par la recherche rapide : *Saisie comptable OHADA*.
 ### Ce qu'il ne fait pas ✅
 Il ne voit **pas les notes** ni les dossiers scolaires détaillés ; il consulte les élèves seulement pour retrouver une famille.
 
-🔧 Point sensible encore ouvert : voir chapitre 9.12 (numérotation continue des reçus). La conservation des pièces après suppression d'un compte et le contrôle du montant et de la devise des confirmations en ligne sont réglés.
+✅ La numérotation continue des reçus est en place (chapitre 9). La conservation des pièces après suppression d'un compte et le contrôle du montant et de la devise des confirmations en ligne sont réglés.
 
 ---
 

@@ -22,6 +22,7 @@ export type ReceiptSource = {
     paidAt: Date | null;
     deletedAt: Date | null;
     refundOfId: string | null;
+    receiptNumber?: string | null;
     fee: { name: string; school: { name: string } };
 };
 
@@ -79,7 +80,7 @@ export function toPublicReceipt(payment: ReceiptSource | null): PublicReceipt {
         feeLabel: payment.fee.name,
         amount,
         paidAt: payment.paidAt ? payment.paidAt.toISOString() : null,
-        printedReference: payment.id.slice(0, 12).toUpperCase(),
+        printedReference: payment.receiptNumber ?? payment.id.slice(0, 12).toUpperCase(),
         statusLabel: payment.status === "RECONCILED" ? "Rapproché" : "Validé",
     };
 }
@@ -94,6 +95,7 @@ async function loadPublicReceipt(paymentId: string): Promise<PublicReceipt> {
             paidAt: true,
             deletedAt: true,
             refundOfId: true,
+            receiptNumber: true,
             fee: { select: { name: true, school: { select: { name: true } } } },
         },
     });

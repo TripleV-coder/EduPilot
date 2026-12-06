@@ -696,6 +696,7 @@ function PaymentHistory({ payments }: { payments: ChildData["payments"] }) {
                                     </div>
                                     <div className={homeStyles.detail}>
                                         {formatDate(payment.paidAt ?? payment.date)} · {METHOD_LABELS[payment.method] ?? payment.method}
+                                        {payment.receiptNumber ? ` · reçu N° ${payment.receiptNumber}` : ""}
                                         {payment.reference ? ` · réf. ${payment.reference}` : ""}
                                     </div>
                                     <div className="mt-1">

@@ -20,8 +20,8 @@ interface JsPdfWithAutoTable extends jsPDF {
  * attente, annulé ou expiré n'a pas de reçu (409). Montant dû = facturé réel
  * (échéancier en vigueur, bourses déduites, sinon frais). La famille ne voit
  * jamais les notes internes (rapprochement, fournisseur, compte marchand).
- * Le n° est l'identifiant tronqué : la numérotation officielle des reçus
- * reste une décision ouverte.
+ * Le n° est la numérotation continue attribuée en base à la validation
+ * (par école et par année scolaire).
  */
 const RECEIPT_STATUSES = new Set(["VERIFIED", "RECONCILED"]);
 export const GET = createApiHandler(async (request, context) => {
@@ -140,7 +140,7 @@ export const GET = createApiHandler(async (request, context) => {
 
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
-    doc.text(`N° Reçu: ${payment.id.substring(0, 12).toUpperCase()}`, 20, 65);
+    doc.text(`N° Reçu: ${payment.receiptNumber ?? payment.id.substring(0, 12).toUpperCase()}`, 20, 65);
     doc.text(
       `Date: ${payment.paidAt ? new Date(payment.paidAt).toLocaleDateString("fr-FR") : 'N/A'}`,
       20,

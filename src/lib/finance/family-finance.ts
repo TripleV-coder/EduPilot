@@ -251,6 +251,8 @@ export type FamilyFeeView = FeeBalance & {
 export type FamilyPaymentView = {
     id: string;
     reference: string | null;
+    /** Numéro de reçu continu (attribué à la validation), sinon null. */
+    receiptNumber: string | null;
     feeName: string;
     amount: number;
     status: PublicPaymentStatus;
@@ -355,6 +357,7 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
         select: {
             id: true,
             reference: true,
+            receiptNumber: true,
             amount: true,
             status: true,
             method: true,
@@ -391,6 +394,7 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
             return {
                 id: p.id,
                 reference: p.reference,
+                receiptNumber: p.receiptNumber,
                 feeName: p.fee.name,
                 amount: Math.round(Number(p.amount)),
                 status,

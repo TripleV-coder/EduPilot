@@ -27,6 +27,8 @@ Un frais déjà payé par au moins une famille **ne peut pas être supprimé** :
 - Le montant ne peut pas dépasser le **reste à payer** de ce frais.
 - Chaque paiement reçoit une **référence**.
 - Un **reçu** en PDF peut être téléchargé.
+- Numéro de reçu ✅ : chaque paiement reçoit un **numéro de reçu continu** au moment où il est validé, par école et par année scolaire, par exemple `2026-2027/000123`. Les remboursements ont leur propre série, par exemple `AV-2026-2027/000004`. Un numéro n'est jamais réutilisé ni modifié, même si le paiement est annulé ensuite. Un paiement encore en attente (Mobile Money non confirmé) n'a pas encore de numéro.
+- 🔧 Facture normalisée : le reçu d'EduPilot est une pièce de caisse de l'école. Il **ne remplace pas la facture normalisée** de la DGI (MECeF ou e-MECeF), obligatoire pour les écoles privées depuis juin 2021 sur les frais d'inscription et de scolarité. Le raccordement d'EduPilot à l'e-MECeF est prévu ; d'ici là, l'école émet la facture normalisée avec son propre outil.
 - Un reçu **confirmé** porte un **code QR**. La page ouverte en le scannant indique l'établissement, le frais, le montant, la date et la référence. Elle n'indique **ni le nom, ni la classe, ni le matricule, ni le téléphone** de l'élève.
 
 Un paiement passe par ces états :
@@ -145,6 +147,6 @@ Pour un départ d'élève, un trop-perçu, une activité annulée…
 - le total des débits doit **égaler** le total des crédits ;
 - chaque montant est un nombre entier de francs, strictement positif.
 
-## 9.12 Points sensibles encore ouverts 🔧
-- Le **numéro de reçu** est aujourd'hui un extrait d'identifiant. Il n'y a pas de numérotation continue (0001, 0002…), souvent exigée pour les pièces comptables.
+## 9.12 Points sensibles réglés ✅
+- ✅ Réglé : les reçus ont une **numérotation continue** par école et par année scolaire (voir plus haut).
 - ✅ Réglé : un élève qui a des paiements ne peut plus être supprimé définitivement ; il est anonymisé et ses pièces comptables sont conservées (chapitre 15.6).

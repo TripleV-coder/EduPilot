@@ -116,3 +116,15 @@
 | **UI transfert** | Bouton *Transférer* sur fiche élève ; même `organizationId` obligatoire ; fiche **et** compte basculés ; refus tant qu'un paiement en ligne vers l'école d'origine est en attente | `student-transfer-dialog.tsx`, `transfer.ts` |
 | **Grille publique** | Créée seulement si la table est vide ; jamais d'écriture par-dessus un prix réglé dans la console root | `ensureCanonicalPlans`, `public/plans` |
 | **Types DS à la création** | DS1 / DS2 / COMP / IE créés au provisioning d'une école | `provisioning.ts` |
+
+## 9ter. Tranché le 2026-12-03 (bouclage des fonctions partielles)
+
+| Décision | Règle |
+|---|---|
+| **Signature des bulletins** | Le chef d'établissement dépose une fois l'image de sa signature et le cachet de l'école. Après validation du conseil de classe, il clique « Signer les bulletins de la classe » : chaque bulletin est scellé (empreinte du contenu) et porte un code QR vérifiable publiquement, sans donnée personnelle |
+| **Signataires** | Le chef d'établissement, ou le censeur / directeur des études **par délégation explicite**, tracée (qui, quand, pour quelle période) |
+| **Modèle de bulletin** | Trois modèles (officiel, compact, détaillé) + réglages par école : logo, couleurs, en-tête ministériel, colonnes affichées, appréciations, pied de page, cachet |
+| **Numérotation des reçus** | Par école et par année scolaire, attribuée à la validation du paiement : `2026-2027/000123`. Remboursements dans une série à part : `AV-2026-2027/000004`. Jamais réutilisée ni modifiée |
+| **Paie** | Calcul automatique (CNSS salarié et employeur, risques professionnels, VPS, ITS par tranches, redevance ORTB) avec **taux configurés par l'établissement** ; valeurs officielles béninoises préremplies |
+| **Assistant** | Moteur local déterministe couvrant les questions courantes de chaque rôle + brouillons d'appréciations ; aucun service externe |
+| **Application** | Connexion par numéro de téléphone (code SMS) en plus de l'e-mail ; installation sur téléphone (PWA, pas d'application native : décision 2026-07-04) ; consultation hors connexion étendue |

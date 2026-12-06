@@ -118,6 +118,7 @@ model School {
   evaluationTypes            EvaluationType[]
   fees                       Fee[]
   paymentAccounts            SchoolPaymentAccount[]
+  receiptSequences           ReceiptSequence[]
   importTemplates            ImportTemplate[]
   leaderboard                Leaderboard[]
   mealTickets                MealTicket[]
@@ -957,6 +958,12 @@ model Payment {
   /// ainsi nets sans traitement particulier ; l'échéancier déduit chaque
   /// remboursement du paiement qu'il annule. Null pour un paiement ordinaire.
   refundOfId            String?
+  /// Numéro de reçu continu, attribué EN BASE (trigger payments_receipt_number)
+  /// à la validation : « 2026-2027/000123 », remboursement « AV-2026-2027/000004 ».
+  /// Jamais fourni par l'application, jamais modifié.
+  receiptNumber         String?
+  /// École de la série de numérotation (unicité du numéro par école).
+  receiptSchoolId       String?
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   deletedAt             DateTime?
@@ -969,6 +976,7 @@ model Payment {
   student               StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Cascade)
   paymentAccount        SchoolPaymentAccount?      @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
+  @@unique([receiptSchoolId, receiptNumber])
   @@index([studentId, feeId])
   @@index([paymentAccountId])
   @@index([batchReference])
@@ -1007,6 +1015,20 @@ model PaymentProviderEvent {
   @@index([reference])
   @@index([schoolId, firstReceivedAt])
   @@map("payment_provider_events")
+}
+
+/// Compteur de numérotation des reçus par école, série (RECU / AV) et année
+/// scolaire. Alimenté uniquement par le trigger payments_receipt_number ;
+/// isolé par école (RLS) pour le rôle applicatif.
+model ReceiptSequence {
+  schoolId   String
+  series     String
+  yearLabel  String
+  lastNumber Int    @default(0)
+  school     School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@id([schoolId, series, yearLabel])
+  @@map("receipt_sequences")
 }
 
 /// Compte marchand propre à une école (S7, ADR-0011). Les fonds d'une école
