@@ -5258,6 +5258,33 @@
         }
       }
     },
+    "/api/auth/phone-code/request": {
+      "post": {
+        "summary": "POST /api/auth/phone-code/request",
+        "description": "Accessible sans session.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Succès."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/auth/register": {
       "post": {
         "summary": "POST /api/auth/register",
