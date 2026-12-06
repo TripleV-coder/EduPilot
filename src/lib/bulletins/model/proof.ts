@@ -6,7 +6,7 @@
  */
 import type { Sample } from "./detect";
 import type { PrintableBulletin } from "./printable";
-import { normalizeText, parseFrenchNumber } from "./text";
+import { normalizeText, parseFrenchNumber, parsePeriodOrdinal } from "./text";
 import type { ColumnKind, FieldKind, TemplateLayout } from "./types";
 
 export interface ProofCheck {
@@ -101,7 +101,13 @@ export function proveAgainst(layout: TemplateLayout, sample: Sample, expected: P
         text("firstName", "Prénoms", expected.student.firstName);
     }
     text("className", "Classe", expected.className);
-    text("period", "Période", expected.periodName, true);
+    // Période : « 1er trimestre » et « T1 » désignent la même période (numéro), sinon comparaison des mots
+    const periodRaw = sample.fields.period;
+    if (periodRaw !== undefined && expected.periodSequence != null) {
+        const read = parsePeriodOrdinal(periodRaw);
+        const ok = read === expected.periodSequence;
+        add("Période", ok, ok ? `Période : ${periodRaw}` : `Période : « ${periodRaw} » sur le bulletin, « ${expected.periodName} » dans l'application.`);
+    } else text("period", "Période", expected.periodName, true);
     text("year", "Année scolaire", expected.yearName);
 
     const mismatches = checks.filter((c) => !c.ok).map((c) => c.message);

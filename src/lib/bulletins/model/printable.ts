@@ -25,6 +25,8 @@ export interface PrintableBulletin {
     student: { firstName: string; lastName: string; matricule: string };
     className: string;
     periodName: string;
+    /** Numéro de la période dans l'année (1, 2, 3), pour comparer « 1er trimestre » à « T1 ». */
+    periodSequence?: number | null;
     yearName: string;
     cycle: Cycle;
     subjects: PrintableSubject[];
@@ -41,6 +43,7 @@ export interface BulletinSource {
     class: { name: string; cycle: Cycle };
     academicYear: string;
     period: string;
+    periodSequence?: number | null;
     subjects: Array<{
         subjectId: string;
         subjectName: string;
@@ -63,6 +66,7 @@ export function toPrintable(b: BulletinSource): PrintableBulletin {
         student: { firstName: b.student.firstName, lastName: b.student.lastName, matricule: b.student.matricule },
         className: b.class.name,
         periodName: b.period,
+        periodSequence: b.periodSequence ?? null,
         yearName: b.academicYear,
         cycle: b.class.cycle,
         subjects: b.subjects.map((s) => ({

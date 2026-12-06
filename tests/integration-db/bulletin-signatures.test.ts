@@ -6,7 +6,7 @@ import { seedTenantGraph, type TenantGraph } from "./fixtures/tenant-graph";
 import { POST as signPost, GET as signGet } from "@/app/api/bulletins/sign/route";
 import { GET as delegationsGet, POST as delegationsPost } from "@/app/api/bulletins/delegations/route";
 import { DELETE as delegationDelete } from "@/app/api/bulletins/delegations/[id]/route";
-import { GET as settingsGet, PUT as settingsPut } from "@/app/api/bulletins/settings/route";
+import { GET as settingsGet } from "@/app/api/bulletins/settings/route";
 import { GET as bulletinGet } from "@/app/api/bulletins/route";
 import { GET as assetGet } from "@/app/api/bulletins/settings/assets/[kind]/route";
 import { verifyBulletinToken } from "@/lib/bulletins/verification";
@@ -222,21 +222,14 @@ describe("isolation entre écoles", () => {
         expect((await sign()).status).toBe(403);
     });
 
-    it("les réglages de bulletin restent propres à chaque école", async () => {
+    it("les réglages du bulletin se limitent aux images, propres à chaque école", async () => {
         asChief();
-        const put = await callRoute(settingsPut, { method: "PUT", path: "/api/bulletins/settings", body: { template: "COMPACT", primaryColor: "#112233", footerText: "Merci" } });
-        expect(put.status).toBe(200);
-        expect(await callRoute(settingsPut, { method: "PUT", path: "/api/bulletins/settings", body: { primaryColor: "rouge" } })).toMatchObject({ status: 400 });
-
+        const mine = (await callRoute(settingsGet, { path: "/api/bulletins/settings" })).body as Record<string, unknown>;
+        expect(Object.keys(mine).sort()).toEqual(["hasSignatureImage", "hasStampImage", "updatedAt"]);
+        expect(mine.hasSignatureImage).toBe(true);
         actAs(sessionFor("SCHOOL_ADMIN", B.schoolId, B.adminId));
-        const other = (await callRoute(settingsGet, { path: "/api/bulletins/settings" })).body as { design: { template: string; footerText: string | null } };
-        expect(other.design.template).toBe("OFFICIAL");
-        expect(other.design.footerText).toBeNull();
-
-        asChief();
-        const mine = (await bulletin()).body as { design: { template: string; primaryColor: string } };
-        expect(mine.design.template).toBe("COMPACT");
-        expect(mine.design.primaryColor).toBe("#112233");
+        const other = (await callRoute(settingsGet, { path: "/api/bulletins/settings" })).body as Record<string, unknown>;
+        expect(other.hasSignatureImage).toBe(false);
         asTeacher();
         expect((await callRoute(settingsGet, { path: "/api/bulletins/settings" })).status).toBe(403);
     });

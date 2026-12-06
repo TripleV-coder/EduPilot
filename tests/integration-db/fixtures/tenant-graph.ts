@@ -109,6 +109,21 @@ export async function seedTenantGraph(prefix: string) {
   const delegation = await prisma.signatureDelegation.create({
     data: { schoolId, delegateId: studentUser.id, periodId: period.id, grantedById: admin.id },
   });
+  // Modèle de bulletin déposé par l'école (2026-12-08) : fichier PDF réel + mise en page minimale
+  const { PDFDocument } = await import("pdf-lib");
+  const blankDoc = await PDFDocument.create();
+  blankDoc.addPage([595.28, 841.89]);
+  const modelFile = `model_${prefix}_${Date.now()}.pdf`;
+  const modelBytes = Buffer.from(await blankDoc.save());
+  await prisma.storedFile.create({
+    data: { type: "bulletin-model", storedFilename: modelFile, originalFilename: "modele.pdf", mimeType: "application/pdf", size: modelBytes.length, data: new Uint8Array(modelBytes), uploaderId: admin.id, schoolId },
+  });
+  const bulletinTemplate = await prisma.bulletinTemplate.create({
+    data: {
+      schoolId, name: `Modèle ${prefix}`, sourceKind: "PDF", fileName: modelFile, originalName: "modele.pdf", cycles: [], classLevelIds: [], series: [],
+      layout: { version: 1, page: { width: 595.28, height: 841.89 }, source: "PDF", cellFill: [1, 1, 1], header: null, columns: [], rows: [], fields: [], filled: false, warnings: [] },
+    },
+  });
   const alumni = await prisma.alumni.create({ data: { schoolId, firstName: "Ancien", lastName: prefix, graduationYear: 2020 } });
 
   // Ressources adressées par les routes [id] ajoutées le 2026-11-05 (modification/suppression)
@@ -160,7 +175,7 @@ export async function seedTenantGraph(prefix: string) {
       walletAccount: walletAccount.id, psyAppointment: psyAppointment.id, parentUser: parentUser.id,
       fee: fee.id, classSubject: classSubject.id, club: club.id, question: question.id, correction: correction.id,
       contribution: contribution.id, invitation: invitation.id, paymentAccount: paymentAccount.id,
-      delegation: delegation.id,
+      delegation: delegation.id, bulletinTemplate: bulletinTemplate.id,
     },
   };
 }

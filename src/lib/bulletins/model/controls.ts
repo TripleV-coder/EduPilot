@@ -83,7 +83,8 @@ export function missingRequired(layout: TemplateLayout, cycles: Cycle[]): string
 
 /** Empreinte de la mise en page : géométrie, rôles, lignes et matières (pas l'état « confirmé »). */
 export function layoutHash(layout: TemplateLayout): string {
-    const round = (n: number) => Math.round(n * 100) / 100;
+    // Léger biais : la base normalise les décimaux (…4999 devient …5), l'empreinte ne doit pas changer pour autant
+    const round = (n: number) => Math.round(n * 100 + 1e-4) / 100;
     const canon = {
         page: [round(layout.page.width), round(layout.page.height)],
         source: layout.source,

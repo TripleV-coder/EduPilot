@@ -17,7 +17,7 @@ import { proveAgainst } from "./proof";
 import { pickTemplateFor, precisionOf, scopesConflict, seriesOfClassName, validateScope, type Cycle, type LevelRef, type Scope } from "./scope";
 import { cyclesOfScope, evaluateTemplate, type ProofReport } from "./status";
 import type { Sample } from "./detect";
-import { normalizeText } from "./text";
+import { normalizeText, parsePeriodOrdinal } from "./text";
 import type { LayoutColumn, LayoutField, TemplateLayout } from "./types";
 
 export const MODEL_FILE_TYPE = "bulletin-model";
@@ -132,8 +132,7 @@ async function expectedForExample(schoolId: string, sample: Sample, layout: Temp
 
     // Période : numéro + type (trimestre / semestre) lus sur l'exemple, année scolaire si présente
     const periodText = normalizeText(sample.fields.period ?? "");
-    const ordinals: Array<[RegExp, number]> = [[/\b(1|1er|1ere|premier|premiere|i)\b/, 1], [/\b(2|2e|2eme|deuxieme|second|seconde|ii)\b/, 2], [/\b(3|3e|3eme|troisieme|iii)\b/, 3]];
-    const sequence = ordinals.find(([re]) => re.test(periodText))?.[1] ?? null;
+    const sequence = parsePeriodOrdinal(periodText);
     const type = /semestre/.test(periodText) ? "SEMESTER" : /trimestre/.test(periodText) ? "TRIMESTER" : null;
     const yearDigits = (sample.fields.year ?? "").replace(/[^0-9]/g, "");
     if (sequence === null) return { ok: false, error: `La période « ${sample.fields.period ?? ""} » du bulletin d'exemple n'a pas été comprise : l'exemple ne peut pas servir de preuve.` };

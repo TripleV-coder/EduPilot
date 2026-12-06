@@ -25,6 +25,7 @@ const expectedExample = () =>
         student: { firstName: "Jean-Marc", lastName: "KOUASSI", matricule: "BJ-2026-00042" },
         className: "3ème A",
         periodName: "1er trimestre",
+        periodSequence: 1,
         yearName: "2025-2026",
         generalAverage: 12.98,
         rank: 5,

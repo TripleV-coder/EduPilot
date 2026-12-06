@@ -24,6 +24,17 @@ const nextConfig = {
   
   // Strict mode pour détecter les problèmes
   reactStrictMode: true,
+
+  // Lecture et écriture des modèles de bulletin (ADR-0016) : paquets natifs ou WebAssembly
+  // chargés tels quels (jamais regroupés), avec leurs données (polices, langue française).
+  serverExternalPackages: ["pdfjs-dist", "pdf-lib", "@pdf-lib/fontkit", "tesseract.js", "tesseract.js-core", "@tesseract.js-data/fra", "@napi-rs/canvas", "sharp"],
+  outputFileTracingIncludes: {
+    "/api/bulletins/**": [
+      "./node_modules/pdfjs-dist/standard_fonts/**",
+      "./node_modules/tesseract.js-core/**",
+      "./node_modules/@tesseract.js-data/fra/4.0.0_best_int/**",
+    ],
+  },
   
   // Note: swcMinify est maintenant activé par défaut dans Next.js 16+
 

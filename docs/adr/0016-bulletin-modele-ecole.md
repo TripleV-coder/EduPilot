@@ -1,0 +1,115 @@
+# ADR-0016 : le bulletin est le modèle déposé par l'école
+
+**Statut** : Accepté (décisions du propriétaire du 2026-12-07, DECISIONS §9quinquies ; précision cycles / niveaux / séries du 2026-12-06)
+
+## Contexte
+
+Les trois modèles « maison » (officiel, compact, détaillé) et leurs réglages (couleurs, colonnes,
+en-tête ministériel, appréciations) ne correspondent pas à ce que fait une école béninoise : elle a
+**son** bulletin, Word ou Excel, souvent déjà rempli à la main ou à l'ordinateur. Le propriétaire veut
+que l'école dépose ce bulletin, que l'application sache seule où écrire chaque valeur, sans aucune
+erreur, et que le résultat soit le bulletin de l'école (logo, « République du Bénin », ministère, nom
+de l'école, traits du tableau) rempli proprement.
+
+## Décision
+
+### Contenu imprimé
+Par matière : coefficient, moyenne des interrogations (MI), devoir 1, devoir 2, moyenne (primaire :
+coefficient et moyenne). En bas : moyenne générale, rang et effectif, moyenne annuelle (dernier bulletin
+de l'année), signature, cachet, QR. Jamais : absences, retards, incidents, décision du conseil,
+appréciations, moyennes de classe, min/max, période précédente.
+Les devoirs 1 et 2 sont les devoirs comptés par le moteur (`evaluationKind = DEVOIR`), dans l'ordre des
+dates, comme le moteur les nomme D1 et D2. Plus de deux devoirs ou compositions comptés : refus (le
+bulletin n'a que deux colonnes ; ne jamais afficher une moyenne qui ne se déduit pas des colonnes).
+
+### Lecture 100 % locale (ADR-0012), côté serveur
+- **PDF avec texte** : `pdfjs-dist` 6 lit les mots positionnés et, par la liste d'opérations, les traits
+  du tableau et les fonds de cases. Côté serveur plutôt que navigateur : le fichier (qui peut contenir des
+  notes d'élèves) ne quitte pas le serveur de l'école et la CSP n'a pas à changer (`worker-src 'self' blob:`
+  existe déjà et n'a pas été élargi).
+- **Image, scan, PDF-image** : `tesseract.js` 7 avec les données françaises du paquet npm
+  `@tesseract.js-data/fra` (variante `4.0.0_best_int`, 0,7 Mo, chemin local, aucun CDN, `cacheMethod: none`).
+  Les traits du tableau sont repérés par analyse des pixels (`sharp`) puis **effacés avant** la lecture des
+  caractères (un trait collé au texte d'une case fait perdre des mots). Un PDF dont une image couvre la
+  page est traité comme un scan : seule l'image est conservée, la couche de texte invisible disparaît.
+- Une seule détection (`model/detect.ts`) pour les deux sources : intitulés par dictionnaire tolérant
+  (casse, accents, abréviations, fautes légères ; les chiffres doivent être exacts : « devoir 1 » n'est
+  jamais « devoir 2 »), colonnes = abscisses des intitulés bornées par les traits verticaux, lignes =
+  bandes entre traits horizontaux, matières rapprochées des matières de l'école (PCT, SVT, HG, EPS, ECM,
+  LV1…), jamais de choix arbitraire en cas d'égalité ou d'ambiguïté.
+
+### Écriture
+`pdf-lib` + `@pdf-lib/fontkit`, police **Liberation Sans** embarquée (fournie par `pdfjs-dist`, licence OFL).
+Le fond est la page du modèle telle quelle (PDF vectoriel conservé ; image placée pleine page). Valeurs
+centrées dans leur case (tableau, nombres) ou alignées après l'intitulé (identité), taille réduite jusqu'à
+6 pt, virgule française. Au-delà : **refus**, jamais de débordement.
+
+### Nettoyage
+Un modèle déjà rempli est nettoyé **dans les cases de valeurs seulement** (colonnes de valeurs ou ignorées,
+cases d'identité et de moyennes ; jamais intitulés, bordures ni en-tête). Un rectangle blanc ne suffirait
+pas (l'ancien texte resterait dans le fichier et fuirait les notes d'un autre élève) :
+- **PDF** : `model/content-stream.ts` réécrit le flux de contenu et retire les opérations d'affichage de
+  texte (`Tj`, `TJ`, `'`, `"`) dont l'origine tombe dans une case (matrices `cm`, `Tm`, `Td` suivies).
+  Le texte dessiné dans un Form XObject n'est pas retiré ; **le modèle est alors refusé** avec une
+  explication (« ce fichier ne permet pas d'effacer proprement les anciennes valeurs… »), à l'essai à
+  blanc du dépôt **et** à chaque production. La vérification se fait **par relecture du PDF produit**
+  (pdf.js), jamais par recherche d'octets : chaque valeur écrite est relue dans sa case, aucun autre texte
+  ne subsiste dans les zones nettoyées.
+- **Image** : les pixels de la case sont remplacés par la couleur de fond échantillonnée (médiane des
+  pixels clairs) ; il n'y a pas de couche de texte.
+
+### Preuve : BROUILLON → PROUVÉ
+`model/status.ts` calcule l'état (jamais cru sur parole) : portée valide, aucun élément obligatoire
+manquant pour les cycles couverts, ET (a) un **bulletin d'exemple** rempli dont chaque nombre concorde avec
+`build-bulletin.ts` / `class-averages.ts` (élève et période retrouvés par le nom et le numéro de période ;
+écarts listés : « Mathématiques, devoir 2 : 12 sur le bulletin, 13,5 dans l'application »), OU (b) la
+confirmation « C'est bon » de la personne. La preuve est liée à l'**empreinte de la mise en page** : une
+case déplacée la rend caduque. L'empreinte arrondit à 0,01 pt avec un léger biais : PostgreSQL (jsonb)
+normalise `354,17499999999995` en `354,175` ; sans ce biais, une preuve était annulée à l'enregistrement
+(défaut trouvé par les tests d'intégration). Aucune production depuis un modèle non prouvé : le choix d'un
+modèle brouillon est un **refus**, pas un repli silencieux sur le bulletin standard.
+
+### Portée : cycle, niveau, série
+Un modèle couvre un cycle (primaire, premier cycle = collège, second cycle = lycée), des niveaux, ou des
+séries du lycée. Série > niveau > cycle ; deux modèles non archivés au même degré de précision sur un même
+niveau sont refusés ; primaire et secondaire ne se mélangent jamais ; collège + lycée seulement sur choix
+explicite. `Class` n'a pas de champ série : elle se lit dans le nom de la classe (« 2nde C », « Tle D »,
+« 1ère A2 »). Un niveau sans modèle reçoit le bulletin standard (`model/standard.ts`, même contenu, même
+écriture).
+
+### Données et sécurité
+Table `bulletin_templates` (RLS forcée, politique `tenant_isolation`), fichier dans `stored_files` de type
+`bulletin-model`, **absent de `UPLOAD_TYPES`** : aucune route générique ne le sert ; seule
+`/api/bulletins/templates/[id]/page` le lit, après contrôle de l'école. Type vérifié par octets magiques,
+10 Mo au plus, pixels limités. Dépôt, mise à jour, confirmation et archivage sont audités. Archiver, jamais
+effacer (DECISIONS 2026-11-05). `report_card_settings` : seules les images de signature et de cachet
+restent utilisées ; les autres colonnes (modèle, couleurs, colonnes, en-tête, appréciations, pied de page)
+sont **conservées mais inutilisées** — une suppression ne gagne rien et risquerait des données.
+
+### Signature
+`seal.ts` scelle exactement ce qui est imprimé (`printedContent`). Les bulletins signés **avant** cette
+migration paraissent « modifiés depuis la signature » et se re-signent (l'ancienne signature est marquée
+remplacée, jamais effacée). Rien n'est en production : acceptable, documenté dans la migration.
+
+## Dépendances ajoutées
+
+| Paquet | Rôle | Taille installée | Licence |
+|---|---|---|---|
+| `pdf-lib` 1.17 | écriture et réécriture du PDF | 25 Mo | MIT |
+| `@pdf-lib/fontkit` 1.1 | police embarquée | < 5 Mo | MIT |
+| `pdfjs-dist` 6.5 | lecture du PDF (texte, traits), rendu des aperçus | 38 Mo | Apache-2.0 |
+| `@napi-rs/canvas` 1.2 | rendu pdf.js côté serveur (aperçu, scan) | 35 Mo (binaire de la plateforme) | MIT |
+| `tesseract.js` 7 + `tesseract.js-core` | reconnaissance de caractères locale | 2 Mo + 44 Mo (WebAssembly) | Apache-2.0 |
+| `@tesseract.js-data/fra` | données de langue françaises | 6,7 Mo (dont 0,7 Mo utilisés) | Apache-2.0 |
+
+`sharp` (déjà présent) sert à l'analyse des pixels. `next.config.js` : ces paquets sont externes
+(`serverExternalPackages`) et leurs données tracées (`outputFileTracingIncludes`).
+
+## Limites
+
+- Lecture : bulletins manuscrits, photographiés de travers ou très dégradés ; en-têtes de colonnes fusionnés
+  sur plusieurs niveaux ; case de valeur sous l'intitulé (la valeur est cherchée à droite, ou dans la case
+  voisine d'un tableau). La personne corrige en glissant les cases ; rien n'est deviné en silence.
+- Le texte dans un Form XObject n'est pas retiré : refus explicite.
+- Un exemple rempli ne prouve que s'il est déposé avec le modèle.
+- Une seule page est utilisée.

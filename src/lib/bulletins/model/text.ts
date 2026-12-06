@@ -53,6 +53,18 @@ export function similarity(a: string, b: string): number {
     return 1 - distance / (longest + 2);
 }
 
+/** Numéro de période lu dans un texte (« 1er trimestre », « Trimestre 2 », « 3ème semestre », « T1 »), ou null. */
+export function parsePeriodOrdinal(text: string): number | null {
+    const n = normalizeText(text);
+    const ordinals: Array<[RegExp, number]> = [
+        [/\b(1|1er|1ere|premier|premiere|i)\b|\b[ts]1\b/, 1],
+        [/\b(2|2e|2eme|2nd|deuxieme|second|seconde|ii)\b|\b[ts]2\b/, 2],
+        [/\b(3|3e|3eme|troisieme|iii)\b|\bt3\b/, 3],
+    ];
+    const found = ordinals.filter(([re]) => re.test(n)).map(([, v]) => v);
+    return found.length === 1 ? found[0] : null;
+}
+
 /** « 14,5 » → 14.5 ; accepte la virgule, le point, les espaces fines ; sinon null. */
 export function parseFrenchNumber(raw: string): number | null {
     const text = raw.replace(/[\s  ]/g, "").replace(",", ".");

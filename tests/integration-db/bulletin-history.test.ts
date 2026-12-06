@@ -80,8 +80,8 @@ describe("date de fin d'une inscription", () => {
     });
 });
 
-describe("décision du conseil sur le bulletin", () => {
-    it("est la même qu'à l'écran du conseil, incidents compris (17/20 et 3 incidents → avertissement conduite)", async () => {
+describe("décision du conseil : hors du bulletin (§9quinquies), toujours sur l'écran du conseil", () => {
+    it("l'écran du conseil la propose (17/20 et 3 incidents → avertissement conduite) mais le bulletin ne la porte plus", async () => {
         const K = await seedTenantGraph("bdec");
         await prisma.grade.update({ where: { id: K.ids.grade }, data: { value: 17 } });
         // La fixture crée déjà 1 incident dans la période : 2 de plus = 3 (seuil par défaut)
@@ -94,7 +94,9 @@ describe("décision du conseil sur le bulletin", () => {
         const council = (await callRoute(councilsGet, { path: `/api/grades/councils?classId=${K.ids.class}&periodId=${K.ids.period}` })).body as { students?: Array<{ studentId: string; decision: string }>; data?: { students: Array<{ studentId: string; decision: string }> } };
         const rows = council.students ?? council.data?.students ?? [];
         const row = rows.find((r) => r.studentId === K.ids.student);
-        expect(b.councilDecision).toBe("Avertissement conduite");
-        expect(row?.decision).toBe(b.councilDecision);
+        expect(row?.decision).toBe("Avertissement conduite");
+        // Le bulletin n'imprime ni la décision du conseil, ni la vie scolaire
+        expect(b).not.toHaveProperty("councilDecision");
+        expect(b).not.toHaveProperty("vieScolaire");
     });
 });
