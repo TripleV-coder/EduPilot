@@ -316,10 +316,6 @@ function buildBodyRows(header: Header, columns: LayoutColumn[], hlines: ReadLine
 
 // ─────────────────────────── Cases isolées ───────────────────────────
 
-interface FieldCandidate {
-    field: LayoutField;
-}
-
 function nearestObstacleRight(chunks: Chunk[], chunk: Chunk, fromX: number): number | null {
     let best: number | null = null;
     for (const other of chunks) {

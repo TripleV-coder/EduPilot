@@ -48,6 +48,21 @@ function fitSize(text: string, box: Box, maxSize: number, measure: PlanOptions["
     return null;
 }
 
+/** Zones à nettoyer avant d'écrire : cases de valeurs, cases d'identité et de moyennes. Jamais les intitulés, bordures ni l'en-tête. */
+export function cleanBoxesFor(layout: TemplateLayout): Box[] {
+    const boxes: Box[] = [];
+    const subjectColumn = columnsFor(layout, "subject");
+    for (const row of layout.rows) {
+        for (const column of layout.columns) if (column.kind !== "subject") boxes.push(cellBox(column, row));
+        if (row.printedLabel === null && subjectColumn) boxes.push(cellBox(subjectColumn, row, 1.5));
+    }
+    for (const f of layout.fields) {
+        if (f.kind === "signature" && !layout.filled) continue;
+        boxes.push({ x: f.box.x, y: f.box.y, w: f.box.w, h: f.box.h });
+    }
+    return boxes;
+}
+
 export function columnsFor(layout: TemplateLayout, kind: ColumnKind): LayoutColumn | undefined {
     return layout.columns.find((c) => c.kind === kind);
 }
@@ -199,16 +214,7 @@ export function planBulletin(layout: TemplateLayout, data: PrintableBulletin, op
     if (refusals.length > 0) return { ok: false, refusals };
 
     // 7. Zones à nettoyer : cases de valeurs uniquement (jamais intitulés, bordures, en-tête)
-    const cleanBoxes: Box[] = [];
-    const cleanKinds = layout.columns.filter((c) => c.kind !== "subject").map((c) => c);
-    for (const row of layout.rows) {
-        for (const column of cleanKinds) cleanBoxes.push(cellBox(column, row));
-        if (row.printedLabel === null && subjectColumn) cleanBoxes.push(cellBox(subjectColumn, row, 1.5));
-    }
-    for (const f of layout.fields) {
-        if (f.kind === "signature" && !layout.filled) continue;
-        cleanBoxes.push({ x: f.box.x, y: f.box.y, w: f.box.w, h: f.box.h });
-    }
+    const cleanBoxes = cleanBoxesFor(layout);
 
     const unusedPrinted = layout.rows.filter((r) => r.printedLabel !== null && !byRow.has(r.id));
     for (const r of unusedPrinted) warnings.push(`La ligne « ${r.printedLabel} » du modèle n'est pas une matière de la classe ${data.className} : ses cases restent vides.`);

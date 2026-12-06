@@ -10,17 +10,20 @@ import {
 const ENV = { NEXTAUTH_SECRET: "a".repeat(40) } as Record<string, string | undefined>;
 
 const bulletin = (overrides: Record<string, unknown> = {}) => ({
-  student: { id: "stu1", firstName: "Awa", lastName: "Dossou" },
+  student: { firstName: "Awa", lastName: "Dossou", matricule: "BJ-1" },
+  class: { name: "5ème A", cycle: "SECONDARY_COLLEGE" },
+  academicYear: "2026-2027",
   period: "Trimestre 1",
   generatedAt: "2026-12-01T10:00:00.000Z",
   subjects: [
-    { subjectId: "m", subjectName: "Maths", coefficient: 3, average: 14.5, interroAverage: 13, appreciation: "Bien", grades: [{ title: "DV1", value: 14, maxGrade: 20, status: "VALID" }] },
+    { subjectId: "m", subjectName: "Maths", coefficient: 3, average: 14.5, interroAverage: 13, devoir1: 14, devoir2: 15, devoirCount: 2, appreciation: "Bien", classAverage: 11 },
   ],
   generalAverage: 14.5,
   rank: "2",
   classSize: 30,
   appreciation: "Bien",
   councilValidated: true,
+  councilDecision: "Passage",
   annual: null,
   vieScolaire: { absences: 1, lates: 0, excused: 1, incidents: 0 },
   ...overrides,
@@ -32,26 +35,50 @@ describe("bulletinDocId", () => {
   });
 });
 
+const hashOf = (b: ReturnType<typeof bulletin>) => computeBulletinHash("stu1", "per1", bulletinSealPayload(b as never));
+
 describe("computeBulletinHash", () => {
   it("est stable quand seules les données volatiles changent", () => {
-    const a = computeBulletinHash("stu1", "per1", bulletinSealPayload(bulletin() as never));
-    const b = computeBulletinHash("stu1", "per1", bulletinSealPayload(bulletin({ generatedAt: "2027-01-01T00:00:00.000Z" }) as never));
-    expect(a).toBe(b);
+    const a = hashOf(bulletin());
+    expect(hashOf(bulletin({ generatedAt: "2027-01-01T00:00:00.000Z" }))).toBe(a);
     expect(a).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("change quand une note change", () => {
-    const base = computeBulletinHash("stu1", "per1", bulletinSealPayload(bulletin() as never));
-    const changed = bulletin();
-    (changed.subjects[0].grades[0] as { value: number }).value = 15;
-    expect(computeBulletinHash("stu1", "per1", bulletinSealPayload(changed as never))).not.toBe(base);
+  it("change quand un nombre imprimé change (devoir, MI, moyenne, rang, effectif, annuelle)", () => {
+    const base = hashOf(bulletin());
+    const subject = (patch: Record<string, unknown>) => ({ subjects: [{ ...bulletin().subjects[0], ...patch }] });
+    for (const o of [
+      subject({ devoir2: 16 }),
+      subject({ devoir1: 13 }),
+      subject({ interroAverage: 12 }),
+      subject({ average: 14.6 }),
+      subject({ coefficient: 4 }),
+      { generalAverage: 14.6 },
+      { rank: "3" },
+      { classSize: 31 },
+      { annual: { average: 13, isProvisional: false, rank: 1 } },
+    ]) {
+      expect(hashOf(bulletin(o)), JSON.stringify(o)).not.toBe(base);
+    }
   });
 
-  it("change quand la moyenne, le rang ou l'appréciation change", () => {
-    const base = computeBulletinHash("stu1", "per1", bulletinSealPayload(bulletin() as never));
-    for (const o of [{ generalAverage: 14.6 }, { rank: "3" }, { appreciation: "Passable" }]) {
-      expect(computeBulletinHash("stu1", "per1", bulletinSealPayload(bulletin(o) as never))).not.toBe(base);
+  it("ne change PAS pour ce qui n'est plus imprimé (appréciations, décision du conseil, vie scolaire, moyenne de classe)", () => {
+    const base = hashOf(bulletin());
+    const subject = (patch: Record<string, unknown>) => ({ subjects: [{ ...bulletin().subjects[0], ...patch }] });
+    for (const o of [
+      { appreciation: "Passable" },
+      { councilDecision: "Redoublement" },
+      { vieScolaire: { absences: 9, lates: 4, excused: 0, incidents: 3 } },
+      subject({ appreciation: "Faible", classAverage: 8 }),
+    ]) {
+      expect(hashOf(bulletin(o)), JSON.stringify(o)).toBe(base);
     }
+  });
+
+  it("au primaire, MI et devoirs ne sont pas imprimés donc pas scellés", () => {
+    const primary = (patch: Record<string, unknown>) => bulletin({ class: { name: "CM2", cycle: "PRIMARY" }, subjects: [{ ...bulletin().subjects[0], ...patch }] });
+    expect(hashOf(primary({ interroAverage: 1, devoir1: 2, devoir2: 3 }))).toBe(hashOf(primary({})));
+    expect(hashOf(primary({ average: 9 }))).not.toBe(hashOf(primary({})));
   });
 
   it("dépend de l'élève et de la période", () => {

@@ -1,0 +1,105 @@
+/**
+ * Contrôles d'un modèle (liste verte / rouge de l'écran) et empreinte de sa mise en page.
+ *
+ * Un modèle est PROUVÉ pour UNE mise en page précise : l'empreinte de cette mise en
+ * page est enregistrée avec la preuve ; toute modification (case déplacée, colonne
+ * changée) la rend différente et le modèle redevient BROUILLON.
+ */
+import { createHash } from "node:crypto";
+import type { Cycle } from "./scope";
+import { COLUMN_KIND_LABELS, FIELD_LABELS, type ColumnKind, type FieldKind, type TemplateLayout } from "./types";
+
+export interface Control {
+    id: string;
+    label: string;
+    state: "ok" | "warn" | "error";
+    detail: string;
+}
+
+export const CONFIDENT = 0.9;
+
+function requiredColumns(cycles: Cycle[]): ColumnKind[] {
+    return cycles.some((c) => c !== "PRIMARY") ? ["coef", "mi", "dev1", "dev2", "avg"] : ["coef", "avg"];
+}
+
+export function buildControls(layout: TemplateLayout, cycles: Cycle[]): Control[] {
+    const controls: Control[] = [];
+    const secondary = cycles.some((c) => c !== "PRIMARY");
+    const primary = cycles.includes("PRIMARY");
+    const kinds = new Set<ColumnKind>(requiredColumns(cycles.length ? cycles : ["SECONDARY_COLLEGE"]));
+    if (primary && secondary) kinds.add("avg");
+
+    for (const kind of ["coef", "mi", "dev1", "dev2", "avg"] as ColumnKind[]) {
+        const column = layout.columns.find((c) => c.kind === kind);
+        const required = kinds.has(kind);
+        if (!column) {
+            controls.push({ id: `col-${kind}`, label: COLUMN_KIND_LABELS[kind], state: required ? "error" : "ok", detail: required ? "Colonne introuvable sur le modèle." : "Non utilisée par ce cycle." });
+        } else {
+            const sure = column.confirmed || column.confidence >= CONFIDENT;
+            controls.push({ id: `col-${kind}`, label: COLUMN_KIND_LABELS[kind], state: sure ? "ok" : "warn", detail: sure ? `Lue sous « ${column.label} ».` : `Lue sous « ${column.label} » avec un doute : à vérifier. ${column.note ?? ""}`.trim() });
+        }
+    }
+    controls.push({
+        id: "rows",
+        label: "Lignes de matières",
+        state: layout.rows.length > 0 ? "ok" : "error",
+        detail: layout.rows.length > 0 ? `${layout.rows.length} ligne(s), dont ${layout.rows.filter((r) => r.printedLabel === null).length} vide(s).` : "Aucune ligne de matière reconnue.",
+    });
+    const unmatched = layout.rows.filter((r) => r.printedLabel !== null && r.subjectId === null);
+    if (unmatched.length > 0) {
+        controls.push({ id: "rows-unmatched", label: "Matières imprimées non reconnues", state: "warn", detail: `${unmatched.map((r) => `« ${r.printedLabel} »`).join(", ")} : choisissez la matière de l'école correspondante, sinon la ligne reste vide.` });
+    }
+    const names = layout.fields.some((f) => f.kind === "studentName") || (layout.fields.some((f) => f.kind === "lastName") && layout.fields.some((f) => f.kind === "firstName"));
+    controls.push({ id: "field-name", label: FIELD_LABELS.studentName, state: names ? "ok" : "error", detail: names ? "Case reconnue." : "Case introuvable sur le modèle." });
+    const fieldList: Array<[FieldKind, boolean]> = [
+        ["className", true],
+        ["period", true],
+        ["year", true],
+        ["matricule", false],
+        ["generalAverage", true],
+        ["rank", true],
+        ["classSize", false],
+        ["annualAverage", true],
+        ["signature", true],
+    ];
+    for (const [kind, required] of fieldList) {
+        const field = layout.fields.find((f) => f.kind === kind);
+        if (!field) {
+            const optionalNote = kind === "matricule" ? "Pas de case matricule : il ne sera pas imprimé." : kind === "classSize" ? "Pas de case effectif : il sera écrit à la suite du rang (« 3e sur 41 »)." : "Case introuvable sur le modèle.";
+            controls.push({ id: `field-${kind}`, label: FIELD_LABELS[kind], state: required ? "error" : "ok", detail: optionalNote });
+        } else {
+            const sure = field.confirmed || field.confidence >= CONFIDENT;
+            controls.push({ id: `field-${kind}`, label: FIELD_LABELS[kind], state: sure ? "ok" : "warn", detail: sure ? "Case reconnue." : `À vérifier. ${field.note ?? ""}`.trim() });
+        }
+    }
+    for (const w of layout.warnings) controls.push({ id: `warn-${controls.length}`, label: "Remarque de lecture", state: "warn", detail: w });
+    return controls;
+}
+
+/** Éléments obligatoires absents (empêchent toute confirmation). */
+export function missingRequired(layout: TemplateLayout, cycles: Cycle[]): string[] {
+    return buildControls(layout, cycles).filter((c) => c.state === "error").map((c) => `${c.label} : ${c.detail}`);
+}
+
+/** Empreinte de la mise en page : géométrie, rôles, lignes et matières (pas l'état « confirmé »). */
+export function layoutHash(layout: TemplateLayout): string {
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const canon = {
+        page: [round(layout.page.width), round(layout.page.height)],
+        source: layout.source,
+        fill: layout.cellFill.map(round),
+        columns: layout.columns.map((c) => [c.kind, round(c.x0), round(c.x1)]),
+        rows: layout.rows.map((r) => [round(r.y0), round(r.y1), r.printedLabel, r.subjectId]),
+        fields: layout.fields.map((f) => [f.kind, round(f.box.x), round(f.box.y), round(f.box.w), round(f.box.h)]).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (a[1] as number) - (b[1] as number)),
+    };
+    return createHash("sha256").update(JSON.stringify(canon)).digest("hex");
+}
+
+/** Marque tous les éléments comme confirmés par la personne. */
+export function confirmAll(layout: TemplateLayout): TemplateLayout {
+    return {
+        ...layout,
+        columns: layout.columns.map((c) => ({ ...c, confirmed: true })),
+        fields: layout.fields.map((f) => ({ ...f, confirmed: true })),
+    };
+}

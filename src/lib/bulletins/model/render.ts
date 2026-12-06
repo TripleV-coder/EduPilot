@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import sharp from "sharp";
 import { removeTextFromPage, type PdfBox } from "./content-stream";
-import { planBulletin, type Placement, type Refusal } from "./plan";
+import { cleanBoxesFor, planBulletin, type Placement, type Refusal } from "./plan";
 import type { PrintableBulletin } from "./printable";
 import { readPdf } from "./read-pdf";
 import { boxBottom, boxRight, type Box, type TemplateLayout } from "./types";
@@ -46,7 +46,7 @@ function fontData(): Uint8Array {
     return fontBytes;
 }
 
-async function embedFont(doc: PDFDocument): Promise<PDFFont> {
+export async function embedFont(doc: PDFDocument): Promise<PDFFont> {
     const fontkit = (await import("@pdf-lib/fontkit")).default;
     doc.registerFontkit(fontkit);
     return doc.embedFont(fontData(), { subset: true });
@@ -154,6 +154,37 @@ function drawPlacement(page: PDFPage, font: PDFFont, space: PageSpace, p: Placem
     page.drawText(p.text, { x: space.left + x, y: space.top - baseline, size: p.size, font, color: rgb(0, 0, 0) });
 }
 
+export const NOT_ERASABLE = "Ce fichier ne permet pas d'effacer proprement les anciennes valeurs : déposez un bulletin vierge ou un PDF exporté depuis Word ou Excel";
+
+/**
+ * Le fichier du modèle permet-il d'effacer ses anciennes valeurs ? Essai à blanc : le texte des
+ * cases est retiré puis le PDF obtenu est RELU ; si une valeur reste lisible (texte dans un objet
+ * de formulaire, par exemple), le modèle est refusé plutôt que de laisser fuir d'anciennes notes.
+ */
+export async function checkCleanable(bytes: Uint8Array, layout: TemplateLayout): Promise<{ ok: true } | { ok: false; error: string }> {
+    let doc: PDFDocument;
+    try {
+        doc = await PDFDocument.load(bytes);
+    } catch {
+        return { ok: false, error: "Le PDF est protégé ou abîmé : enregistrez-en une copie sans protection." };
+    }
+    for (let i = doc.getPageCount() - 1; i >= 1; i--) doc.removePage(i);
+    const page = doc.getPage(0);
+    const space = pageSpace(page);
+    const boxes = cleanBoxesFor(layout);
+    removeTextFromPage(doc, page, boxes.map(space.toPdf));
+    const read = await readPdf(await doc.save());
+    for (const b of boxes) {
+        const left = read.page.words.filter((w) => {
+            const cx = w.box.x + w.box.w / 2;
+            const cy = w.box.y + w.box.h / 2;
+            return cx >= b.x - 0.5 && cx <= boxRight(b) + 0.5 && cy >= b.y - 1 && cy <= boxBottom(b) + 1;
+        });
+        if (left.length > 0) return { ok: false, error: `${NOT_ERASABLE} (valeur encore lisible : « ${left.map((w) => w.text).join(" ")} »).` };
+    }
+    return { ok: true };
+}
+
 /** Relit le PDF produit : valeurs dans leur case, plus aucune ancienne valeur dans les zones nettoyées. */
 async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes: Box[]): Promise<Refusal[]> {
     const read = await readPdf(pdf);
@@ -175,7 +206,7 @@ async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes
         if (owned) continue;
         const leftovers = read.page.words.filter((w) => inside(b, w));
         if (leftovers.length > 0) {
-            problems.push({ code: "NETTOYAGE", message: `Une ancienne valeur (« ${leftovers.map((w) => w.text).join(" ")} ») n'a pas pu être effacée du modèle à l'endroit x=${Math.round(b.x)}, y=${Math.round(b.y)}.` });
+            problems.push({ code: "NETTOYAGE", message: `${NOT_ERASABLE} (valeur encore lisible : « ${leftovers.map((w) => w.text).join(" ")} »).` });
         }
     }
     return problems;

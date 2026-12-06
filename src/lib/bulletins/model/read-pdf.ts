@@ -31,7 +31,6 @@ export async function openPdf(bytes: Uint8Array) {
     try {
         const task = pdfjs.getDocument({
             data: new Uint8Array(bytes),
-            isEvalSupported: false,
             useSystemFonts: false,
             standardFontDataUrl: standardFontsUrl(),
             verbosity: 0,
@@ -72,6 +71,8 @@ function hexToRgb(hex: unknown): [number, number, number] | null {
 interface Graphics {
     lines: ReadLine[];
     fills: ReadFill[];
+    /** Une image couvre l'essentiel de la page : c'est un scan (avec ou sans couche de texte invisible). */
+    fullPageImage: boolean;
 }
 
 /** Traits et rectangles pleins du dessin de la page (coordonnées en haut à gauche). */
@@ -82,6 +83,9 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
     const toTopLeft = (x: number, y: number): [number, number] => [x - left, top - y];
     const lines: ReadLine[] = [];
     const fills: ReadFill[] = [];
+    let fullPageImage = false;
+    const pageW = view[2] - view[0];
+    const pageH = view[3] - view[1];
     let ctm: Matrix = IDENTITY;
     const stack: Matrix[] = [];
     let fillColor: [number, number, number] = [0, 0, 0];
@@ -96,7 +100,12 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
         if (fn === OPS.save) stack.push(ctm);
         else if (fn === OPS.restore) ctm = stack.pop() ?? IDENTITY;
         else if (fn === OPS.transform) ctm = multiply(ctm, args as unknown as Matrix);
-        else if (fn === OPS.setFillRGBColor) {
+        else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintImageMaskXObject) {
+            // L'image occupe le carré unité transformé par la matrice courante
+            const width = Math.hypot(ctm[0], ctm[1]);
+            const height = Math.hypot(ctm[2], ctm[3]);
+            if (width >= pageW * 0.6 && height >= pageH * 0.6) fullPageImage = true;
+        } else if (fn === OPS.setFillRGBColor) {
             const rgb = hexToRgb(args[0]);
             if (rgb) fillColor = rgb;
         } else if (fn === OPS.constructPath) {
@@ -156,7 +165,7 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
             }
         }
     }
-    return { lines, fills };
+    return { lines, fills, fullPageImage };
 }
 
 interface TextItemLike {
@@ -212,6 +221,8 @@ export interface PdfRead {
     pageCount: number;
     /** Le PDF contient du texte : sinon c'est un scan (image) à lire par reconnaissance de caractères. */
     hasText: boolean;
+    /** Une image couvre la page : scan, même s'il porte une couche de texte invisible. */
+    isScan: boolean;
 }
 
 /** Lit la première page d'un PDF. */
@@ -229,6 +240,7 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfRead> {
             page: { width: view[2] - view[0], height: view[3] - view[1], source: "PDF", words, lines: graphics.lines, fills: graphics.fills },
             pageCount: doc.numPages,
             hasText: words.length > 0,
+            isScan: graphics.fullPageImage,
         };
     } finally {
         await close();

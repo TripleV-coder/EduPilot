@@ -1,8 +1,7 @@
 /**
  * Scellé d'un bulletin signé : empreinte du contenu et jeton du code QR.
  *
- * L'empreinte couvre ce qui engage l'école (notes, moyennes, rang, appréciations,
- * décision du conseil, vie scolaire), jamais les champs volatils (date d'édition).
+ * L'empreinte couvre exactement ce qui est imprimé sur le bulletin, jamais les champs volatils.
  * Toute modification d'une note produit une empreinte différente : le bulletin
  * signé est alors détecté comme « modifié depuis la signature » et se re-signe.
  *
@@ -13,85 +12,27 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { computeContentHash } from "@/lib/signatures/signature";
 import { resolveSecret } from "@/lib/security/derived-secrets";
+import { printedContent, toPrintable, type BulletinSource } from "./model/printable";
 
 type Env = Record<string, string | undefined>;
 
-interface SealGrade {
-    title?: string | null;
-    value?: number | null;
-    maxGrade?: number | null;
-    status?: string | null;
-    isAbsent?: boolean;
-    isExcused?: boolean;
-}
-
-interface SealSubject {
-    subjectId: string;
-    coefficient?: number | null;
-    average?: number | null;
-    interroAverage?: number | null;
-    appreciation?: string | null;
-    grades?: SealGrade[];
-}
-
-/** Sous-ensemble du bulletin dont le contenu est scellé. */
-export interface SealableBulletin {
-    subjects: SealSubject[];
-    generalAverage?: number | null;
-    rank?: string | number | null;
-    classSize?: number | null;
-    appreciation?: string | null;
-    councilValidated?: boolean;
-    councilDecision?: string | null;
-    annual?: { average: number | null; rank: number | null; isProvisional?: boolean } | null;
-    promotionRank?: number | null;
-    vieScolaire?: { absences: number; lates: number; excused: number; incidents: number } | null;
-}
+/** Bulletin calculé (voir build-bulletin) : seul ce qui est imprimé en est retenu. */
+export type SealableBulletin = BulletinSource;
 
 /** Identifiant du document signé : un bulletin = un élève pour une période. */
 export function bulletinDocId(studentId: string, periodId: string): string {
     return `${studentId}:${periodId}`;
 }
 
-/** Contenu canonique scellé (aucun champ volatil, aucune identité d'élève). */
+/**
+ * Contenu canonique scellé : EXACTEMENT ce que le bulletin imprime (coefficient, MI,
+ * devoirs, moyenne de chaque matière ; moyenne générale, rang, effectif, moyenne
+ * annuelle). Aucun champ volatil, aucune identité d'élève (elle est dans l'identifiant
+ * du document), et rien qui ne soit imprimé : appréciations, décision du conseil et vie
+ * scolaire ne changent plus l'empreinte.
+ */
 export function bulletinSealPayload(bulletin: SealableBulletin) {
-    return {
-        subjects: [...bulletin.subjects]
-            .sort((a, b) => a.subjectId.localeCompare(b.subjectId))
-            .map((s) => ({
-                subjectId: s.subjectId,
-                coefficient: s.coefficient ?? null,
-                average: s.average ?? null,
-                interroAverage: s.interroAverage ?? null,
-                appreciation: s.appreciation ?? null,
-                grades: (s.grades ?? []).map((g) => ({
-                    title: g.title ?? null,
-                    value: g.value ?? null,
-                    maxGrade: g.maxGrade ?? null,
-                    status: g.status ?? null,
-                    isAbsent: g.isAbsent ?? false,
-                    isExcused: g.isExcused ?? false,
-                })),
-            })),
-        generalAverage: bulletin.generalAverage ?? null,
-        rank: bulletin.rank === undefined || bulletin.rank === null ? null : String(bulletin.rank),
-        classSize: bulletin.classSize ?? null,
-        appreciation: bulletin.appreciation ?? null,
-        councilValidated: bulletin.councilValidated ?? false,
-        councilDecision: bulletin.councilDecision ?? null,
-        annual: bulletin.annual
-            ? { average: bulletin.annual.average ?? null, rank: bulletin.annual.rank ?? null, isProvisional: bulletin.annual.isProvisional ?? false }
-            : null,
-        promotionRank: bulletin.promotionRank ?? null,
-        vieScolaire: bulletin.vieScolaire
-            ? {
-                  absences: bulletin.vieScolaire.absences,
-                  lates: bulletin.vieScolaire.lates,
-                  excused: bulletin.vieScolaire.excused,
-                  incidents: bulletin.vieScolaire.incidents,
-              }
-            : null,
-    };
+    return printedContent(toPrintable(bulletin));
 }
 
 /** Empreinte SHA-256 du bulletin (même mécanique que les autres documents signés). */

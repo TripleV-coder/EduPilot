@@ -6,7 +6,9 @@
  * l'élève et sa famille consultent.
  */
 import prisma from "@/lib/prisma";
-import { gradeStatus, toDisplay } from "@/lib/academic/average-engine";
+import { countsInAverage, evaluationKind, gradeStatus, toDisplay } from "@/lib/academic/average-engine";
+import { Rational } from "@/lib/academic/rational";
+import { levelForGrade } from "@/lib/benin/levels";
 import { computeClassAnnual, computeClassPeriod, computePromotionRanks } from "@/lib/academic/class-averages";
 import { getGradingSettings, mentionFor } from "@/lib/academic/grading-settings";
 import { getCouncilRules, pickDecision } from "@/lib/academic/council-rules";
@@ -69,6 +71,12 @@ export function enrollmentForPeriod(enrollments: BulletinEnrollment[], periodEnd
     if (inPlace.length > 0) return inPlace[0];
   }
   return enrollments.find((e) => ["ACTIVE", "COMPLETED", "GRADUATED"].includes(e.status)) ?? enrollments[0];
+}
+
+/** Cycle réel d'un niveau de classe (primaire, collège, lycée). */
+export function cycleOfLevel(level: { level: string; code: string }): "PRIMARY" | "SECONDARY_COLLEGE" | "SECONDARY_LYCEE" {
+  if (level.level === "PRIMARY" || level.level === "SECONDARY_COLLEGE" || level.level === "SECONDARY_LYCEE") return level.level;
+  return levelForGrade(level.code) ?? "SECONDARY_COLLEGE";
 }
 
 export type BulletinStudent = NonNullable<Awaited<ReturnType<typeof loadBulletinStudent>>>;
@@ -147,7 +155,25 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
   const adaptedBySubject = new Map(adaptedRows.map((r) => [r.classSubjectId, r]));
   const previousMine = previous?.students.get(studentId);
 
+  const rules = current.rules;
+  /** Note d'un devoir ramenée sur 20 telle que le moteur la compte (null = ne compte pas). */
+  const devoirOn20 = (evaluation: (typeof enrollment.class.classSubjects)[number]["evaluations"][number]): number | null => {
+    const g = evaluation.grades[0];
+    if (!g) return null;
+    const status = gradeStatus(g);
+    if (status === "ABSENT_UNJUSTIFIED") return rules.unjustifiedAbsence === "ZERO" ? 0 : null;
+    if (status !== "GRADED" || g.value === null) return null;
+    const max = Rational.from(evaluation.maxGrade);
+    return max.isPositive() ? toDisplay(Rational.from(g.value).div(max).mul(Rational.int(20)), rules.rounding) : null;
+  };
+
   const subjectResults = enrollment.class.classSubjects.map((cs) => {
+    // Devoirs 1 et 2 du bulletin : devoirs comptés, dans l'ordre des dates (comme le moteur les nomme D1, D2)
+    const counted = cs.evaluations.filter((evaluation) => countsInAverage(evaluation.type));
+    const devoirs = counted
+      .filter((evaluation) => evaluationKind(evaluation.type) === "DEVOIR")
+      .sort((a, b) => `${a.date.toISOString()}|${a.id}`.localeCompare(`${b.date.toISOString()}|${b.id}`));
+    const devoirCount = counted.filter((evaluation) => evaluationKind(evaluation.type) !== "INTERROGATION").length;
     // Arrondi selon les règles de la période (gelées par le conseil, sinon celles de l'école)
     const average = toDisplay(mine?.averages.subjects.get(cs.id) ?? null, current.rules.rounding);
     const stats = current.subjectStats.get(cs.id);
@@ -167,6 +193,10 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
       average,
       // Moyenne des interrogations (colonne MI du bulletin)
       interroAverage: toDisplay(mine?.averages.interrogations.get(cs.id) ?? null, current.rules.rounding),
+      // Colonnes « devoir 1 » et « devoir 2 » du bulletin ; devoirCount = devoirs et compositions comptés
+      devoir1: devoirs[0] ? devoirOn20(devoirs[0]) : null,
+      devoir2: devoirs[1] ? devoirOn20(devoirs[1]) : null,
+      devoirCount,
       previousAverage: previous ? toDisplay(previousMine?.averages.subjects.get(cs.id) ?? null, previous.rules.rounding) : null,
       classAverage: stats?.average ?? null,
       classMin: stats?.min ?? null,
@@ -299,6 +329,9 @@ export async function buildBulletinFrom(student: BulletinStudent, studentId: str
       schoolId: enrollment.class.schoolId,
       name: enrollment.class.name,
       level: enrollment.class.classLevel.name,
+      classLevelId: enrollment.class.classLevelId,
+      // Cycle de la classe : un modèle ne sert jamais à une classe d'un autre cycle
+      cycle: cycleOfLevel(enrollment.class.classLevel),
     },
     academicYear: enrollment.academicYear.name,
     period: period?.name || "Période",

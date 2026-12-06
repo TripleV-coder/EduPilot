@@ -169,7 +169,8 @@ model School {
 
   clubs Club[]
 
-  backgroundJobs BackgroundJob[]
+  backgroundJobs    BackgroundJob[]
+  bulletinTemplates BulletinTemplate[]
 
   @@index([organizationId])
   @@index([parentSchoolId]) // P10: Performance index for hierarchy queries (childSchools)
@@ -3912,6 +3913,11 @@ enum ReportCardTemplate {
 
 /// Réglages du bulletin d'une école (une ligne par école) : modèle, couleurs,
 /// en-tête, colonnes, pied de page, image de signature et cachet.
+/// Réglages du bulletin d'une école. Depuis le 2026-12-07 (DECISIONS §9quinquies) seuls
+/// `signatureFile` et `stampFile` sont utilisés : le bulletin est le modèle déposé par
+/// l'école (BulletinTemplate). Les autres colonnes (template, couleurs, en-tête, colonnes,
+/// appréciations, pied de page, cachet) sont CONSERVÉES mais inutilisées : désactiver plutôt
+/// qu'effacer (DECISIONS 2026-11-05), la suppression pourra venir plus tard sans risque.
 model ReportCardSettings {
   id                String             @id @default(cuid())
   schoolId          String             @unique
@@ -3935,6 +3941,51 @@ model ReportCardSettings {
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
   @@map("report_card_settings")
+}
+
+enum BulletinTemplateStatus {
+  DRAFT
+  PROVEN
+  ARCHIVED
+}
+
+/// Modèle de bulletin déposé par une école (PDF, image ou scan) et mise en page lue par
+/// l'application. DRAFT = brouillon ; PROVEN = prouvé (bulletin d'exemple concordant, ou chaque
+/// case confirmée) pour l'empreinte `provenHash` de la mise en page ; ARCHIVED = retiré
+/// (jamais effacé). Le fichier est un StoredFile (type « bulletin-model ») propre à l'école.
+model BulletinTemplate {
+  id                 String                 @id @default(cuid())
+  schoolId           String
+  name               String
+  status             BulletinTemplateStatus @default(DRAFT)
+  /// PDF | IMAGE
+  sourceKind         String
+  /// StoredFile.storedFilename du fond (PDF d'origine, ou image)
+  fileName           String
+  originalName       String
+  /// Mise en page lue (TemplateLayout, src/lib/bulletins/model/types.ts)
+  layout             Json
+  /// Cycles couverts (jamais MIXED) ; vide si la portée est donnée par niveaux ou séries
+  cycles             SchoolLevel[]
+  classLevelIds      String[]
+  /// Séries du lycée, notation courte (C, D, A1…)
+  series             String[]
+  allowBothSecondary Boolean                @default(false)
+  /// EXAMPLE | CONFIRMATION
+  provenBy           String?
+  provenHash         String?
+  provenAt           DateTime?
+  /// Détail de la preuve (contrôles, écarts)
+  proofReport        Json?
+  createdById        String?
+  updatedById        String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status])
+  @@map("bulletin_templates")
 }
 
 /// Délégation de signature des bulletins, accordée par le chef d'établissement

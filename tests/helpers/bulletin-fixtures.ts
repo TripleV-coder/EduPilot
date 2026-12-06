@@ -55,6 +55,8 @@ export interface FixtureOptions {
     /** Intitulés des cases d'identité : variante. */
     labels?: "standard" | "upper" | "split";
     ministry?: boolean;
+    /** Les valeurs (notes, identité) sont dessinées dans un objet de formulaire (Form XObject), pas dans le flux de la page. */
+    valuesInForm?: boolean;
 }
 
 export interface Truth {
@@ -112,12 +114,20 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
     centered("BULLETIN DE NOTES", 100, 14);
 
     const data = options.filled;
+    // Valeurs dessinées dans un Form XObject : le texte n'est pas dans le flux de la page
+    const valuesDoc = options.valuesInForm ? await PDFDocument.create() : null;
+    const valuesPage = valuesDoc ? valuesDoc.addPage([PAGE.width, PAGE.height]) : null;
+    const valuesFont = valuesDoc ? await valuesDoc.embedFont(StandardFonts.Helvetica) : null;
+    const valueText = (str: string, x: number, yTop: number, size: number) => {
+        if (!valuesPage || !valuesFont) return text(str, x, yTop, size);
+        valuesPage.drawText(str, { x, y: H - yTop - size * 0.85, size, font: valuesFont, color: black });
+    };
     const label = (s: string) => (options.labels === "upper" ? s.toUpperCase() : s);
     const fields: Truth["fields"] = {};
     const fieldLine = (labelText: string, kind: string, x: number, yTop: number, value: string | undefined, width: number) => {
         text(labelText, x, yTop, 10, bold);
         const labelW = bold.widthOfTextAtSize(labelText, 10);
-        if (value) text(value, x + labelW + 4, yTop, 10);
+        if (value) valueText(value, x + labelW + 4, yTop, 10);
         else text(".".repeat(Math.floor(width / 3.2)), x + labelW + 4, yTop, 10);
         fields[kind] = { x: x + labelW + 4, y: yTop - 1, w: width, h: 13 };
     };
@@ -186,7 +196,7 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
             if (!c || value === undefined) return;
             const s = String(value);
             const w = font.widthOfTextAtSize(s, 9);
-            text(s, c.x0 + (c.x1 - c.x0 - w) / 2, y0 + 5, 9);
+            valueText(s, c.x0 + (c.x1 - c.x0 - w) / 2, y0 + 5, 9);
         };
         if (filledRow) {
             put("coef", filledRow.coef);
@@ -213,6 +223,10 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
     hline(40, PAGE.width - 40, 820, 0.5);
     text("Ce bulletin ne peut être délivré qu'en un seul exemplaire.", 40, 824, 7);
 
+    if (valuesDoc) {
+        const [embedded] = await doc.embedPdf(await valuesDoc.save());
+        page.drawPage(embedded, { x: 0, y: 0 });
+    }
     const bytes = await doc.save();
     return {
         bytes,
