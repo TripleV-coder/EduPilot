@@ -1,5 +1,7 @@
 # EduPilot — Plan d'action
 
+> **Document historique.** Son verdict reflète l'état du dépôt à sa date. État à jour : `docs/EDUPILOT_ROADMAP.md` (lot du 2026-12-06) et `docs/conformite/TEXTES_BENIN_2026-12-06.md`.
+
 _Établi le 29 septembre 2026, branche `feat/refonte-coloree-et-securite` (poussée sur GitHub, pas encore fusionnée dans `main`)._
 
 Sources : recette filmée du 28/09/2026 (`recette-videos/RAPPORT.md`, recette filmée supprimée le 2026-11-13 : 111 scénarios, 1 177 actions, **88 échecs**, **47 anomalies distinctes**) et mesure du code du 29/09/2026 (177 pages).

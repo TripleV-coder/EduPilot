@@ -1,6 +1,6 @@
 # Registre de dette technique — EduPilot
 
-> Mis à jour le **2026-09-18** (fin du Lot 8 de la remise à niveau production).
+> Mis à jour le **2026-12-06** (mesure ci-dessous) ; référence détaillée du **2026-09-18** conservée.
 > Chiffres **mesurés** sur le dépôt, pas estimés.
 
 ## Méthode
@@ -9,6 +9,18 @@
 - **Impact** : 1 (cosmétique) → 5 (bloque la croissance)
 - **Risque** : 1 (négligeable) → 5 (sécurité / intégrité des données)
 - **Priorité** = Impact × Risque ÷ Effort
+
+## Mesure du 2026-12-06 (branche feat/parcours-ux-mobile)
+
+| Indicateur | Valeur |
+|---|---|
+| Routes d'API | **342** |
+| Routes via `createApiHandler` | **339 / 342** — hors enveloppe, légitimement : `/api/setup` (avant toute session), `/api/auth/[...nextauth]` (next-auth) et `/api/metrics` (jeton Bearer comparé en temps constant, sans donnée personnelle) |
+| Routes qu'aucun test n'importe | **9** : `staff`, `docs`, `modules`, `gamification/achievements`, `gamification/leaderboard`, `payments/initiate-batch`, `finance/reminders`, `calendar/holidays`, `root/integrations/test-whatsapp` (mesure par import, plus grossière que la couverture de lignes du 18/09) |
+| `tsc --noEmit`, `eslint src` | 0 erreur |
+| Tests « BUG » désactivés | **0** (les 5 du 05/12 sont réactivés ; les 2 défauts réels corrigés) |
+
+Les totaux de tests et la couverture sont remesurés à la validation complète du lot (voir `EDUPILOT_ROADMAP.md`).
 
 ## État de référence mesuré (2026-09-18)
 

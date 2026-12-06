@@ -1,5 +1,7 @@
 # Audit global de clôture — EduPilot (2026-10-25)
 
+> **Document historique.** Son verdict reflète l'état du dépôt à sa date. État à jour : `docs/EDUPILOT_ROADMAP.md` (lot du 2026-12-06) et `docs/conformite/TEXTES_BENIN_2026-12-06.md`.
+
 > Rapport factuel. Chaque constat indique son niveau de preuve : **code** (lu), **tests auto** (exécutés dans cette session), **navigateur** (Playwright contre un serveur de production isolé), **service externe**, **production**. Les anciens rapports n'ont servi que de pistes.
 
 ## A. Synthèse exécutive

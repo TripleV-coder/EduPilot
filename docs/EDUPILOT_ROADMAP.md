@@ -38,10 +38,26 @@
 ## P3 — expansion
 
 IA (accélérer l'inférence ou proposer un serveur GPU mutualisé, avec mesure), API publique
-documentée avec webhooks sortants, multi-pays (devises, calendriers), facture électronique
-normalisée (marché ivoirien, cf. Lakoli).
+documentée avec webhooks sortants, multi-pays (devises, calendriers). La facture normalisée
+béninoise n'est plus une expansion : elle est obligatoire pour les écoles privées (INT-02).
+
+## Lot du 2026-12-06 — bouclage des décisions du 2026-12-03 (§9ter, §9quater)
+
+| ID | Sujet | État |
+|---|---|---|
+| REC-02 | Numérotation continue des reçus par école et par année (série AV pour les remboursements), isolée par école, numéro définitif | ✅ 2026-12-06 |
+| PAY-01 | Paie béninoise automatique (CNSS, ITS par tranches, ORTB, VPS 2 % privé) avec taux réglables et écriture SYSCOHADA détaillée | ✅ 2026-12-06 (taux à confirmer par un comptable) |
+| ACA-01 | Seuil d'exclusion proposée par cycle (arrêté 012/MESTFP) | ✅ 2026-12-06 (seuils à confirmer) |
+| ACA-02 | Version de formule stockée avec chaque moyenne (DEF-018) | ✅ 2026-12-06 |
+| HLT-01 | Dossier médical : lecture élève et parent, ouverture et contacts d'urgence par le parent | ✅ 2026-12-06 |
+| ACC-01 | Échéances fiscales saisies par école (fin de la liste fixe) | ✅ 2026-12-06 |
+| BUL-01 | Signature des bulletins de la classe, délégation par période, QR vérifiable, trois modèles | 🔧 en cours |
+| AUTH-01 | Connexion par code SMS (parents et élèves) | 🔧 en cours |
+| OFF-02 | Consultation hors connexion étendue (sans le médical, purge 7 jours) | 🔧 en cours |
+| INT-02 | Facture normalisée e-MECeF (obligatoire pour les écoles privées) : raccordement codé, désactivé sans jeton DGI | 🔧 en cours ; recette bloquée par l'accès DGI |
 
 ## Ordre conseillé des prochaines sessions
 
-1. **INT-01b — seul chantier produit bloqué** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes.
-2. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.
+1. **Finir le lot du 2026-12-06** (BUL-01, AUTH-01, OFF-02, INT-02), puis validation complète et fusion dans `main`.
+2. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette.
+3. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.

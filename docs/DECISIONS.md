@@ -96,7 +96,10 @@
 
 ## 9. Décisions encore ouvertes (à trancher par le propriétaire)
 
-- **Gabarit EducMaster** officiel (INT-01b) : à obtenir d'une école pilote ou du MESTFP — **seul reste ouvert** pour clôturer l'app.
+- **Gabarit EducMaster** officiel (INT-01b) : à obtenir d'une école pilote ou du MESTFP.
+- **Accès e-MECeF de la DGI** (jeton et documentation développeur) : nécessaire à la recette de la facture normalisée.
+- **Confirmation par un comptable** des taux de paie préremplis (base ITS, plafond CNSS, ORTB) et par l'établissement des seuils d'exclusion (6,50 / 7,50).
+- Mise à jour du 2026-12-06 : les fonctions décidées le 2026-12-03 (§9ter) ne sont plus toutes « fermées » ; leur avancement est suivi dans `EDUPILOT_ROADMAP.md`.
 
 ## 9bis. Tranché le 2026-11-30 (alignement Bénin)
 
