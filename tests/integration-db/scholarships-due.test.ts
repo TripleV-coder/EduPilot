@@ -190,6 +190,8 @@ describe("FIN-01 — retrait et modification", () => {
         actAs(admin);
         expect((await callRoute(deleteScholarship, { method: "DELETE", path: `/api/scholarships/${id}`, params: { id } })).status).toBe(200);
         expect(await planTotal(s, f)).toBe(50_000);
+        // Désactivée, jamais effacée : elle reste dans l'historique de l'élève.
+        expect(await prisma.scholarship.findUnique({ where: { id }, select: { isActive: true } })).toEqual({ isActive: false });
         expect((await installments(s, f)).reduce((sum, i) => sum + i.amount, 0)).toBe(50_000);
     });
 

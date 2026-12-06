@@ -94,6 +94,7 @@ Une échéance non payée passe automatiquement « en retard ». Les jours sont 
 - **Trop-perçu** : si la famille a déjà payé plus que ce qu'elle doit après la bourse, la direction et la comptabilité reçoivent une alerte avec le montant **à rembourser**. Le remboursement se fait ensuite comme au 9.8 bis. Aucun paiement n'est effacé.
 - La famille est prévenue de l'attribution.
 - Plusieurs bourses actives s'additionnent. Le reste à payer ne descend jamais sous 0.
+- **Retirer une bourse** la **désactive** : elle n'est jamais effacée et reste visible dans l'historique de l'élève. La famille est prévenue et le reste à payer est recalculé aussitôt. Une bourse désactivée peut être réactivée.
 
 ## 9.7 Avis de paiement ✅
 *Finance → Avis de paiement* : pour un frais et un niveau, l'application calcule le **reste à payer** de chaque élève (son échéancier, ou le montant du frais moins ses bourses, moins ses paiements validés) et prépare les avis à remettre aux familles.

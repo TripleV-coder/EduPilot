@@ -480,7 +480,7 @@ describe("DELETE /api/scholarships/[id]", () => {
     expect(res.status).toBe(404);
   });
 
-  it("supprime la bourse, journalise et notifie (200)", async () => {
+  it("désactive la bourse sans l'effacer, journalise et notifie (200)", async () => {
     vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
     mockScholarshipReads(
       scholarshipRecord({
@@ -491,7 +491,7 @@ describe("DELETE /api/scholarships/[id]", () => {
         },
       })
     );
-    vi.mocked(prisma.scholarship.delete).mockResolvedValue({} as never);
+    vi.mocked(prisma.scholarship.update).mockResolvedValue({} as never);
     vi.mocked(prisma.auditLog.create).mockResolvedValue({} as never);
     vi.mocked(prisma.notification.create).mockResolvedValue({} as never);
     vi.mocked(prisma.notification.createMany).mockResolvedValue({ count: 1 } as never);
@@ -502,20 +502,32 @@ describe("DELETE /api/scholarships/[id]", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body.success).toBe(true);
-    expect(prisma.scholarship.delete).toHaveBeenCalledWith({ where: { id: scholarshipId } });
+    expect(body).toMatchObject({ success: true, deactivated: true });
+    expect(prisma.scholarship.delete).not.toHaveBeenCalled();
+    expect(prisma.scholarship.update).toHaveBeenCalledWith({ where: { id: scholarshipId }, data: { isActive: false } });
     expect(vi.mocked(prisma.auditLog.create).mock.calls[0][0].data).toMatchObject({
-      action: "DELETE",
+      action: "DEACTIVATE",
       entity: "Scholarship",
     });
     expect(prisma.notification.create).toHaveBeenCalled();
     expect(prisma.notification.createMany).toHaveBeenCalled();
   });
 
+  it("une bourse déjà désactivée : rien n'est réécrit ni renotifié", async () => {
+    vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
+    mockScholarshipReads(scholarshipRecord({ isActive: false }));
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+      params: Promise.resolve({ id: scholarshipId }),
+    });
+    expect(res.status).toBe(200);
+    expect(prisma.scholarship.update).not.toHaveBeenCalled();
+    expect(prisma.notification.create).not.toHaveBeenCalled();
+  });
+
   it("retourne 500 sur erreur prisma", async () => {
     vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
     mockScholarshipReads(scholarshipRecord());
-    vi.mocked(prisma.scholarship.delete).mockRejectedValue(new Error("db down"));
+    vi.mocked(prisma.scholarship.update).mockRejectedValue(new Error("db down"));
     const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
