@@ -107,6 +107,13 @@ const ADMIN_SETTINGS: SettingItem[] = [
         accent: "brand",
     },
     {
+        icon: "money",
+        title: "Facture normalisée (DGI)",
+        desc: "Raccordement e-MECeF de l'établissement",
+        href: "/dashboard/settings/invoicing",
+        accent: "brand",
+    },
+    {
         icon: "settings",
         title: "Modules de l'établissement",
         desc: "N'activer que ce dont l'école se sert",

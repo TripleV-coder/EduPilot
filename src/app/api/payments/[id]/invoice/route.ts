@@ -32,6 +32,7 @@ export const GET = createApiHandler(async (request, context) => {
     const payment = await prisma.payment.findUnique({
       where: { id: id },
       include: {
+        emecefInvoice: true,
         student: {
           include: {
             user: {
@@ -284,6 +285,36 @@ export const GET = createApiHandler(async (request, context) => {
     doc.setFont("helvetica", "normal");
     doc.text("Le Comptable", 150, finalY);
     doc.line(140, finalY + 15, 180, finalY + 15);
+
+    // Facture normalisée e-MECeF (DGI) : éléments confirmés, sinon mention « à émettre »
+    const normalized = payment.emecefInvoice;
+    finalY += 25;
+    if (finalY > 245) {
+      doc.addPage();
+      finalY = 25;
+    }
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    if (normalized?.status === "ISSUED" && normalized.codeMecef) {
+      doc.setFont("helvetica", "bold");
+      doc.text("FACTURE NORMALISÉE e-MECeF (DGI)", 20, finalY);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Code MECeF/DGI: ${normalized.codeMecef}`, 20, finalY + 6);
+      if (normalized.nim) doc.text(`NIM: ${normalized.nim}`, 20, finalY + 12);
+      if (normalized.counters) doc.text(`Compteurs: ${normalized.counters}`, 20, finalY + 18);
+      if (normalized.dgiDateTime) doc.text(`Date DGI: ${normalized.dgiDateTime}`, 20, finalY + 24);
+      if (normalized.qrCode) {
+        try {
+          const dgiQr = await QRCode.toDataURL(normalized.qrCode, { margin: 0, width: 256, errorCorrectionLevel: "M" });
+          doc.addImage(dgiQr, "PNG", 160, finalY - 4, 28, 28);
+        } catch (qrError) {
+          logger.warn("QR DGI non généré", { paymentId: payment.id, error: qrError instanceof Error ? qrError.message : String(qrError) });
+        }
+      }
+    } else {
+      doc.setFont("helvetica", "italic");
+      doc.text("Facture normalisée à émettre", 20, finalY);
+    }
 
     doc.setFontSize(50);
     doc.setTextColor(200, 200, 200);

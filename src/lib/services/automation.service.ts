@@ -6,6 +6,7 @@ import { createBulkNotifications } from "@/lib/services/notification.service";
 import { runInstallmentReminders } from "@/lib/finance/reminders";
 import { reconcileStalePayments, type ReconcileReport } from "@/lib/finance/online-payments";
 import { verifyOnSchoolAccount } from "@/lib/payments/school-accounts";
+import { requeueUnissuedInvoices } from "@/lib/finance/emecef/service";
 import { logger } from "@/lib/utils/logger";
 import { purgeExpiredRevokedSessions } from "@/lib/auth/session-revocation";
 import { purgeOldErrors } from "@/lib/monitoring/error-journal";
@@ -29,6 +30,11 @@ export class AutomationService {
             // fournisseur, sinon « expiré, à rapprocher ». Isolé : un fournisseur
             // en panne ne bloque pas le reste de la maintenance.
             results.onlinePayments = await this.reconcileOnlinePayments();
+
+            // 0b. Factures normalisées e-MECeF restées « à émettre » : relancées
+            await requeueUnissuedInvoices().catch((error) =>
+                logger.error("Relance des factures normalisées impossible", error as Error),
+            );
 
             // 1. Sync Analytics
             results.analyticsSync = await this.syncAllSchoolsAnalytics();
