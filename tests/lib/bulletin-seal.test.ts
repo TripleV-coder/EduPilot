@@ -6,6 +6,8 @@ import {
   signVerificationToken,
   parseVerificationToken,
 } from "@/lib/bulletins/seal";
+import { bulletinSealPayloadV1 } from "@/lib/bulletins/seal-v1";
+import { hashForVersion } from "@/lib/bulletins/seal-hashes";
 
 const ENV = { NEXTAUTH_SECRET: "a".repeat(40) } as Record<string, string | undefined>;
 
@@ -89,6 +91,21 @@ describe("computeBulletinHash", () => {
     ]) {
       expect(hashOf(bulletin(o)), JSON.stringify(o)).not.toBe(base);
     }
+  });
+
+  it("le modèle utilisé est scellé : un autre modèle (ou une mise en page modifiée) change l'empreinte v2, pas la v1", () => {
+    const b = bulletin();
+    const standard = computeBulletinHash("stu1", "per1", bulletinSealPayload(b as never, "standard"));
+    const model = computeBulletinHash("stu1", "per1", bulletinSealPayload(b as never, "tpl1:aaaa"));
+    const moved = computeBulletinHash("stu1", "per1", bulletinSealPayload(b as never, "tpl1:bbbb"));
+    expect(new Set([standard, model, moved]).size).toBe(3);
+    // v1 : ancien contenu (appréciations, vie scolaire…), indépendant du modèle
+    const v1 = computeBulletinHash("stu1", "per1", bulletinSealPayloadV1(b as never) as never);
+    expect(v1).toBe(computeBulletinHash("stu1", "per1", bulletinSealPayloadV1(bulletin() as never) as never));
+    expect(computeBulletinHash("stu1", "per1", bulletinSealPayloadV1(bulletin({ appreciation: "Autre" }) as never) as never)).not.toBe(v1);
+    expect(hashForVersion({ v1: "un", v2: "deux" }, 1)).toBe("un");
+    expect(hashForVersion({ v1: "un", v2: "deux" }, 2)).toBe("deux");
+    expect(hashForVersion({ v1: "un", v2: "deux" }, undefined)).toBe("un");
   });
 
   it("au primaire, MI et devoirs ne sont pas imprimés donc pas scellés", () => {

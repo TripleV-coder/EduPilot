@@ -21,7 +21,7 @@ import { removeTextFromPage, type PdfBox } from "./content-stream";
 import { cleanBoxesFor, planBulletin, type Placement, type Refusal } from "./plan";
 import type { PrintableBulletin } from "./printable";
 import { readPdf } from "./read-pdf";
-import { parseFrenchNumber } from "./text";
+import { normalizeText, parseFrenchNumber } from "./text";
 import { boxBottom, boxRight, type Box, type TemplateLayout } from "./types";
 
 export interface SealAssets {
@@ -298,9 +298,11 @@ async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes
         });
     }
     // Anciennes valeurs : nulle part dans le fichier (flux décodés, objets, annotations, métadonnées)
-    const placed = new Set(placements.flatMap((p) => p.text.split(/\s+/)));
-    const kept = new Set(keptBefore);
-    const old = [...new Set(original.page.words.filter(inClean).map((w) => w.text))].filter((t) => (t.length >= 3 || /\d/.test(t)) && t.length >= 2 && !placed.has(t) && !kept.has(t));
+    // Une valeur identique (à la casse et aux accents près) à une valeur écrite sur ce bulletin n'est pas une fuite
+    // (l'exemple peut être le bulletin du même élève)
+    const placed = new Set(placements.flatMap((p) => p.text.split(/\s+/)).map((t) => normalizeText(t)));
+    const kept = new Set(keptBefore.map((t) => normalizeText(t)));
+    const old = [...new Set(original.page.words.filter(inClean).map((w) => w.text))].filter((t) => (t.length >= 3 || /\d/.test(t)) && t.length >= 2 && !placed.has(normalizeText(t)) && !kept.has(normalizeText(t)));
     if (old.length > 0) {
         let everything: string;
         try {

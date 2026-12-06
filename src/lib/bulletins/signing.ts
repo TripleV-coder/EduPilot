@@ -11,7 +11,8 @@
 import prisma from "@/lib/prisma";
 import { hashIp, getSignatureSalt } from "@/lib/signatures/signature";
 import { buildBulletinFrom, loadBulletinStudent } from "./build-bulletin";
-import { bulletinDocId, bulletinSealPayload, computeBulletinHash, verificationPath } from "./seal";
+import { bulletinDocId, verificationPath } from "./seal";
+import { CURRENT_HASH_VERSION, hashForVersion, sealHashes, type SealHashes } from "./seal-hashes";
 import { resolveSigningAuthority, type SigningAuthority } from "./delegations";
 import { enrolledDuringPeriod } from "@/lib/academic/class-averages";
 
@@ -71,7 +72,7 @@ export async function getClassSealStatus(schoolId: string, classId: string, peri
 
     const current = await prisma.documentSignature.findMany({
         where: { schoolId, docType: "REPORT_CARD", supersededAt: null, docId: { in: studentIds.map((id) => bulletinDocId(id, periodId)) } },
-        select: { id: true, docId: true, contentHash: true },
+        select: { id: true, docId: true, contentHash: true, hashVersion: true },
     });
     const byDoc = new Map(current.map((s) => [s.docId, s]));
 
@@ -80,10 +81,11 @@ export async function getClassSealStatus(schoolId: string, classId: string, peri
         if (!student) return null;
         const bulletin = await buildBulletinFrom(student, studentId, periodId);
         if (!bulletin) return null;
-        const hash = computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin));
+        const hashes = await sealHashes(schoolId, studentId, periodId, bulletin);
         const signature = byDoc.get(bulletinDocId(studentId, periodId)) ?? null;
-        const state: SealState = !signature ? "UNSIGNED" : signature.contentHash === hash ? "SIGNED" : "MODIFIED";
-        return { studentId, hash, state, signatureId: signature?.id ?? null };
+        // Une signature se compare à l'empreinte de SA version ; une nouvelle signature utilise la version courante
+        const state: SealState = !signature ? "UNSIGNED" : signature.contentHash === hashForVersion(hashes, signature.hashVersion) ? "SIGNED" : "MODIFIED";
+        return { studentId, hash: hashes.v2, state, signatureId: signature?.id ?? null };
     });
     const entries = computed.filter((e): e is NonNullable<typeof e> => e !== null);
 
@@ -194,6 +196,7 @@ export async function signClassBulletins(
                         method: "TYPED",
                         signatureData: signerName,
                         contentHash: entry.hash,
+                        hashVersion: CURRENT_HASH_VERSION,
                         ipHash,
                         delegationId: authority.delegationId,
                         meta: { classId, periodId, studentId: entry.studentId, via: authority.via },
@@ -226,14 +229,14 @@ export async function signClassBulletins(
 }
 
 /** Scellé en vigueur d'un bulletin pour l'affichage (état + lien de vérification). */
-export async function getBulletinSeal(schoolId: string, studentId: string, periodId: string, currentHash: string) {
+export async function getBulletinSeal(schoolId: string, studentId: string, periodId: string, hashes: SealHashes) {
     const signature = await prisma.documentSignature.findFirst({
         where: { schoolId, docType: "REPORT_CARD", docId: bulletinDocId(studentId, periodId), supersededAt: null },
-        select: { id: true, signerRole: true, signerName: true, signedAt: true, contentHash: true, delegationId: true },
+        select: { id: true, signerRole: true, signerName: true, signedAt: true, contentHash: true, hashVersion: true, delegationId: true },
     });
     if (!signature) return { state: "UNSIGNED" as const };
     return {
-        state: (signature.contentHash === currentHash ? "SIGNED" : "MODIFIED") as SealState,
+        state: (signature.contentHash === hashForVersion(hashes, signature.hashVersion) ? "SIGNED" : "MODIFIED") as SealState,
         signedAt: signature.signedAt.toISOString(),
         signerName: signature.signerName,
         signerRole: signature.signerRole,

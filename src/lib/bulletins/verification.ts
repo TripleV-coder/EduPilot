@@ -9,7 +9,8 @@
 import prisma from "@/lib/prisma";
 import { runAsSystem } from "@/lib/db/db-context";
 import { buildBulletinFrom, loadBulletinStudent } from "./build-bulletin";
-import { bulletinSealPayload, computeBulletinHash, parseVerificationToken } from "./seal";
+import { parseVerificationToken } from "./seal";
+import { hashForVersion, sealHashes } from "./seal-hashes";
 
 export type VerificationStatus = "VALID" | "MODIFIED" | "REPLACED";
 
@@ -41,6 +42,7 @@ export async function verifyBulletinToken(token: string | null | undefined, env:
                 schoolId: true,
                 docId: true,
                 contentHash: true,
+                hashVersion: true,
                 signerRole: true,
                 signedAt: true,
                 supersededAt: true,
@@ -71,7 +73,7 @@ export async function verifyBulletinToken(token: string | null | undefined, env:
                     const bulletin = await buildBulletinFrom(student, studentId, periodId);
                     // École de la classe de la période signée (l'élève a pu changer d'école depuis)
                     if (bulletin && bulletin.class.schoolId === signature.schoolId) {
-                        hash = computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin));
+                        hash = hashForVersion(await sealHashes(signature.schoolId, studentId, periodId, bulletin), signature.hashVersion);
                     }
                 }
             }

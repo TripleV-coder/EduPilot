@@ -23,7 +23,8 @@ interface Box { x: number; y: number; w: number; h: number }
 interface Column { id: string; kind: string; label: string; x0: number; x1: number; confidence: number; confirmed: boolean; note?: string }
 interface Field { id: string; kind: string; label: string; box: Box; confidence: number; confirmed: boolean; note?: string }
 interface Row { id: string; y0: number; y1: number; printedLabel: string | null; subjectId: string | null; subjectConfidence: number }
-interface Layout { page: { width: number; height: number }; header: { y0: number; y1: number } | null; columns: Column[]; rows: Row[]; fields: Field[]; warnings: string[] }
+interface ReviewText { id: string; text: string; box: Box; suggested: "keep" | "erase"; choice: "keep" | "erase"; reason: string }
+interface Layout { page: { width: number; height: number }; header: { y0: number; y1: number } | null; columns: Column[]; rows: Row[]; fields: Field[]; warnings: string[]; textReview?: { items: ReviewText[]; validated?: { at: string } } }
 interface Scope { cycles: Cycle[]; classLevelIds: string[]; series: string[]; allowBothSecondary: boolean }
 interface Control { id: string; label: string; state: "ok" | "warn" | "error"; detail: string }
 interface TemplateView {
@@ -289,6 +290,41 @@ function CoverageCard({ lines, onOpen }: { lines: CoverageLine[]; onOpen: (id: s
 
 type Drag = { id: string; mode: "move" | "resize"; startX: number; startY: number; box: Box } | null;
 
+/** Étape « Textes du bulletin d'exemple » : pour chaque texte hors des cases, garder ou effacer. Obligatoire avant toute preuve. */
+function TextsStep({ items, validated, busy, onValidate }: { items: ReviewText[]; validated: boolean; busy: boolean; onValidate: (choices: Array<{ id: string; choice: "keep" | "erase" }>) => void }) {
+    const [choices, setChoices] = useState<Record<string, "keep" | "erase">>(() => Object.fromEntries(items.map((i) => [i.id, i.choice])));
+    useEffect(() => setChoices(Object.fromEntries(items.map((i) => [i.id, i.choice]))), [items]);
+    return (
+        <div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Textes du bulletin d&apos;exemple {validated ? "· validés" : "· à valider"}</div>
+            <p style={{ fontSize: 12, color: "var(--eduflow-text-secondary)", margin: "0 0 8px" }}>
+                Votre bulletin d&apos;exemple contient ces textes en dehors des cases de notes. Ce qui est effacé disparaît de tous les bulletins ; ce qui est gardé s&apos;imprime sur tous les bulletins. Les textes qui contiennent un chiffre, une date, le nom de l&apos;élève ou qui suivent un intitulé hors bulletin (naissance, parent, téléphone, mention, absences…) sont pré-cochés « effacer ».
+            </p>
+            <ul className="flex flex-col gap-2">
+                {items.map((item) => (
+                    <li key={item.id} className="rounded-lg p-2" style={{ border: "1px solid var(--eduflow-border-subtle)", fontSize: 13 }}>
+                        <div style={{ fontWeight: 600 }}>« {item.text} »</div>
+                        <div style={{ fontSize: 12, color: "var(--eduflow-text-tertiary)", margin: "2px 0 4px" }}>{item.reason}</div>
+                        <div className="flex gap-4" role="radiogroup" aria-label={`Que faire du texte ${item.text}`}>
+                            {(["keep", "erase"] as const).map((choice) => (
+                                <label key={choice} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                                    <input type="radio" name={`texte-${item.id}`} checked={choices[item.id] === choice} onChange={() => setChoices((c) => ({ ...c, [item.id]: choice }))} />
+                                    {choice === "keep" ? "Garder" : "Effacer"}
+                                </label>
+                            ))}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+            <div className="mt-2">
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => onValidate(items.map((i) => ({ id: i.id, choice: choices[i.id] ?? i.choice })))}>
+                    {validated ? "Valider de nouveau ces choix" : "Valider ces choix"}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
 function TemplateEditor({ id, levels, onChanged, onClose }: { id: string; levels: Level[]; onChanged: () => void; onClose: () => void }) {
     const { data, error, mutate } = useSWR<TemplateDetail>(`/api/bulletins/templates/${id}`, fetcher);
     const [fields, setFields] = useState<Field[] | null>(null);
@@ -454,6 +490,9 @@ function TemplateEditor({ id, levels, onChanged, onClose }: { id: string; levels
                         {layout.columns.map((c) => (
                             <div key={c.id} title={`${COLUMN_NAMES[c.kind]} (colonne « ${c.label} »)`} style={{ position: "absolute", left: pct(c.x0, layout.page.width), width: pct(c.x1 - c.x0, layout.page.width), top: pct(tableTop, layout.page.height), height: pct(tableBottom - tableTop, layout.page.height), background: `${COLORS[c.kind]}22`, borderLeft: `2px solid ${COLORS[c.kind]}`, borderRight: `2px solid ${COLORS[c.kind]}`, pointerEvents: "none" }} />
                         ))}
+                        {(layout.textReview?.items ?? []).map((t) => (
+                            <div key={t.id} title={`${t.text} : ${t.choice === "erase" ? "sera effacé" : "sera gardé"}`} style={{ position: "absolute", left: pct(t.box.x, layout.page.width), top: pct(t.box.y, layout.page.height), width: pct(t.box.w, layout.page.width), height: pct(t.box.h, layout.page.height), background: t.choice === "erase" ? "rgba(220,38,38,0.25)" : "rgba(100,116,139,0.18)", border: `1px dashed ${t.choice === "erase" ? "#dc2626" : "#64748b"}`, pointerEvents: "none" }} />
+                        ))}
                         {fields.map((f) => (
                             <div key={f.id} role="button" tabIndex={0} aria-label={`${FIELD_NAMES[f.kind]} : glisser pour déplacer`} onPointerDown={(e) => onPointerDown(e, f, "move")} style={{ position: "absolute", left: pct(f.box.x, layout.page.width), top: pct(f.box.y, layout.page.height), width: pct(f.box.w, layout.page.width), height: pct(f.box.h, layout.page.height), background: `${COLORS[f.kind]}33`, border: `2px solid ${COLORS[f.kind]}`, cursor: "grab", boxSizing: "border-box" }}>
                                 <span style={{ position: "absolute", bottom: "100%", left: 0, fontSize: 12, fontWeight: 700, color: "#fff", background: COLORS[f.kind], padding: "0 4px", whiteSpace: "nowrap", pointerEvents: "none" }}>{FIELD_NAMES[f.kind]}</span>
@@ -519,6 +558,15 @@ function TemplateEditor({ id, levels, onChanged, onClose }: { id: string; levels
                                 ))}
                             </ul>
                         </div>
+                    ) : null}
+
+                    {layout.textReview && layout.textReview.items.length > 0 ? (
+                        <TextsStep
+                            items={layout.textReview.items}
+                            validated={Boolean(layout.textReview.validated)}
+                            busy={busy}
+                            onValidate={(choices) => patch({ texts: choices, validateTexts: true }, "Textes validés : le modèle peut maintenant être prouvé.")}
+                        />
                     ) : null}
 
                     <div>

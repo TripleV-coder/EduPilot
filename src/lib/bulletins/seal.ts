@@ -31,8 +31,9 @@ export function bulletinDocId(studentId: string, periodId: string): string {
  * du document), et rien qui ne soit imprimé : appréciations, décision du conseil et vie
  * scolaire ne changent plus l'empreinte.
  */
-export function bulletinSealPayload(bulletin: SealableBulletin) {
-    return printedContent(toPrintable(bulletin));
+export function bulletinSealPayload(bulletin: SealableBulletin, templateRef = "standard") {
+    // Version 2 du scellé : ce qui est imprimé + le modèle utilisé (identifiant et empreinte de sa mise en page)
+    return { ...printedContent(toPrintable(bulletin)), template: templateRef };
 }
 
 /** Empreinte SHA-256 du bulletin (même mécanique que les autres documents signés). */

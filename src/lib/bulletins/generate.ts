@@ -10,7 +10,7 @@ import { buildBulletinFrom, loadBulletinStudent } from "./build-bulletin";
 import { siteUrl } from "@/lib/seo/site-url";
 import { readAsset } from "./settings";
 import { getBulletinSeal } from "./signing";
-import { bulletinSealPayload, computeBulletinHash } from "./seal";
+import { sealHashes } from "./seal-hashes";
 import { evaluateTemplate } from "./model/status";
 import { renderBulletin, type SealAssets } from "./model/render";
 import { buildStandardTemplate } from "./model/standard";
@@ -88,7 +88,7 @@ export async function generateBulletinPdf(expectedSchoolId: string | null, stude
     // Scellé : signature, cachet et code QR seulement si le bulletin est signé et inchangé
     let seal: SealAssets | null = null;
     if (!options.previewTemplateId) {
-        const state = await getBulletinSeal(schoolId, studentId, periodId, computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin)));
+        const state = await getBulletinSeal(schoolId, studentId, periodId, await sealHashes(schoolId, studentId, periodId, bulletin));
         if (state.state === "SIGNED" && "verificationPath" in state) {
             const [signature, stamp] = await Promise.all([readAsset(schoolId, "signature"), readAsset(schoolId, "stamp")]);
             seal = {

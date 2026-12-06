@@ -40,7 +40,7 @@ export interface PrintableBulletin {
 /** Sous-ensemble du bulletin calculé par `buildBulletinFrom` nécessaire à l'impression. */
 export interface BulletinSource {
     student: { firstName: string; lastName: string; matricule: string };
-    class: { name: string; cycle: Cycle };
+    class: { name: string; cycle: Cycle; classLevelId?: string };
     academicYear: string;
     period: string;
     periodSequence?: number | null;

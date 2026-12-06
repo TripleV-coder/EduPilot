@@ -3671,6 +3671,8 @@ model DocumentSignature {
   method        SignatureMethod
   signatureData String? // data URL du tracé (DRAWN) ou texte saisi (TYPED)
   contentHash   String // empreinte SHA-256 du document signé
+  /// Version du contenu scellé : 1 = ancien contenu (notes, appréciations, décision, vie scolaire), 2 = ce qui est imprimé + modèle utilisé
+  hashVersion   Int             @default(1)
   ipHash        String? // IP hachée (RGPD : jamais l'IP en clair)
   meta          Json?
   signedAt      DateTime        @default(now())

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { PDFDocument } from "pdf-lib";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import prisma from "@/lib/prisma";
-import { checkBulletinAccess } from "@/lib/bulletins/access";
+import { checkBulletinAccess, periodSchoolId } from "@/lib/bulletins/access";
+import { BusyError, TimeoutError, withComputeLimit } from "@/lib/bulletins/model/limits";
 import { generateBulletinPdf } from "@/lib/bulletins/generate";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { logger } from "@/lib/utils/logger";
@@ -37,7 +38,12 @@ export const GET = createApiHandler(async (request, context) => {
             if (!student) return NextResponse.json({ error: "Élève non trouvé" }, { status: 404 });
             const denied = await checkBulletinAccess(context.session, student, periodId);
             if (denied) return denied;
-            const result = await generateBulletinPdf(null, studentId, periodId);
+            // École de la période (défense en profondeur : le bulletin doit appartenir à cette école)
+            const school = await periodSchoolId(periodId);
+            const result = await withComputeLimit(() => generateBulletinPdf(school, studentId, periodId), 60_000).catch((error) => {
+                if (error instanceof BusyError || error instanceof TimeoutError) return { ok: false as const, status: 503, error: error.message, refusals: [] };
+                throw error;
+            });
             if (!result.ok) return NextResponse.json({ error: result.error, refusals: result.refusals.map((r) => r.message) }, { status: result.status });
             return new NextResponse(new Uint8Array(result.pdf), { headers: pdfHeaders(result.fileName, result.source) });
         }
@@ -65,7 +71,10 @@ export const GET = createApiHandler(async (request, context) => {
         for (const student of students) {
             const denied = await checkBulletinAccess(context.session, student, periodId);
             if (denied) return denied;
-            const result = await generateBulletinPdf(klass.schoolId, student.id, periodId, { fileCache });
+            const result = await withComputeLimit(() => generateBulletinPdf(klass.schoolId, student.id, periodId, { fileCache }), 60_000).catch((error) => {
+                if (error instanceof BusyError || error instanceof TimeoutError) return { ok: false as const, status: 503, error: error.message, refusals: [] };
+                throw error;
+            });
             if (!result.ok) {
                 refused.push(...result.refusals.map((r) => r.message), ...(result.refusals.length === 0 ? [`${student.user.lastName} ${student.user.firstName} : ${result.error}`] : []));
                 continue;

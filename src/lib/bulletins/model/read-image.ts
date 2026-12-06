@@ -7,6 +7,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import sharp from "sharp";
+import { TimeoutError } from "./limits";
 import type { ReadLine, ReadPage, ReadWord } from "./types";
 
 export class ImageReadError extends Error {}
@@ -138,13 +139,27 @@ function scheduleIdleStop() {
     idleTimer.unref?.();
 }
 
+const OCR_TIMEOUT_MS = 90_000;
+
 async function recognize(png: Buffer): Promise<OcrWord[]> {
     const worker = await ocrWorker();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-        const result = await worker.recognize(png, {}, { blocks: true });
+        // Délai dépassé : le worker est TERMINÉ (le calcul s'arrête vraiment) et un nouveau sera créé au prochain besoin
+        const result = await Promise.race([
+            worker.recognize(png, {}, { blocks: true }),
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                    sharedWorker = null;
+                    void worker.terminate().catch(() => undefined);
+                    reject(new TimeoutError("La reconnaissance des caractères prend trop de temps : déposez un PDF (Word, Excel) plutôt qu'une image."));
+                }, OCR_TIMEOUT_MS);
+            }),
+        ]);
         const data = result.data as unknown as OcrBlocks;
         return (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
     } finally {
+        if (timer) clearTimeout(timer);
         scheduleIdleStop();
     }
 }

@@ -38,6 +38,14 @@ async function completeData(g: TenantGraph, values: { mi: number; dev2: number }
     await prisma.period.create({ data: { academicYearId: g.ids.year, name: "T2", type: "TRIMESTER", startDate: day("2026-01-05"), endDate: day("2026-03-30"), sequence: 2 } });
 }
 
+/** École neuve avec des notes complètes, session ouverte (les plafonds de dépôt sont par école). */
+async function freshGraph(prefix: string) {
+    const G = await seedTenantGraph(prefix);
+    await completeData(G, { mi: 14, dev2: 10 });
+    actAs(sessionFor("SCHOOL_ADMIN", G.schoolId, G.adminId));
+    return G;
+}
+
 function formRequest(file: Uint8Array, name: string, scope?: unknown) {
     const form = new FormData();
     form.set("file", new File([new Uint8Array(file)], "bulletin.pdf", { type: "application/pdf" }));
@@ -53,6 +61,15 @@ async function upload(file: Uint8Array, name: string, scope?: unknown) {
 
 const college = { cycles: ["SECONDARY_COLLEGE"], classLevelIds: [], series: [], allowBothSecondary: false };
 const pdf = (graph: TenantGraph) => callRoute(pdfGet as never, { path: `/api/bulletins/pdf?studentId=${graph.ids.student}&periodId=${graph.ids.period}` });
+type DetailBody = { status: string; reasons: string[]; layout: { fields: Array<{ id: string; kind: string; box: { x: number; y: number; w: number; h: number } }>; extraClean?: unknown[]; textReview?: { items: Array<{ id: string; text: string; choice: string; suggested: string }> } } };
+
+/** La personne valide l'étape « Textes du bulletin d'exemple » avec les choix proposés. */
+async function validateTexts(id: string) {
+    const detail = (await one(id)).body as DetailBody;
+    const items = detail.layout.textReview?.items ?? [];
+    return callRoute(onePatch as never, { method: "PATCH", path: `/api/bulletins/templates/${id}`, params: { id }, body: { texts: items.map((i) => ({ id: i.id, choice: i.choice })), validateTexts: true } });
+}
+
 const one = (id: string) => callRoute(oneGet as never, { path: `/api/bulletins/templates/${id}`, params: { id } });
 
 async function pdfWords(graph: TenantGraph) {
@@ -115,9 +132,15 @@ describe("dépôt, preuve et production du bulletin", () => {
         const { bytes } = await buildTemplatePdf({ filled: await exampleFor(A), headers: "full" });
         const created = await upload(bytes, "Collège (exemple)", college);
         expect(created.status).toBe(201);
-        expect(created.body.status, JSON.stringify(created.body.reasons)).toBe("PROVEN");
-        expect(created.body.provenBy).toBe("EXAMPLE");
         expect((created.body.example as { ok: boolean }).ok).toBe(true);
+        // L'exemple concorde, mais tant que les textes du bulletin d'exemple ne sont pas validés : aucun bulletin
+        expect(created.body.status).toBe("DRAFT");
+        expect(JSON.stringify(created.body.reasons)).toMatch(/Textes du bulletin d'exemple/);
+        expect((await pdf(A)).status).toBe(409);
+        const validatedBody = await validateTexts(created.body.id as string);
+        expect(validatedBody.status, JSON.stringify(validatedBody.body)).toBe(200);
+        expect((validatedBody.body as Json).status, JSON.stringify((validatedBody.body as Json).reasons)).toBe("PROVEN");
+        expect((validatedBody.body as Json).provenBy).toBe("EXAMPLE");
 
         const res = await pdfWords(A);
         expect(res.status).toBe(200);
@@ -323,4 +346,100 @@ describe("essai de production, accès et plafonds", () => {
         const res = await upload(bytes, "Un de trop", college);
         expect(res.status).toBe(429);
     }, 120_000);
+
+    it("fuites de l'exemple (moyenne, effectif, naissance, parent, téléphone, mention, rang) : présentées, pré-cochées « effacer », absentes de tous les bulletins", async () => {
+        const G = await freshGraph("btpl-l");
+        const extra = [
+            { text: "Moyenne du trimestre : 14", x: 50, yTop: 610 },
+            { text: "Effectif de la classe 41", x: 50, yTop: 630 },
+            { text: "Né(e) le 12/03/2010 à Cotonou", x: 50, yTop: 650 },
+            { text: "Parent : ADJOVI Paul Tel 97123456", x: 50, yTop: 670 },
+            { text: "Mention : Bien", x: 50, yTop: 690 },
+            { text: "Rang 3", x: 50, yTop: 710 },
+        ];
+        const { bytes } = await buildTemplatePdf({ filled: await exampleFor(G), extraTexts: extra });
+        const created = await upload(bytes, "Exemple avec fuites", college);
+        expect(created.status).toBe(201);
+        const id = created.body.id as string;
+        const detail = (await one(id)).body as DetailBody;
+        const items = detail.layout.textReview?.items ?? [];
+        for (const needle of ["Moyenne du trimestre", "Effectif de la classe", "12/03/2010", "Parent : ADJOVI", "Mention : Bien", "Rang 3"]) {
+            expect(items.find((i) => i.text.includes(needle))?.choice, needle).toBe("erase");
+        }
+        expect(created.body.status).toBe("DRAFT");
+        expect((await pdf(G)).status).toBe(409);
+        const confirmedEarly = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
+        expect(confirmedEarly.status).toBe(422);
+        expect(JSON.stringify(confirmedEarly.body)).toMatch(/Textes du bulletin d'exemple/);
+        const ok = await validateTexts(id);
+        expect((ok.body as Json).status, JSON.stringify((ok.body as Json).reasons)).toBe("PROVEN");
+        const res = await pdfWords(G);
+        expect(res.status).toBe(200);
+        const words = (await readPdf(res.bytes)).page.words.map((w) => w.text);
+        for (const leak of ["14", "12/03/2010", "Cotonou", "97123456", "Bien", "Paul"]) expect(words, leak).not.toContain(leak);
+        await callRoute(oneDelete as never, { method: "DELETE", path: `/api/bulletins/templates/${id}`, params: { id } });
+    }, 240_000);
+
+    it("déplacer une case (PATCH) ne laisse pas l'ancienne valeur de l'exemple sur les bulletins", async () => {
+        const G = await freshGraph("btpl-m");
+        const { bytes } = await buildTemplatePdf({ filled: sampleFilled({ ...(await exampleFor(G)), student: "KOUASSI Jean-Marc" }) });
+        const created = await upload(bytes, "Exemple déplacé", college);
+        const id = created.body.id as string;
+        const detail = (await one(id)).body as DetailBody;
+        const name = detail.layout.fields.find((f) => f.kind === "studentName" || f.kind === "lastName")!;
+        const moved = detail.layout.fields.map((f) => ({ id: f.id, kind: f.kind, box: f.id === name.id ? { x: 137, y: 188, w: 200, h: 12 } : f.box }));
+        const patched = await callRoute(onePatch as never, { method: "PATCH", path: `/api/bulletins/templates/${id}`, params: { id }, body: { fields: moved } });
+        expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+        const after = (await one(id)).body as DetailBody;
+        expect((after.layout.extraClean ?? []).length).toBeGreaterThan(0);
+        // L'exemple n'a pas été prouvé par ses notes (nom d'un autre élève) : on confirme la nouvelle mise en page
+        await validateTexts(id);
+        const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
+        expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+        const res = await pdfWords(G);
+        expect(res.status).toBe(200);
+        const words = (await readPdf(res.bytes)).page.words.map((w) => w.text);
+        expect(words).not.toContain("KOUASSI");
+        expect(words).not.toContain("Jean-Marc");
+        await callRoute(oneDelete as never, { method: "DELETE", path: `/api/bulletins/templates/${id}`, params: { id } });
+    }, 240_000);
+});
+
+describe("version de l'empreinte de signature", () => {
+    it("une signature v1 reste « signée » tant que l'ancien contenu ne change pas ; la v2 couvre le modèle utilisé", async () => {
+        const { sealHashes } = await import("@/lib/bulletins/seal-hashes");
+        const { buildBulletinFrom, loadBulletinStudent } = await import("@/lib/bulletins/build-bulletin");
+        const C = await seedTenantGraph("btpl-sig");
+        await completeData(C, { mi: 14, dev2: 10 });
+        const { runAsSystem } = await import("@/lib/db/db-context");
+        const bulletin = await runAsSystem("test-empreintes", async () => {
+            const student = await loadBulletinStudent(C.ids.student, C.ids.period);
+            return (await buildBulletinFrom(student!, C.ids.student, C.ids.period))!;
+        });
+        const docId = `${C.ids.student}:${C.ids.period}`;
+        const stateOf = async () => {
+            actAs(sessionFor("SCHOOL_ADMIN", C.schoolId, C.adminId));
+            const res = await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${C.ids.student}&periodId=${C.ids.period}` });
+            return ((res.body as { seal: { state: string } }).seal).state;
+        };
+        const before = await runAsSystem("test-empreintes", () => sealHashes(C.schoolId, C.ids.student, C.ids.period, bulletin));
+        // Signature d'avant la migration : version 1 (ancien contenu)
+        const v1 = await prisma.documentSignature.create({ data: { schoolId: C.schoolId, docType: "REPORT_CARD", docId, signerName: "Directeur", signerRole: "DIRECTOR", method: "TYPED", contentHash: before.v1, hashVersion: 1 } });
+        expect(await stateOf()).toBe("SIGNED");
+        // Un modèle prouvé change le contenu v2 (modèle utilisé) mais PAS l'ancien contenu v1
+        actAs(sessionFor("SCHOOL_ADMIN", C.schoolId, C.adminId));
+        const { bytes } = await buildTemplatePdf({ printedSubjects: ["Mathématiques"] });
+        const created = await upload(bytes, "Modèle de C", college);
+        await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${created.body.id}/confirm`, params: { id: created.body.id as string } });
+        const after = await runAsSystem("test-empreintes", () => sealHashes(C.schoolId, C.ids.student, C.ids.period, bulletin));
+        expect(after.v2).not.toBe(before.v2);
+        expect(after.v1).toBe(before.v1);
+        expect(await stateOf()).toBe("SIGNED");
+        // Une signature v2 posée avant le modèle devient « modifiée » : le scellé couvre le modèle utilisé
+        await prisma.documentSignature.update({ where: { id: v1.id }, data: { supersededAt: new Date() } });
+        await prisma.documentSignature.create({ data: { schoolId: C.schoolId, docType: "REPORT_CARD", docId, signerName: "Directeur", signerRole: "DIRECTOR", method: "TYPED", contentHash: before.v2, hashVersion: 2 } });
+        expect(await stateOf()).toBe("MODIFIED");
+        // Aucune signature n'a été effacée
+        expect(await prisma.documentSignature.count({ where: { schoolId: C.schoolId, docId } })).toBe(2);
+    }, 240_000);
 });

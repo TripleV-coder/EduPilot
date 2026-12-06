@@ -6,13 +6,14 @@
 import { buildBulletinFrom, loadBulletinStudent } from "./build-bulletin";
 import { logger } from "@/lib/utils/logger";
 import { getBulletinSeal } from "./signing";
-import { bulletinSealPayload, computeBulletinHash, type SealableBulletin } from "./seal";
+import type { SealableBulletin } from "./seal";
+import { sealHashes } from "./seal-hashes";
 
 const unsigned = () => ({ seal: { state: "UNSIGNED" as const } });
 
 export async function loadBulletinPresentation(schoolId: string, studentId: string, periodId: string, bulletin: SealableBulletin) {
     try {
-        const seal = await getBulletinSeal(schoolId, studentId, periodId, computeBulletinHash(studentId, periodId, bulletinSealPayload(bulletin)));
+        const seal = await getBulletinSeal(schoolId, studentId, periodId, await sealHashes(schoolId, studentId, periodId, bulletin as never));
         return { seal };
     } catch (error) {
         // Le scellé indisponible ne doit jamais empêcher la consultation des notes
