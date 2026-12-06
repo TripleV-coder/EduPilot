@@ -30,9 +30,25 @@ export interface Confirmation {
     by: string | null;
 }
 
+/**
+ * Essai de production réel : pour chaque cycle couvert, un bulletin a été écrit sur ce modèle (élève réel
+ * de l'école si ses notes sont complètes, sinon ses matières avec des notes d'essai : `synthetic`) puis le
+ * PDF produit a été relu sans aucun refus. Pour une image, le résultat a aussi été relu par reconnaissance
+ * de caractères (valeurs écrites en place, anciennes valeurs disparues).
+ */
+export interface Verification {
+    layoutHash: string;
+    cycles: Cycle[];
+    at: string;
+    items: Array<{ cycle: Cycle; synthetic: boolean; description: string; imageChecked: boolean }>;
+}
+
 export interface ProofReport {
     example?: ExampleProof | null;
     confirmation?: Confirmation | null;
+    verification?: Verification | null;
+    /** Dernier échec de l'essai de production (raisons lisibles), pour la mise en page indiquée. */
+    verificationFailure?: { layoutHash: string; reasons: string[] } | null;
 }
 
 export interface EvaluableTemplate {
@@ -65,11 +81,18 @@ export function evaluateTemplate(template: EvaluableTemplate, levels: LevelRef[]
     if (reasons.length > 0) return { status: "DRAFT", reasons, hash };
 
     const example = template.proof?.example;
-    if (example?.ok && example.layoutHash === hash && cycles.includes(example.exampleCycle)) {
-        return { status: "PROVEN", provenBy: "EXAMPLE", hash };
-    }
     const confirmation = template.proof?.confirmation;
-    if (confirmation && confirmation.layoutHash === hash) return { status: "PROVEN", provenBy: "CONFIRMATION", hash };
+    const exampleOk = Boolean(example?.ok && example.layoutHash === hash && cycles.includes(example.exampleCycle));
+    const confirmed = Boolean(confirmation && confirmation.layoutHash === hash);
+    if (exampleOk || confirmed) {
+        // Aucune preuve ne suffit sans essai de production réussi pour CETTE mise en page et tous les cycles couverts
+        const verification = template.proof?.verification;
+        const verified = verification?.layoutHash === hash && cycles.every((c) => verification.cycles.includes(c));
+        if (verified) return { status: "PROVEN", provenBy: exampleOk ? "EXAMPLE" : "CONFIRMATION", hash };
+        const failure = template.proof?.verificationFailure;
+        if (failure && failure.layoutHash === hash) return { status: "DRAFT", reasons: ["L'essai de production a échoué :", ...failure.reasons], hash };
+        return { status: "DRAFT", reasons: ["Essai de production pas encore fait pour cette mise en page."], hash };
+    }
 
     if (example && !example.ok) reasons.push("Le bulletin d'exemple ne concorde pas avec le calcul de l'application (voir les écarts).");
     else if (example?.ok && example.layoutHash !== hash) reasons.push("La mise en page a changé depuis la preuve : confirmez de nouveau les cases.");

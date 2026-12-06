@@ -12,6 +12,13 @@ const levels: LevelRef[] = [
 ];
 const college: Scope = { cycles: ["SECONDARY_COLLEGE"], classLevelIds: [], series: [], allowBothSecondary: false };
 
+const verified = (l: Awaited<ReturnType<typeof layout>>, cycles: Array<"PRIMARY" | "SECONDARY_COLLEGE" | "SECONDARY_LYCEE"> = ["SECONDARY_COLLEGE"]) => ({
+    layoutHash: layoutHash(l),
+    cycles,
+    at: "x",
+    items: cycles.map((cycle) => ({ cycle, synthetic: false, description: "5ème A", imageChecked: false })),
+});
+
 async function layout() {
     const { bytes } = await buildTemplatePdf({});
     return detectLayout((await readPdf(bytes)).page, []).layout;
@@ -38,7 +45,7 @@ describe("état d'un modèle : prouvé seulement si une preuve couvre cette mise
 
     it("prouvé par confirmation de la mise en page actuelle", async () => {
         const l = await layout();
-        const e = evaluateTemplate({ layout: l, scope: college, proof: { confirmation: { layoutHash: layoutHash(l), at: "x", by: "u" } } }, levels);
+        const e = evaluateTemplate({ layout: l, scope: college, proof: { confirmation: { layoutHash: layoutHash(l), at: "x", by: "u" }, verification: verified(l) } }, levels);
         expect(e).toMatchObject({ status: "PROVEN", provenBy: "CONFIRMATION" });
     });
 
@@ -54,7 +61,7 @@ describe("état d'un modèle : prouvé seulement si une preuve couvre cette mise
     it("prouvé par un bulletin d'exemple qui concorde, mais pas s'il y a un écart", async () => {
         const l = await layout();
         const example = { kind: "EXAMPLE" as const, layoutHash: layoutHash(l), exampleCycle: "SECONDARY_COLLEGE" as const, mismatches: [], checkedCount: 30, description: "5ème A" };
-        expect(evaluateTemplate({ layout: l, scope: college, proof: { example: { ...example, ok: true } } }, levels)).toMatchObject({ status: "PROVEN", provenBy: "EXAMPLE" });
+        expect(evaluateTemplate({ layout: l, scope: college, proof: { example: { ...example, ok: true }, verification: verified(l) } }, levels)).toMatchObject({ status: "PROVEN", provenBy: "EXAMPLE" });
         expect(evaluateTemplate({ layout: l, scope: college, proof: { example: { ...example, ok: false, mismatches: ["Maths, devoir 2 : 12 sur le bulletin, 13,5 dans l'application."] } } }, levels).status).toBe("DRAFT");
     });
 
@@ -63,6 +70,19 @@ describe("état d'un modèle : prouvé seulement si une preuve couvre cette mise
         const example = { kind: "EXAMPLE" as const, ok: true, layoutHash: layoutHash(l), exampleCycle: "SECONDARY_COLLEGE" as const, mismatches: [], checkedCount: 30, description: "5ème A" };
         const lycee: Scope = { cycles: ["SECONDARY_LYCEE"], classLevelIds: [], series: [], allowBothSecondary: false };
         expect(evaluateTemplate({ layout: l, scope: lycee, proof: { example } }, levels).status).toBe("DRAFT");
+    });
+
+    it("une preuve sans essai de production réussi ne suffit pas (ni pour un cycle non essayé)", async () => {
+        const l = await layout();
+        const confirmation = { layoutHash: layoutHash(l), at: "x", by: "u" };
+        const none = evaluateTemplate({ layout: l, scope: college, proof: { confirmation } }, levels);
+        expect(none.status).toBe("DRAFT");
+        if (none.status === "DRAFT") expect(none.reasons.join(" ")).toMatch(/Essai de production pas encore fait/);
+        const both: Scope = { cycles: ["SECONDARY_COLLEGE", "SECONDARY_LYCEE"], classLevelIds: [], series: [], allowBothSecondary: true };
+        expect(evaluateTemplate({ layout: l, scope: both, proof: { confirmation, verification: verified(l, ["SECONDARY_COLLEGE"]) } }, levels).status).toBe("DRAFT");
+        expect(evaluateTemplate({ layout: l, scope: both, proof: { confirmation, verification: verified(l, ["SECONDARY_COLLEGE", "SECONDARY_LYCEE"]) } }, levels).status).toBe("PROVEN");
+        const failed = evaluateTemplate({ layout: l, scope: college, proof: { confirmation, verificationFailure: { layoutHash: layoutHash(l), reasons: ["Collège : texte trop long"] } } }, levels);
+        expect(failed.status === "DRAFT" && failed.reasons.join(" ")).toMatch(/essai de production a échoué.*texte trop long/);
     });
 
     it("jamais prouvé s'il manque un élément obligatoire (modèle de primaire pour le collège)", async () => {

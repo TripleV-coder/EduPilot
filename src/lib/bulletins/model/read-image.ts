@@ -64,17 +64,27 @@ function findSegments(gray: Gray, minRun: number, horizontal: boolean): Array<{ 
         runsByLine.push(runs);
     }
     // Regroupe les lignes voisines (un trait épais fait plusieurs pixels d'épaisseur)
-    const out: Array<{ pos: number; a: number; b: number; last: number; sum: number; n: number }> = [];
+    // Linéaire : seuls les segments touchés à la ligne précédente restent « ouverts »
+    type Seg = { pos: number; a: number; b: number; last: number; sum: number; n: number };
+    const out: Seg[] = [];
+    let open: Seg[] = [];
+    const MAX_SEGMENTS = 4000;
     for (let o = 0; o < outer; o++) {
+        open = open.filter((s) => o - s.last <= 1);
         for (const run of runsByLine[o]) {
-            const match = out.find((s) => o - s.last <= 1 && Math.min(run.b, s.b) - Math.max(run.a, s.a) > 0.7 * (run.b - run.a));
+            if (out.length >= MAX_SEGMENTS) break;
+            const match = open.find((s) => Math.min(run.b, s.b) - Math.max(run.a, s.a) > 0.7 * (run.b - run.a));
             if (match) {
                 match.last = o;
                 match.sum += o;
                 match.n++;
                 match.a = Math.min(match.a, run.a);
                 match.b = Math.max(match.b, run.b);
-            } else out.push({ pos: o, a: run.a, b: run.b, last: o, sum: o, n: 1 });
+            } else {
+                const created = { pos: o, a: run.a, b: run.b, last: o, sum: o, n: 1 };
+                out.push(created);
+                open.push(created);
+            }
         }
     }
     return out.filter((s) => s.n <= 8).map((s) => ({ pos: s.sum / s.n, a: s.a, b: s.b }));
@@ -98,18 +108,44 @@ interface OcrBlocks {
     blocks?: Array<{ paragraphs: Array<{ lines: Array<{ words: OcrWord[] }> }> }> | null;
 }
 
-async function recognize(png: Buffer): Promise<OcrWord[]> {
-    const { createWorker } = await import("tesseract.js");
-    const { langPath, corePath } = tesseractPaths();
-    // Tout est local : données de langue et moteur viennent de node_modules, jamais d'un CDN
-    const worker = await createWorker("fra", 1, { langPath, corePath, gzip: true, cacheMethod: "none" });
-    try {
+type OcrWorker = Awaited<ReturnType<typeof import("tesseract.js").createWorker>>;
+let sharedWorker: Promise<OcrWorker> | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Un seul worker de reconnaissance, réutilisé (la création coûte ~1 s) puis libéré après 60 s d'inactivité. */
+async function ocrWorker(): Promise<OcrWorker> {
+    sharedWorker ??= (async () => {
+        const { createWorker } = await import("tesseract.js");
+        const { langPath, corePath } = tesseractPaths();
+        // Tout est local : données de langue et moteur viennent de node_modules, jamais d'un CDN
+        const worker = await createWorker("fra", 1, { langPath, corePath, gzip: true, cacheMethod: "none" });
         await worker.setParameters({ tessedit_pageseg_mode: "11" as never, preserve_interword_spaces: "1" });
+        return worker;
+    })();
+    sharedWorker.catch(() => {
+        sharedWorker = null;
+    });
+    return sharedWorker;
+}
+
+function scheduleIdleStop() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+        const current = sharedWorker;
+        sharedWorker = null;
+        void current?.then((w) => w.terminate()).catch(() => undefined);
+    }, 60_000);
+    idleTimer.unref?.();
+}
+
+async function recognize(png: Buffer): Promise<OcrWord[]> {
+    const worker = await ocrWorker();
+    try {
         const result = await worker.recognize(png, {}, { blocks: true });
         const data = result.data as unknown as OcrBlocks;
         return (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
     } finally {
-        await worker.terminate();
+        scheduleIdleStop();
     }
 }
 

@@ -260,6 +260,17 @@ async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes
     return problems;
 }
 
+/** Lecture du fichier d'origine : une seule fois pour tous les bulletins d'une classe (mêmes octets). */
+const originalReads = new WeakMap<Uint8Array, Promise<Awaited<ReturnType<typeof readPdf>>>>();
+function readOriginal(bytes: Uint8Array) {
+    let read = originalReads.get(bytes);
+    if (!read) {
+        read = readPdf(bytes);
+        originalReads.set(bytes, read);
+    }
+    return read;
+}
+
 export async function renderBulletin(template: TemplateSource, data: PrintableBulletin, seal?: SealAssets | null): Promise<RenderResult> {
     const { measure, hasCharacter } = await measurer();
     const withSeal = Boolean(seal && (seal.signature || seal.stamp || seal.qrText));
@@ -317,7 +328,7 @@ export async function renderBulletin(template: TemplateSource, data: PrintableBu
     const pdf = await doc.save();
 
     if (template.kind === "PDF") {
-        const problems = await verifyOutput(pdf, plan.placements, plan.cleanBoxes, await readPdf(template.bytes));
+        const problems = await verifyOutput(pdf, plan.placements, plan.cleanBoxes, await readOriginal(template.bytes));
         if (problems.length > 0) return { ok: false, refusals: problems };
     }
     return { ok: true, pdf, warnings: plan.warnings, placements: plan.placements };

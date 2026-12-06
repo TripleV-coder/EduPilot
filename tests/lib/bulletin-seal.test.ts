@@ -75,6 +75,22 @@ describe("computeBulletinHash", () => {
     }
   });
 
+  it("change quand un texte imprimé change : nom, prénoms, matricule, classe, période, année, nom d'une matière", () => {
+    const base = hashOf(bulletin());
+    const subject = (patch: Record<string, unknown>) => ({ subjects: [{ ...bulletin().subjects[0], ...patch }] });
+    for (const o of [
+      { student: { ...bulletin().student, lastName: "Dossou-Yovo" } },
+      { student: { ...bulletin().student, firstName: "Awa-Marie" } },
+      { student: { ...bulletin().student, matricule: "BJ-2" } },
+      { class: { name: "5ème B", cycle: "SECONDARY_COLLEGE" } },
+      { period: "Trimestre 2" },
+      { academicYear: "2027-2028" },
+      subject({ subjectName: "Mathématiques" }),
+    ]) {
+      expect(hashOf(bulletin(o)), JSON.stringify(o)).not.toBe(base);
+    }
+  });
+
   it("au primaire, MI et devoirs ne sont pas imprimés donc pas scellés", () => {
     const primary = (patch: Record<string, unknown>) => bulletin({ class: { name: "CM2", cycle: "PRIMARY" }, subjects: [{ ...bulletin().subjects[0], ...patch }] });
     expect(hashOf(primary({ interroAverage: 1, devoir1: 2, devoir2: 3 }))).toBe(hashOf(primary({})));

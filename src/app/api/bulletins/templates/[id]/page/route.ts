@@ -4,6 +4,7 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { getTemplate, readTemplateFile } from "@/lib/bulletins/model/service";
 import { renderPdfToPng } from "@/lib/bulletins/model/read-pdf";
+import { withComputeLimit } from "@/lib/bulletins/model/limits";
 
 /**
  * GET /api/bulletins/templates/[id]/page : la page du modèle déposé, en image (fond de l'aperçu
@@ -21,7 +22,7 @@ export const GET = createApiHandler(
 
         const png =
             found.row.sourceKind === "PDF"
-                ? (await renderPdfToPng(new Uint8Array(file.data), 1.6)).png
+                ? (await withComputeLimit(() => renderPdfToPng(new Uint8Array(file.data), 1.6), 30_000)).png
                 : await sharp(file.data).rotate().flatten({ background: "#ffffff" }).resize({ width: 1000, withoutEnlargement: true }).png().toBuffer();
         return new NextResponse(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" } });
     },

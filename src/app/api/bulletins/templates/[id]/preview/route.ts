@@ -3,6 +3,7 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { generateBulletinPdf } from "@/lib/bulletins/generate";
 import { renderPdfToPng } from "@/lib/bulletins/model/read-pdf";
+import { withComputeLimit } from "@/lib/bulletins/model/limits";
 
 /**
  * GET /api/bulletins/templates/[id]/preview?studentId=&periodId= : aperçu (image) du modèle rempli
@@ -20,7 +21,7 @@ export const GET = createApiHandler(
         const periodId = searchParams.get("periodId");
         if (!studentId || !periodId) return NextResponse.json({ error: "Choisissez un élève et une période." }, { status: 400 });
 
-        const result = await generateBulletinPdf(schoolId, studentId, periodId, { previewTemplateId: id });
+        const result = await withComputeLimit(() => generateBulletinPdf(schoolId, studentId, periodId, { previewTemplateId: id }), 30_000);
         if (!result.ok) return NextResponse.json({ error: result.error, refusals: result.refusals.map((r) => r.message) }, { status: result.status });
         const { png } = await renderPdfToPng(result.pdf, 1.6);
         return new NextResponse(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store", "X-Preview-Warnings": encodeURIComponent(result.warnings.join(" | ")) } });

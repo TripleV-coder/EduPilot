@@ -86,15 +86,23 @@ export function toPrintable(b: BulletinSource): PrintableBulletin {
     };
 }
 
-/** Texte exact imprimé pour la liste des éléments scellés (empreinte = ce qui est imprimé). */
+/**
+ * Tout ce que le bulletin imprime, et rien d'autre (l'empreinte scellée = ce qui est imprimé) : identité de
+ * l'élève, classe, période, année, matières (noms compris), nombres, rang, effectif, moyenne annuelle.
+ */
 export function printedContent(p: PrintableBulletin) {
     const secondary = p.cycle !== "PRIMARY";
     return {
         cycle: p.cycle,
+        student: { lastName: p.student.lastName, firstName: p.student.firstName, matricule: p.student.matricule },
+        className: p.className,
+        period: p.periodName,
+        year: p.yearName,
         subjects: [...p.subjects]
             .sort((a, b) => a.subjectId.localeCompare(b.subjectId))
             .map((s) => ({
                 subjectId: s.subjectId,
+                name: s.name,
                 coefficient: s.coefficient,
                 ...(secondary ? { mi: s.mi, dev1: s.dev1, dev2: s.dev2 } : {}),
                 average: s.average,

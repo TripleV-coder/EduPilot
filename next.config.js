@@ -31,8 +31,14 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/api/bulletins/**": [
       "./node_modules/pdfjs-dist/standard_fonts/**",
+      "./node_modules/pdfjs-dist/legacy/build/**",
+      "./node_modules/tesseract.js/src/**",
       "./node_modules/tesseract.js-core/**",
+      "./node_modules/@tesseract.js-data/fra/package.json",
       "./node_modules/@tesseract.js-data/fra/4.0.0_best_int/**",
+      "./node_modules/@napi-rs/canvas*/**",
+      "./node_modules/sharp/**",
+      "./node_modules/@img/**",
     ],
   },
   

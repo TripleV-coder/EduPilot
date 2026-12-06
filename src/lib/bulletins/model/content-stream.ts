@@ -125,7 +125,9 @@ export function parseOperations(bytes: Uint8Array): Operation[] {
         } else {
             const start = i;
             while (i < n && isRegular(bytes[i])) i++;
-            const token = String.fromCharCode(...bytes.subarray(start, i));
+            // Décodage sans « spread » : un très long jeton ne doit jamais faire déborder la pile
+            let token = "";
+            for (let k = start; k < i; k += 4096) token += String.fromCharCode.apply(null, bytes.subarray(k, Math.min(i, k + 4096)) as unknown as number[]);
             if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(token)) {
                 nums.push(parseFloat(token));
             } else {

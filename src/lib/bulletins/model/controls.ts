@@ -105,3 +105,38 @@ export function confirmAll(layout: TemplateLayout): TemplateLayout {
         fields: layout.fields.map((f) => ({ ...f, confirmed: true })),
     };
 }
+
+const intersects = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, margin = 1) =>
+    a.x + margin < b.x + b.w && b.x + margin < a.x + a.w && a.y + margin < b.y + b.h && b.y + margin < a.y + a.h;
+
+/**
+ * Cases incohérentes avec le modèle : une case ne recouvre ni le texte imprimé du modèle (en-tête,
+ * intitulés), ni une autre case, ni le tableau (hors cellules de valeurs) ; les colonnes ne se chevauchent pas.
+ */
+export function layoutProblems(layout: TemplateLayout): string[] {
+    const problems: string[] = [];
+    const keepOut = layout.keepOut ?? [];
+    const table =
+        layout.header && layout.rows.length > 0 && layout.columns.length > 0
+            ? {
+                  x: Math.min(...layout.columns.map((c) => c.x0)),
+                  y: layout.header.y0,
+                  w: Math.max(...layout.columns.map((c) => c.x1)) - Math.min(...layout.columns.map((c) => c.x0)),
+                  h: layout.rows[layout.rows.length - 1].y1 - layout.header.y0,
+              }
+            : null;
+    for (const f of layout.fields) {
+        const name = FIELD_LABELS[f.kind];
+        if (f.box.x < 0 || f.box.y < 0 || f.box.x + f.box.w > layout.page.width + 0.5 || f.box.y + f.box.h > layout.page.height + 0.5) problems.push(`La case « ${name} » sort de la page.`);
+        if (keepOut.some((k) => intersects(f.box, k))) problems.push(`La case « ${name} » recouvre du texte imprimé du modèle (en-tête ou intitulé).`);
+        if (table && intersects(f.box, table)) problems.push(`La case « ${name} » est dans le tableau des matières.`);
+        for (const other of layout.fields) {
+            if (other.id < f.id && intersects(f.box, other.box)) problems.push(`Les cases « ${name} » et « ${FIELD_LABELS[other.kind]} » se chevauchent.`);
+        }
+    }
+    const sorted = [...layout.columns].sort((a, b) => a.x0 - b.x0);
+    for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i].x0 < sorted[i - 1].x1 - 1) problems.push(`Les colonnes « ${sorted[i - 1].label} » et « ${sorted[i].label} » se chevauchent.`);
+    }
+    return [...new Set(problems)];
+}

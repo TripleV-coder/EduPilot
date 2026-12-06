@@ -28,6 +28,8 @@ export type GenerateResult =
 const fail = (status: number, error: string, refusals: Refusal[] = []): GenerateResult => ({ ok: false, status, error, refusals });
 
 export interface GenerateOptions {
+    /** Octets des modèles déjà lus (production d'une classe entière : un seul accès au fichier par modèle). */
+    fileCache?: Map<string, Uint8Array>;
     /** Aperçu d'un modèle précis, même brouillon (écran des modèles) : jamais signé. */
     previewTemplateId?: string;
 }
@@ -69,9 +71,14 @@ export async function generateBulletinPdf(expectedSchoolId: string | null, stude
                 ]);
             }
         }
-        const file = await readTemplateFile(schoolId, chosen);
-        if (!file) return fail(500, "Le fichier du modèle est introuvable : déposez-le de nouveau.");
-        template = { kind: chosen.sourceKind === "PDF" ? ("PDF" as const) : ("IMAGE" as const), bytes: new Uint8Array(file.data), layout };
+        let bytes = options.fileCache?.get(chosen.id);
+        if (!bytes) {
+            const file = await readTemplateFile(schoolId, chosen);
+            if (!file) return fail(500, "Le fichier du modèle est introuvable : déposez-le de nouveau.");
+            bytes = new Uint8Array(file.data);
+            options.fileCache?.set(chosen.id, bytes);
+        }
+        template = { kind: chosen.sourceKind === "PDF" ? ("PDF" as const) : ("IMAGE" as const), bytes, layout };
         templateName = chosen.name;
         source = "MODELE";
     } else {

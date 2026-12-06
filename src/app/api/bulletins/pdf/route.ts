@@ -7,6 +7,8 @@ import { generateBulletinPdf } from "@/lib/bulletins/generate";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { logger } from "@/lib/utils/logger";
 
+const MAX_CLASS_BULLETINS = 120;
+
 const pdfHeaders = (fileName: string, source: string) => ({
     "Content-Type": "application/pdf",
     "Content-Disposition": `inline; filename="${fileName || "bulletin"}.pdf"`,
@@ -54,12 +56,16 @@ export const GET = createApiHandler(async (request, context) => {
         const students = [...new Map(enrollments.map((e) => [e.student.id, e.student])).values()].sort((a, b) => a.user.lastName.localeCompare(b.user.lastName, "fr"));
         if (students.length === 0) return NextResponse.json({ error: "Aucun élève dans cette classe pour cette période." }, { status: 404 });
 
+        if (students.length > MAX_CLASS_BULLETINS) {
+            return NextResponse.json({ error: `Cette classe a ${students.length} élèves : au plus ${MAX_CLASS_BULLETINS} bulletins à la fois. Produisez les bulletins élève par élève.` }, { status: 422 });
+        }
+        const fileCache = new Map<string, Uint8Array>();
         const merged = await PDFDocument.create();
         const refused: string[] = [];
         for (const student of students) {
             const denied = await checkBulletinAccess(context.session, student, periodId);
             if (denied) return denied;
-            const result = await generateBulletinPdf(klass.schoolId, student.id, periodId);
+            const result = await generateBulletinPdf(klass.schoolId, student.id, periodId, { fileCache });
             if (!result.ok) {
                 refused.push(...result.refusals.map((r) => r.message), ...(result.refusals.length === 0 ? [`${student.user.lastName} ${student.user.firstName} : ${result.error}`] : []));
                 continue;

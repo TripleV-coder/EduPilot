@@ -156,7 +156,7 @@ describe("dépôt, preuve et production du bulletin", () => {
         expect((await pdf(A)).status).toBe(409);
 
         const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
-        expect(confirmed.status).toBe(200);
+        expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
         expect((confirmed.body as Json).status).toBe("PROVEN");
         const ok = await pdfWords(A);
         expect(ok.status).toBe(200);
@@ -255,4 +255,72 @@ describe("isolation entre écoles", () => {
         expect(policies.map((p) => p.policyname)).toContain("tenant_isolation");
     });
 
+});
+
+describe("essai de production, accès et plafonds", () => {
+    beforeAll(async () => {
+        await prisma.bulletinTemplate.updateMany({ where: { schoolId: A.schoolId }, data: { status: "ARCHIVED" } });
+    });
+
+    it("« C'est bon » exige un essai de production réussi : sinon refus avec la raison", async () => {
+        asChiefA();
+        const { bytes } = await buildTemplatePdf({ rowCount: 1, printedSubjects: ["Zzzz"] });
+        const created = await upload(bytes, "Une seule ligne, matière inconnue", college);
+        expect(created.status).toBe(201);
+        const id = created.body.id as string;
+        const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
+        expect(confirmed.status).toBe(422);
+        expect(JSON.stringify(confirmed.body)).toMatch(/essai de production a échoué/);
+        expect(JSON.stringify(confirmed.body)).toMatch(/Mathématiques/);
+        expect((await pdf(A)).status).toBe(409);
+        await callRoute(oneDelete as never, { method: "DELETE", path: `/api/bulletins/templates/${id}`, params: { id } });
+    }, 180_000);
+
+    it("l'essai réussi est enregistré dans la preuve (élève réel de l'école)", async () => {
+        asChiefA();
+        const { bytes } = await buildTemplatePdf({ printedSubjects: ["Mathématiques"] });
+        const created = await upload(bytes, "Essai enregistré", college);
+        const id = created.body.id as string;
+        const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
+        expect(confirmed.status).toBe(200);
+        const row = await prisma.bulletinTemplate.findUniqueOrThrow({ where: { id } });
+        const proof = row.proofReport as unknown as { verification: { cycles: string[]; items: Array<{ synthetic: boolean }> } };
+        expect(proof.verification.cycles).toEqual(["SECONDARY_COLLEGE"]);
+        expect(proof.verification.items[0].synthetic).toBe(false);
+        await callRoute(oneDelete as never, { method: "DELETE", path: `/api/bulletins/templates/${id}`, params: { id } });
+    }, 180_000);
+
+    it("aucune exemption pour SUPER_ADMIN : seule l'école qu'il a sélectionnée est visible", async () => {
+        actAs(sessionFor("SUPER_ADMIN", B.schoolId));
+        const json = await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${A.ids.student}&periodId=${A.ids.period}` });
+        expect([403, 404]).toContain(json.status);
+        const file = await callRoute(pdfGet as never, { path: `/api/bulletins/pdf?studentId=${A.ids.student}&periodId=${A.ids.period}` });
+        expect([403, 404]).toContain(file.status);
+        const klass = await callRoute(pdfGet as never, { path: `/api/bulletins/pdf?classId=${A.ids.class}&periodId=${A.ids.period}` });
+        expect([403, 404]).toContain(klass.status);
+        // Son école sélectionnée reste servie
+        actAs(sessionFor("SUPER_ADMIN", A.schoolId));
+        expect((await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${A.ids.student}&periodId=${A.ids.period}` })).status).toBe(200);
+    });
+
+    it("l'école visée est celle de la période : un élève d'une école avec la période d'une autre ne donne rien", async () => {
+        asChiefB();
+        const res = await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${A.ids.student}&periodId=${B.ids.period}` });
+        expect([403, 404]).toContain(res.status);
+        const pdfRes = await callRoute(pdfGet as never, { path: `/api/bulletins/pdf?studentId=${A.ids.student}&periodId=${B.ids.period}` });
+        expect([403, 404]).toContain(pdfRes.status);
+    });
+
+    it("plafond de modèles par école", async () => {
+        const Q = await seedTenantGraph("btpl-q");
+        for (let i = 0; i < 12; i++) {
+            await prisma.bulletinTemplate.create({
+                data: { schoolId: Q.schoolId, name: `M${i}`, sourceKind: "PDF", fileName: `x${i}`, originalName: "x.pdf", cycles: [], classLevelIds: [], series: [], layout: {} },
+            });
+        }
+        actAs(sessionFor("SCHOOL_ADMIN", Q.schoolId, Q.adminId));
+        const { bytes } = await buildTemplatePdf({});
+        const res = await upload(bytes, "Un de trop", college);
+        expect(res.status).toBe(429);
+    }, 120_000);
 });
