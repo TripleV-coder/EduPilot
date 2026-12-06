@@ -1,0 +1,103 @@
+/**
+ * Contenu imprimé d'un bulletin (DECISIONS §9quinquies) : rien d'autre.
+ *
+ * Par matière : coefficient, MI, devoir 1, devoir 2, moyenne (primaire :
+ * coefficient et moyenne seulement). En bas : moyenne générale, rang et effectif,
+ * moyenne annuelle (dernier bulletin de l'année). Jamais d'absences, retards,
+ * incidents, décision du conseil, appréciations, moyennes de classe, plus faible
+ * ou plus forte moyenne, ni période précédente.
+ */
+import type { Cycle } from "./scope";
+
+export interface PrintableSubject {
+    subjectId: string;
+    name: string;
+    coefficient: number;
+    mi: number | null;
+    dev1: number | null;
+    dev2: number | null;
+    average: number | null;
+    /** Nombre de devoirs et compositions comptés (le bulletin n'a que deux colonnes). */
+    devoirCount: number;
+}
+
+export interface PrintableBulletin {
+    student: { firstName: string; lastName: string; matricule: string };
+    className: string;
+    periodName: string;
+    yearName: string;
+    cycle: Cycle;
+    subjects: PrintableSubject[];
+    generalAverage: number | null;
+    rank: number | null;
+    classSize: number | null;
+    /** Présent sur le dernier bulletin de l'année seulement. */
+    annual: { average: number | null; isProvisional: boolean } | null;
+}
+
+/** Sous-ensemble du bulletin calculé par `buildBulletinFrom` nécessaire à l'impression. */
+export interface BulletinSource {
+    student: { firstName: string; lastName: string; matricule: string };
+    class: { name: string; cycle: Cycle };
+    academicYear: string;
+    period: string;
+    subjects: Array<{
+        subjectId: string;
+        subjectName: string;
+        coefficient: number;
+        average: number | null;
+        interroAverage: number | null;
+        devoir1: number | null;
+        devoir2: number | null;
+        devoirCount: number;
+    }>;
+    generalAverage: number | null;
+    rank: number | string | null;
+    classSize: number | null;
+    annual: { average: number | null; isProvisional: boolean } | null;
+}
+
+export function toPrintable(b: BulletinSource): PrintableBulletin {
+    const rank = b.rank === null || b.rank === undefined ? null : Number(b.rank);
+    return {
+        student: { firstName: b.student.firstName, lastName: b.student.lastName, matricule: b.student.matricule },
+        className: b.class.name,
+        periodName: b.period,
+        yearName: b.academicYear,
+        cycle: b.class.cycle,
+        subjects: b.subjects.map((s) => ({
+            subjectId: s.subjectId,
+            name: s.subjectName,
+            coefficient: s.coefficient,
+            mi: s.interroAverage,
+            dev1: s.devoir1,
+            dev2: s.devoir2,
+            average: s.average,
+            devoirCount: s.devoirCount,
+        })),
+        generalAverage: b.generalAverage,
+        rank: rank !== null && Number.isFinite(rank) ? rank : null,
+        classSize: b.classSize,
+        annual: b.annual ? { average: b.annual.average, isProvisional: b.annual.isProvisional } : null,
+    };
+}
+
+/** Texte exact imprimé pour la liste des éléments scellés (empreinte = ce qui est imprimé). */
+export function printedContent(p: PrintableBulletin) {
+    const secondary = p.cycle !== "PRIMARY";
+    return {
+        cycle: p.cycle,
+        subjects: [...p.subjects]
+            .sort((a, b) => a.subjectId.localeCompare(b.subjectId))
+            .map((s) => ({
+                subjectId: s.subjectId,
+                coefficient: s.coefficient,
+                ...(secondary ? { mi: s.mi, dev1: s.dev1, dev2: s.dev2 } : {}),
+                average: s.average,
+            })),
+        generalAverage: p.generalAverage,
+        rank: p.rank,
+        classSize: p.classSize,
+        annualAverage: p.annual ? p.annual.average : null,
+    };
+}
