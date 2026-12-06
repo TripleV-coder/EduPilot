@@ -642,8 +642,8 @@ describe("callback redirect", () => {
   it("refuse une redirection externe (open redirect) au profit du tableau de bord", async () => {
     expect(await callbacks.redirect({ url: "https://evil.example/phish", baseUrl: base })).toBe(`${base}/dashboard`);
   });
-  it.skip("BUG: refuse un domaine qui ne fait que commencer comme baseUrl (open redirect par préfixe)", async () => {
-    // url.startsWith(baseUrl) accepte « https://app.edupilot.bj.evil.example » et « https://app.edupilot.bj@evil.example ».
+  it("refuse un domaine qui ne fait que commencer comme baseUrl (open redirect par préfixe)", async () => {
+    // Régression : url.startsWith(baseUrl) acceptait « …bj.evil.example » et « …bj@evil.example » ; l'origine est désormais comparée.
     expect(await callbacks.redirect({ url: `${base}.evil.example/phish`, baseUrl: base })).toBe(`${base}/dashboard`);
     expect(await callbacks.redirect({ url: `${base}@evil.example/phish`, baseUrl: base })).toBe(`${base}/dashboard`);
   });
