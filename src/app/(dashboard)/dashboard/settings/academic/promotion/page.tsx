@@ -2,6 +2,7 @@
 
 import { formatDecimal } from "@/lib/utils/formatters";
 import { cycleLabel } from "@/lib/benin/levels";
+import { exclusionThresholdFor, type GradingSettings } from "@/lib/academic/grading-rules";
 import type { SchoolLevel } from "@prisma/client";
 
 import { useMemo, useState } from "react";
@@ -105,12 +106,17 @@ function PromotionEngineContent() {
   );
 
   // Seuil de passage et option de rachat de l'établissement
-  const { data: rulesData } = useSWR<{ passingGrade: number; settings: { rescueAfterCouncil: boolean } }>(
+  const { data: rulesData } = useSWR<{ passingGrade: number; settings: Pick<GradingSettings, "rescueAfterCouncil" | "exclusionThresholds"> }>(
     "/api/config/grading",
     fetcher
   );
   const passingGrade = (typeof rulesData?.passingGrade === "number" ? rulesData.passingGrade : 10);
   const rescueAllowed = rulesData?.settings?.rescueAfterCouncil ?? false;
+  // Seuil bas du cycle de la classe (arrêté 012/MESTFP) : signalement seulement.
+  const selectedLevel = classes.find((c) => c.id === selectedClassId)?.classLevel?.level ?? null;
+  const exclusionThreshold = rulesData?.settings?.exclusionThresholds
+    ? exclusionThresholdFor(rulesData.settings, selectedLevel)
+    : null;
 
   const students = useMemo<StudentPromotion[]>(() => {
     const roster = (rosterData?.data ?? []) as RosterStudent[];
@@ -355,6 +361,11 @@ function PromotionEngineContent() {
                       <tr key={s.id} className="hover:bg-background/30 transition-colors">
                         <td className="px-6 py-4">
                           <p className="font-bold">{s.name}</p>
+                          {exclusionThreshold !== null && s.average !== null && s.average < exclusionThreshold ? (
+                            <p className="text-xs font-semibold text-destructive">
+                              Exclusion proposée : moyenne sous {formatDecimal(exclusionThreshold, 2)} / 20. Décision du conseil (« Départ » pour l&apos;enregistrer).
+                            </p>
+                          ) : null}
                           {s.status === "PROMOTE" && s.average !== null && s.average < passingGrade ? (
                             <p className="text-xs text-muted-foreground">
                               {rescueAllowed
