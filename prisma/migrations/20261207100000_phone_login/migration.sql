@@ -1,6 +1,9 @@
 -- Connexion par numéro de téléphone (code SMS / WhatsApp), parents et élèves seulement.
 -- Seule l'empreinte HMAC du code est conservée ; une ligne sans userId est un leurre
 -- (numéro inconnu, personnel, partagé, plafond atteint) pour ne pas révéler les comptes.
+-- Pas de RLS sur cette table, volontairement : elle est lue AVANT toute authentification
+-- (aucune session, donc aucun contexte d'école) et ne porte aucune donnée d'école :
+-- un numéro, une empreinte, des compteurs. `schoolId` ne sert qu'au plafond quotidien d'envois.
 CREATE TABLE "login_codes" (
     "id" TEXT NOT NULL,
     "phoneDigits" TEXT NOT NULL,

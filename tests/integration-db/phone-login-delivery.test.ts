@@ -5,13 +5,13 @@ import { createSchool, uniqueCode } from "./helpers";
 import { runAsSystem } from "@/lib/db/db-context";
 import { JOB_HANDLERS } from "@/lib/jobs/handlers";
 import { authorizePhoneCode } from "@/lib/auth/config";
-import { requestLoginCode } from "@/lib/auth/phone-login";
+import { requestLoginCode, unsealCode } from "@/lib/auth/phone-login";
 
 /**
- * Envoi réel du code par le canal des familles (file d'envoi, journal des
- * communications), Meta et la passerelle SMS simulés par fetch : le code part
- * par WhatsApp, le SMS ne sert que de secours, et le journal ne garde jamais
- * le code.
+ * Envoi réel du code (tâche `login-code.send`), Meta et la passerelle SMS simulés
+ * par fetch. La tâche ne porte que l'identifiant de la ligne `login_codes` : le
+ * code n'est lu qu'au moment de l'envoi, et ne figure ni dans la file, ni dans
+ * son historique, ni dans le journal des communications.
  */
 const ENV: Record<string, string> = {
   NEXTAUTH_SECRET: "secret-maitre-de-test-connexion-telephone-0123",
@@ -21,17 +21,31 @@ const ENV: Record<string, string> = {
   SMS_WEBHOOK_URL: "https://sms.fournisseur.example/send",
 };
 let schoolId: string;
-
-const jobsOf = (type: string) => prisma.backgroundJob.findMany({ where: { schoolId, type }, orderBy: { createdAt: "asc" } });
-const codeIn = (text: string) => /\b(\d{6})\b/.exec(text)![1];
+let ipCounter = 0;
+const ip = () => `10.77.${randomInt(1, 250)}.${++ipCounter % 250}`;
 
 async function newParent() {
   const local = `01${String(randomInt(0, 10 ** 8)).padStart(8, "0")}`;
+  const digits = `229${local}`;
   const user = await prisma.user.create({
-    data: { email: `${uniqueCode("tel")}@integration.test`, password: "x", firstName: "Awa", lastName: "Dossou", role: "PARENT", schoolId, phone: local },
+    data: {
+      email: `${uniqueCode("tel")}@integration.test`,
+      password: "x",
+      firstName: "Awa",
+      lastName: "Dossou",
+      role: "PARENT",
+      schoolId,
+      phone: local,
+      phoneVerifiedAt: new Date(),
+      phoneVerifiedDigits: digits,
+    },
   });
-  return { local, user };
+  return { local, digits, user };
 }
+
+const allJobs = () => prisma.backgroundJob.findMany({ where: { schoolId, type: "login-code.send" }, orderBy: { createdAt: "asc" } });
+const run = (loginCodeId: string) => runAsSystem("test", () => JOB_HANDLERS["login-code.send"]({ loginCodeId }));
+const fetched = () => vi.mocked(fetch).mock.calls.map(([url, init]) => ({ url: String(url), body: String((init as RequestInit | undefined)?.body ?? "") }));
 
 beforeAll(async () => {
   for (const [name, value] of Object.entries(ENV)) vi.stubEnv(name, value);
@@ -40,6 +54,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await prisma.backgroundJob.deleteMany({ where: { schoolId } });
   await prisma.communicationLog.deleteMany({ where: { schoolId } });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ messages: [{ id: "wamid.1" }] }), { status: 200 })));
 });
 afterAll(async () => {
   await prisma.backgroundJob.deleteMany({ where: { schoolId } });
@@ -49,46 +64,87 @@ afterAll(async () => {
 });
 
 describe("envoi du code de connexion", () => {
-  it("part par WhatsApp ; le journal ne contient pas le code ; le code reçu ouvre la session", async () => {
-    const { local, user } = await newParent();
-    expect(await runAsSystem("test", () => requestLoginCode({ phone: local, ip: "10.1.0.1" }))).toEqual({ status: "accepted" });
+  it("la file ne porte qu'une référence : le code n'apparaît dans aucune ligne de background_jobs", async () => {
+    const { local, digits } = await newParent();
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
 
-    const jobs = await jobsOf("whatsapp.send");
+    const row = await prisma.loginCode.findFirstOrThrow({ where: { phoneDigits: digits } });
+    const code = unsealCode(row.codeSealed!);
+    const jobs = await allJobs();
     expect(jobs).toHaveLength(1);
-    expect(await jobsOf("sms.send")).toHaveLength(0);
-    const code = codeIn((jobs[0].payload as { text: string }).text);
+    expect(jobs[0].payload).toEqual({ loginCodeId: row.id });
+    expect(JSON.stringify(await prisma.backgroundJob.findMany({ where: { schoolId } }))).not.toContain(code);
+  });
 
+  it("part par WhatsApp avec le code déchiffré ; le journal ne le contient pas ; le code reçu ouvre la session", async () => {
+    const { local, digits, user } = await newParent();
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
+    const row = await prisma.loginCode.findFirstOrThrow({ where: { phoneDigits: digits } });
+    const code = unsealCode(row.codeSealed!);
+
+    await run(row.id);
+
+    const calls = fetched();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toContain("graph.facebook.com");
+    expect(calls[0].body).toContain(code);
     const log = await prisma.communicationLog.findFirstOrThrow({ where: { schoolId, userId: user.id } });
-    expect(log.type).toBe("AUTHENTICATION");
+    expect(log).toMatchObject({ type: "AUTHENTICATION", channel: "WHATSAPP", status: "SENT", externalId: "wamid.1" });
     expect(JSON.stringify(log)).not.toContain(code);
-    expect(log.metadata).toMatchObject({ sensitive: true, smsFallback: true });
 
     expect((await authorizePhoneCode({ phone: local, code }))?.id).toBe(user.id);
   });
 
-  it("refus définitif de WhatsApp : le SMS de secours porte le code, sans le laisser dans le journal", async () => {
-    const { local, user } = await newParent();
-    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: "10.1.0.2" }));
-    const [job] = await jobsOf("whatsapp.send");
-    const code = codeIn((job.payload as { text: string }).text);
+  it("refus de WhatsApp : le SMS de secours part avec le code, sans le laisser dans le journal", async () => {
+    const { local, digits } = await newParent();
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
+    const row = await prisma.loginCode.findFirstOrThrow({ where: { phoneDigits: digits } });
+    const code = unsealCode(row.codeSealed!);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("graph.facebook.com")
+          ? new Response(JSON.stringify({ error: { message: "numéro sans WhatsApp" } }), { status: 400 })
+          : new Response(JSON.stringify({ id: "sms-1" }), { status: 200 }),
+      ),
+    );
 
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "numéro sans WhatsApp" } }), { status: 400 })));
-    await runAsSystem("test", () => JOB_HANDLERS["whatsapp.send"](job.payload as never));
+    await run(row.id);
 
-    const sms = await jobsOf("sms.send");
-    expect(sms).toHaveLength(1);
-    expect(codeIn((sms[0].payload as { message: string }).message)).toBe(code);
-    const log = await prisma.communicationLog.findFirstOrThrow({ where: { schoolId, userId: user.id } });
-    expect(log.status).toBe("FAILED");
-    expect(JSON.stringify(log)).not.toContain(code);
-    expect(log.metadata).toMatchObject({ fallback: "SMS" });
+    const calls = fetched();
+    expect(calls.map((call) => call.url.includes("sms.fournisseur"))).toEqual([false, true]);
+    expect(calls[1].body).toContain(code);
+    const logs = await prisma.communicationLog.findMany({ where: { schoolId }, orderBy: { createdAt: "asc" } });
+    expect(logs.map((log) => `${log.channel}:${log.status}`)).toEqual(["WHATSAPP:FAILED", "SMS:SENT"]);
+    expect(JSON.stringify(logs)).not.toContain(code);
   });
 
   it("WhatsApp non configuré : le code part directement par SMS", async () => {
     vi.stubEnv("WHATSAPP_PHONE_ID", "");
-    const { local } = await newParent();
-    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: "10.1.0.3" }));
-    expect(await jobsOf("whatsapp.send")).toHaveLength(0);
-    expect(await jobsOf("sms.send")).toHaveLength(1);
+    const { local, digits } = await newParent();
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
+    const row = await prisma.loginCode.findFirstOrThrow({ where: { phoneDigits: digits } });
+    await run(row.id);
+    expect(fetched().map((call) => call.url)).toEqual(["https://sms.fournisseur.example/send"]);
+    vi.stubEnv("WHATSAPP_PHONE_ID", ENV.WHATSAPP_PHONE_ID);
+  });
+
+  it("code déjà utilisé, expiré ou épuisé : la tâche n'envoie rien", async () => {
+    const { local, digits } = await newParent();
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
+    const row = await prisma.loginCode.findFirstOrThrow({ where: { phoneDigits: digits } });
+    await prisma.loginCode.update({ where: { id: row.id }, data: { consumedAt: new Date(), codeSealed: null } });
+    await run(row.id);
+    await run("inexistant");
+    expect(fetched()).toHaveLength(0);
+  });
+
+  it("un renvoi pendant la validité remet le même code en file, toujours par référence", async () => {
+    const { local, digits } = await newParent();
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
+    await runAsSystem("test", () => requestLoginCode({ phone: local, ip: ip() }));
+    const row = await prisma.loginCode.findFirstOrThrow({ where: { phoneDigits: digits } });
+    expect(row.sends).toBe(2);
+    expect((await allJobs()).map((job) => job.payload)).toEqual([{ loginCodeId: row.id }, { loginCodeId: row.id }]);
   });
 });

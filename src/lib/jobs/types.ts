@@ -17,6 +17,12 @@ export interface JobPayloads {
      * Émission d'une facture normalisée e-MECeF (DGI) pour un paiement validé.
      * Posée par la base à la validation du paiement ; ne bloque jamais l'encaissement.
      */
+    /**
+     * Envoi d'un code de connexion par téléphone. Ne porte QUE la référence de la ligne
+     * `login_codes` : le code (scellé en base) est lu au moment de l'envoi, jamais copié
+     * dans la file ni dans son historique.
+     */
+    "login-code.send": { loginCodeId: string };
     "emecef.issue": { invoiceId: string; schoolId: string };
 }
 

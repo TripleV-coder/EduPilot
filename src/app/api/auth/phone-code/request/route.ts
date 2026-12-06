@@ -30,6 +30,13 @@ export const POST = createApiHandler(
         { status: 400 },
       );
     }
+    if (outcome.status === "unavailable") {
+      // Compteurs partagés indisponibles : aucun envoi sans limite fiable (chaque code coûte un message)
+      return NextResponse.json(
+        { error: "Service momentanément indisponible. Réessayez dans quelques instants." },
+        { status: 503, headers: { "Retry-After": "30" } },
+      );
+    }
     if (outcome.status === "rate_limited") {
       const retryAfter = Math.max(1, Math.ceil((outcome.reset.getTime() - Date.now()) / 1000));
       return NextResponse.json(

@@ -12,18 +12,21 @@ La case **« Rester connecté sur cet appareil »** garde la session ouverte **3
 La direction peut envoyer à un compte **pas encore activé** un **lien d'activation** (liste des comptes, statut « À activer »). Le lien, valable **72 heures** et à usage unique, permet de choisir directement son mot de passe, sans mot de passe provisoire. Il part par e-mail ; s'il ne peut pas partir, la direction le voit et peut le transmettre elle-même (SMS, WhatsApp). Un nouveau lien annule le précédent ; un compte déjà activé n'en reçoit plus.
 
 ### Se connecter avec son numéro de téléphone (parents et élèves) ✅
-Sur l'écran de connexion, l'onglet **« Téléphone »** permet de se connecter sans mot de passe :
+L'onglet **« Téléphone »** de l'écran de connexion permet de se connecter sans mot de passe, **à condition d'avoir vérifié son numéro une première fois**.
 
-1. saisissez votre numéro (avec ou sans l'indicatif +229) ;
+**Vérifier son numéro (une seule fois)** : connectez-vous avec votre e-mail, ouvrez *Paramètres → Mon profil*, vérifiez que votre numéro est bien enregistré (avec l'indicatif +229), puis touchez **« Vérifier ce numéro »**. Un code à 6 chiffres arrive sur ce numéro ; saisissez-le. Si vous changez de numéro, il faut le vérifier de nouveau. Un numéro ne peut être vérifié que sur **un seul** compte : si l'écran dit qu'il l'est déjà ailleurs, demandez à l'établissement de corriger le numéro.
+
+**Se connecter ensuite** :
+1. saisissez votre numéro ;
 2. vous recevez un **code à 6 chiffres** par WhatsApp, ou par SMS si WhatsApp n'est pas possible ;
-3. saisissez ce code : il est valable **10 minutes**, ne sert **qu'une fois**, et on a **5 essais**. Après cela, ou si le code a expiré, demandez-en un nouveau.
+3. saisissez ce code : il est valable **10 minutes**, ne sert **qu'une fois**, et on a **5 essais**. Après cela, ou si le code a expiré, demandez-en un nouveau. Si vous redemandez un code alors que le premier est encore valable, c'est **le même code** qui est renvoyé.
 
 Bon à savoir :
-- l'écran répond de la même façon que le numéro soit connu ou non : il ne dit jamais si un compte existe. Si rien n'arrive, vérifiez que l'établissement a bien enregistré votre numéro ;
-- le numéro doit être celui d'**un seul** compte parent ou élève ; si plusieurs comptes le partagent, aucun code n'est envoyé, demandez à l'établissement de le corriger ;
+- l'écran répond de la même façon que le numéro soit connu ou non : il ne dit jamais si un compte existe. Si rien n'arrive, vérifiez que votre numéro est enregistré **et vérifié** ;
+- après trop d'échecs sur un même numéro (10 en une heure, 20 en un jour), la connexion par téléphone de ce numéro est suspendue un moment. **Votre compte n'est pas verrouillé** : l'e-mail et le mot de passe restent utilisables ;
 - le **personnel** (enseignants, direction, comptabilité, administrateurs) ne peut pas se connecter par code : il garde son mot de passe et sa double vérification ;
 - si la double vérification est activée sur votre compte, elle reste demandée après le code ;
-- les demandes de code sont limitées (3 par numéro et par quart d'heure) ; l'établissement fixe aussi un nombre maximal de codes envoyés par jour (*Paramètres → Paramètres de l'établissement*, « Communication et services »), car chaque message a un coût.
+- les envois sont limités : 8 codes par numéro et par jour, et un plafond quotidien par établissement (*Paramètres → Paramètres de l'établissement*, « Communication et services »), car chaque message a un coût. La direction est **prévenue dans l'application** quand l'établissement atteint 80 % de ce plafond.
 
 ### La double vérification (recommandée)
 Dans *Paramètres → Sécurité & accès*, on peut activer la **double vérification**. En plus du mot de passe, un code à 6 chiffres est alors demandé à chaque connexion ; il est donné par une application de codes sur le téléphone. Des **codes de secours** sont fournis à l'activation : gardez-les en lieu sûr.

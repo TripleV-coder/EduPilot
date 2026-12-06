@@ -146,6 +146,37 @@ export async function checkRateLimitKey(
     );
 }
 
+/** Le magasin partagé des compteurs est indisponible : ce chemin refuse plutôt que de se replier en mémoire. */
+export class RateLimitStoreUnavailableError extends Error {
+    constructor() {
+        super("Compteurs partagés indisponibles");
+        this.name = "RateLimitStoreUnavailableError";
+    }
+}
+
+/**
+ * Comme `checkRateLimitKey`, mais SANS repli mémoire : si la base des compteurs est
+ * lente ou injoignable, l'appel lève `RateLimitStoreUnavailableError`. Pour les chemins
+ * qui coûtent de l'argent (envoi de codes par SMS), où un compteur local par processus
+ * multiplierait la limite par le nombre d'instances.
+ */
+export async function checkRateLimitKeyStrict(
+    key: string,
+    config: RateLimitConfig
+): Promise<RateLimitResult> {
+    if (!sharedStoreEnabled()) return consumeMemory(key, config);
+    const blocked = blockedUntil.get(key);
+    if (blocked !== undefined && blocked > Date.now()) {
+        return { success: false, remaining: 0, reset: new Date(blocked) };
+    }
+    return storeCircuit.run(
+        () => consumeShared(key, config),
+        () => {
+            throw new RateLimitStoreUnavailableError();
+        }
+    );
+}
+
 /**
  * Consomme une unité sur un limiteur nommé.
  *

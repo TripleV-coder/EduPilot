@@ -46,6 +46,13 @@ describe("POST /api/auth/phone-code/request", () => {
     expect((await response.json()).error).toContain("Numéro invalide");
   });
 
+  it("répond 503 quand les compteurs partagés sont indisponibles : aucun envoi sans limite fiable", async () => {
+    requestLoginCodeMock.mockResolvedValue({ status: "unavailable" });
+    const response = await call({ phone: "0197000000" });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("30");
+  });
+
   it("répond 429 avec Retry-After quand la limite est atteinte", async () => {
     requestLoginCodeMock.mockResolvedValue({ status: "rate_limited", reset: new Date(Date.now() + 120_000) });
     const response = await call({ phone: "0197000000" });

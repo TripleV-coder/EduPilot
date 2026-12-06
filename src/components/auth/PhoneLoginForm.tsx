@@ -149,7 +149,7 @@ export function PhoneLoginForm({ destination }: PhoneLoginFormProps) {
               />
             </div>
             <p id="phone-hint" className="text-xs text-muted-foreground">
-              Réservé aux parents et aux élèves, avec le numéro connu de l'établissement. Vous recevrez un code par WhatsApp ou par SMS.
+              Réservé aux parents et aux élèves, avec un numéro déjà vérifié dans votre profil (Paramètres → Mon profil). Vous recevrez un code par WhatsApp ou par SMS.
             </p>
           </div>
           <Button type="submit" disabled={loading} className="w-full h-11 font-semibold text-base">

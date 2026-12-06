@@ -7,6 +7,7 @@ import { deliverPushItems } from "@/lib/push/deliver";
 import prisma from "@/lib/prisma";
 import { CIRCUITS, getCircuitBreaker } from "@/lib/resilience/circuit-breaker";
 import { issueEmecefInvoice } from "@/lib/finance/emecef/service";
+import { deliverLoginCode } from "@/lib/auth/phone-login-delivery";
 import { PermanentJobError } from "./queue";
 import type { JobHandlers } from "./types";
 
@@ -51,6 +52,9 @@ export const JOB_HANDLERS: JobHandlers = {
         }
         await prisma.communicationLog.update({ where: { id: payload.logId }, data: { status: "RETRYING", error: reason } });
         throw new Error(reason);
+    },
+    "login-code.send": async (payload) => {
+        await deliverLoginCode(payload.loginCodeId);
     },
     "voice.send": async (payload) => {
         const result = await sendVoiceCall({

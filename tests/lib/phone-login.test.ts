@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({ default: {} }));
-vi.mock("@/lib/notifications/family-channel", () => ({ familyChannels: vi.fn(), queueFamilyMessages: vi.fn() }));
+vi.mock("@/lib/jobs/queue", () => ({ enqueueJobs: vi.fn() }));
 vi.mock("@/lib/utils/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 import {
@@ -11,7 +11,8 @@ import {
   hashesMatch,
   isPhoneLoginEligible,
   loginCodeMessage,
-  phoneVariants,
+  sealCode,
+  unsealCode,
 } from "@/lib/auth/phone-login";
 import { getLoginErrorMessage } from "@/lib/auth/login-errors";
 
@@ -95,16 +96,29 @@ describe("hashesMatch", () => {
   });
 });
 
-describe("phoneVariants", () => {
-  it("couvre les écritures courantes d'un numéro béninois à 10 chiffres", () => {
-    const variants = phoneVariants("2290197000000");
-    expect(variants).toEqual(
-      expect.arrayContaining(["2290197000000", "002290197000000", "0197000000", "97000000", "22997000000", "0022997000000"]),
-    );
+describe("sealCode / unsealCode", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXTAUTH_SECRET", "unit-test-secret-at-least-32-characters-long");
   });
 
-  it("reste limité à l'écriture internationale pour un autre pays", () => {
-    expect(phoneVariants("33612345678")).toEqual(["33612345678", "0033612345678"]);
+  it("restitue le code et ne le laisse pas lisible", () => {
+    const sealed = sealCode("042042");
+    expect(sealed).not.toContain("042042");
+    expect(sealed.split(":")).toHaveLength(3);
+    expect(unsealCode(sealed)).toBe("042042");
+  });
+
+  it("deux scellés du même code diffèrent (vecteur d'initialisation aléatoire)", () => {
+    expect(sealCode("123456")).not.toBe(sealCode("123456"));
+  });
+
+  it("un texte modifié, ou un autre secret, est refusé", () => {
+    const sealed = sealCode("123456");
+    const [iv, tag, text] = sealed.split(":");
+    const flipped = `${iv}:${tag}:${text.replace(/^./, text[0] === "0" ? "1" : "0")}`;
+    expect(() => unsealCode(flipped)).toThrow();
+    vi.stubEnv("NEXTAUTH_SECRET", "another-secret-at-least-32-characters-long!");
+    expect(() => unsealCode(sealed)).toThrow();
   });
 });
 
@@ -116,7 +130,12 @@ describe("messages", () => {
     expect(message).toContain("Ne le communiquez à personne");
   });
 
+  it("le SMS de vérification du numéro le dit", () => {
+    expect(loginCodeMessage("042042", true)).toContain("vérification de votre numéro");
+  });
+
   it("l'écran de connexion a un libellé pour chaque état du code", () => {
+    expect(getLoginErrorMessage("CredentialsSignin", "phone_blocked")).toContain("suspendue");
     expect(getLoginErrorMessage("CredentialsSignin", "invalid_code")).toContain("Code incorrect");
     expect(getLoginErrorMessage("CredentialsSignin", "code_expired")).toContain("expiré");
     expect(getLoginErrorMessage("CredentialsSignin", "too_many_attempts")).toContain("Trop d'essais");

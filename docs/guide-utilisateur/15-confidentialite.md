@@ -43,7 +43,7 @@ Ces modules sont **désactivables** (chapitre 1). La comparaison entre les sites
 Les modules **Santé** et **Bien-être** contiennent des données sensibles. Ils ne doivent être activés qu'avec une infirmerie ou une personne formée. Les signalements anonymes du bien-être ne gardent aucun lien avec leur auteur.
 
 ### Connexion par téléphone ✅
-Les codes de connexion ne sont jamais conservés tels quels : seule une empreinte illisible est gardée, et le journal des messages n'en garde pas le texte. Chaque connexion par code est inscrite dans le journal d'activité.
+Les codes de connexion ne sont jamais conservés lisibles : seule une empreinte illisible et une version chiffrée sont gardées, et elles sont effacées dès que le code est utilisé ou épuisé. Le code ne figure ni dans la file d'envoi ni dans le journal des messages. Le numéro doit avoir été **vérifié** par son propriétaire avant de servir à se connecter, et il est de nouveau à vérifier à chaque changement de numéro. Chaque connexion, échec ou vérification par code est inscrit dans le journal d'activité.
 
 ## 15.6 Suppression définitive d'un compte ✅
 L'administrateur de la plateforme ne peut supprimer définitivement qu'un compte **sans aucun historique** (par exemple un compte créé par erreur). Un élève qui a une inscription, une note ou un paiement est **anonymisé**, jamais effacé : les pièces comptables et l'historique scolaire sont conservés.

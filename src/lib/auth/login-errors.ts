@@ -14,6 +14,7 @@ const MESSAGES_BY_CODE: Record<string, string> = {
   invalid_code: "Code incorrect. Vérifiez le message reçu et réessayez.",
   code_expired: "Ce code a expiré ou n'existe pas. Demandez un nouveau code.",
   too_many_attempts: "Trop d'essais avec ce code. Demandez un nouveau code.",
+  phone_blocked: "Trop de tentatives avec ce numéro. La connexion par téléphone est suspendue un moment : réessayez plus tard ou utilisez votre mot de passe.",
   school_suspended:
     "L'accès de votre établissement est suspendu. Contactez sa direction ou le support EduPilot.",
 };

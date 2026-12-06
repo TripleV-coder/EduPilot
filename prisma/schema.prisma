@@ -247,6 +247,11 @@ model User {
   firstName                         String
   lastName                          String
   phone                             String?
+  /// Numéro prouvé par un code reçu dessus (connexion par téléphone). Remis à null par un
+  /// déclencheur de la base à tout changement de `phone`, quel que soit le chemin d'écriture.
+  phoneVerifiedAt                   DateTime?
+  /// Numéro vérifié au format international sans « + » ; unique entre comptes.
+  phoneVerifiedDigits               String?                     @unique
   avatar                            String?
   role                              UserRole
   roles                             UserRole[] // Hybrid roles support
@@ -419,7 +424,14 @@ model LoginCode {
   userId      String?
   /// École du compte, pour le plafond quotidien d'envois (null pour un leurre)
   schoolId    String?
+  /// LOGIN (connexion) ou VERIFY (vérification du numéro depuis le profil)
+  purpose     String    @default("LOGIN")
   codeHash    String
+  /// Code chiffré (AES-256-GCM) pour le renvoyer à l'identique et l'envoyer depuis la file
+  /// sans qu'il y figure ; effacé à l'usage, à l'épuisement des essais.
+  codeSealed  String?
+  /// Nombre d'envois de ce même code (renvois compris)
+  sends       Int       @default(1)
   attempts    Int       @default(0)
   expiresAt   DateTime
   consumedAt  DateTime?

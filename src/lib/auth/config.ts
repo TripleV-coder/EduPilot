@@ -27,12 +27,14 @@ import {
   ExpiredLoginCodeSignin,
   InvalidLoginCodeSignin,
   InvalidTwoFactorSignin,
+  PhoneLoginBlockedSignin,
   SchoolSuspendedSignin,
   TooManyCodeAttemptsSignin,
   withSigninErrorMapping,
 } from "./login-failure";
 import { checkLoginCode, isPhoneLoginEligible } from "./phone-login";
 import { toInternationalDigits } from "@/lib/notifications/phone";
+import { runAfterResponseOrNow } from "@/lib/system/run-in-background";
 import { isBlockedBySchoolSuspension } from "./school-suspension";
 import { resolveAuthRedirect } from "@/lib/security/safe-redirect";
 import {
@@ -173,17 +175,19 @@ export const authorizePhoneCode = withSigninErrorMapping(
 
     const outcome = await checkLoginCode(phone, code);
     if (outcome.status !== "ok") {
-      if (outcome.status !== "expired" && outcome.userId) {
-        await prisma.auditLog.create({
-          data: {
-            userId: outcome.userId,
-            action: "LOGIN_FAILED_PHONE_CODE",
-            entity: "user",
-            entityId: outcome.userId,
-            newValues: { reason: outcome.status },
-          },
+      // L'audit d'un échec lié à un vrai compte part après la réponse : un numéro inconnu
+      // (sans compte, donc sans audit) ne répond pas plus vite. Aucun verrouillage du compte :
+      // seul le canal téléphone est limité (par numéro, voir checkLoginCode), jamais le mot de passe.
+      if ((outcome.status === "invalid" || outcome.status === "too_many") && outcome.userId) {
+        const userId = outcome.userId;
+        const reason = outcome.status;
+        await runAfterResponseOrNow(async () => {
+          await prisma.auditLog.create({
+            data: { userId, action: "LOGIN_FAILED_PHONE_CODE", entity: "user", entityId: userId, newValues: { reason } },
+          });
         });
       }
+      if (outcome.status === "blocked") throw new PhoneLoginBlockedSignin();
       if (outcome.status === "too_many") throw new TooManyCodeAttemptsSignin();
       if (outcome.status === "invalid") throw new InvalidLoginCodeSignin();
       throw new ExpiredLoginCodeSignin();
