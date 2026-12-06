@@ -6,7 +6,9 @@ import { logger } from "@/lib/utils/logger";
 import { ensureSchoolAccess } from "@/lib/api/tenant-isolation";
 import { countsInAverage, gradeStatus, toDisplay } from "@/lib/academic/average-engine";
 import { computeClassPeriod } from "@/lib/academic/class-averages";
+import { loadPresentationForStudent } from "@/lib/bulletins/presentation";
 import { getPassingGrade } from "@/lib/academic/grading-settings";
+import { bulletinHeldForFamily } from "@/lib/finance/bulletin-hold";
 
 // Types for report card data
 interface SubjectGrade {
@@ -310,8 +312,14 @@ const { searchParams } = new URL(request.url);
       return NextResponse.json({ error: "Accès refusé : cet élève n'est pas dans vos classes" }, { status: 403 });
     }
 
+    // Même rétention que GET /api/bulletins : pas de contournement par cette route
+    const held = await bulletinHeldForFamily(session.user.role, studentId, student.schoolId);
+    if (held) return held;
+
     const reportCard = await getReportCardData(studentId, periodId);
-    return NextResponse.json(reportCard);
+    // Modèle choisi par l'école et scellé de signature, comme sur /api/bulletins
+    const presentation = await loadPresentationForStudent(student.schoolId, studentId, periodId);
+    return NextResponse.json({ ...reportCard, ...presentation });
 
   } catch (error) {
     logger.error("Error generating report card", error as Error);
@@ -362,8 +370,10 @@ const body = await request.json();
 
     const reportCardData = await getReportCardData(studentId, periodId);
 
+    const presentation = await loadPresentationForStudent(student.schoolId, studentId, periodId);
+
     if (format === "json") {
-      return NextResponse.json(reportCardData);
+      return NextResponse.json({ ...reportCardData, ...presentation });
     }
 
     // Une note « NC » ne bloque rien (décision du 2026-10-02) : le bulletin est
@@ -372,6 +382,7 @@ const body = await request.json();
 
     const pdfData = {
       ...reportCardData,
+      ...presentation,
       generatedBy: session.user.id,
       generatedAt: new Date().toISOString(),
     };

@@ -6,7 +6,7 @@
 import { publicBaseUrl } from "@/lib/system/platform";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { Permission, hasPermission, roleSatisfies, roleAppliesAtSchool } from "@/lib/rbac/permissions";
+import { Permission, hasPermission, roleSatisfies, rolesSatisfy, roleAppliesAtSchool, effectiveSessionRoles, actingRoleAtSchool } from "@/lib/rbac/permissions";
 import { Prisma } from "@prisma/client";
 import type { UserRole } from "@prisma/client";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
@@ -25,6 +25,7 @@ import { ServiceUnavailableError, serviceUnavailableResponse } from "@/lib/resil
 import { runWithDbContext } from "@/lib/db/db-context";
 import { dbContextForSession } from "@/lib/db/session-db-context";
 import { recordError, serverErrorReport } from "@/lib/monitoring/error-journal";
+import { subscriptionBlocksWrites } from "@/lib/billing/canonical-plans";
 
 // ============================================
 // CUID VALIDATION
@@ -238,6 +239,8 @@ interface HandlerOptions {
     rateLimitCount?: number;
     /** Taille maximale du corps de requête (octets) ; défaut DEFAULT_MAX_BODY_BYTES. */
     maxBodyBytes?: number;
+    /** Ne pas bloquer les écritures quand l'essai / l'abonnement est échu (facturation, webhooks). */
+    skipSubscriptionCheck?: boolean;
 }
 
 type RouteHandler = (
@@ -251,8 +254,8 @@ function denyIfOutsideGrantingSchools(session: Session, options: HandlerOptions)
     if (!byRole) return null;
     const active = getActiveSchoolId(session);
     if (!active) return null;
-    // Rôle principal seulement (cumul désactivé tant que les routes ne le gèrent pas)
-    const roles = [session.user.role];
+    // SEC-02 : rôles assignés, chacun borné à ses écoles (carte schoolIdsByRole).
+    const roles = effectiveSessionRoles(session.user);
 
     if (options.requiredPermissions && options.requiredPermissions.length > 0) {
         const ok = options.requiredPermissions.every((perm) =>
@@ -262,12 +265,67 @@ function denyIfOutsideGrantingSchools(session: Session, options: HandlerOptions)
     }
 
     if (options.allowedRoles && options.allowedRoles.length > 0) {
-        const granting = roles.filter((role) => roleSatisfies(role, options.allowedRoles!));
+        const granting = roles.filter((role) => rolesSatisfy([role], options.allowedRoles!));
         if (granting.length > 0 && !granting.some((role) => roleAppliesAtSchool(role, active, byRole))) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
     }
     return null;
+}
+
+function withActingRole(session: Session | null, options: HandlerOptions): Session | null {
+    if (!session?.user) return session;
+    const acting = actingRoleAtSchool(session.user, getActiveSchoolId(session), {
+        allowedRoles: options.allowedRoles,
+        requiredPermissions: options.requiredPermissions,
+    });
+    if (!acting || acting === session.user.role) return session;
+    return { ...session, user: { ...session.user, role: acting as UserRole } };
+}
+
+/** Compte, sécurité et droits de la personne : jamais coupés par un essai échu. */
+const SUBSCRIPTION_EXEMPT_PREFIXES = ["/api/auth", "/api/user", "/api/me", "/api/push", "/api/notifications", "/api/compliance"];
+
+function isSubscriptionExemptPath(pathname: string): boolean {
+    return SUBSCRIPTION_EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+/**
+ * Après 30 jours d'essai sans souscription ACTIVE : lectures OK, écritures du
+ * personnel refusées. Jamais bloqués : les familles (l'abonné est l'école ;
+ * un parent paie l'école, pas la plateforme) et le compte (mot de passe, 2FA,
+ * RGPD). Contrôle commercial, pas de sécurité : une base injoignable ne
+ * transforme pas chaque écriture en panne.
+ */
+async function subscriptionGate(request: NextRequest, session: Session): Promise<NextResponse | null> {
+    const method = (request.method ?? "").toUpperCase();
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+    const role = session.user.role;
+    if (role === "SUPER_ADMIN" || role === "PARENT" || role === "STUDENT") return null;
+    if (isSubscriptionExemptPath(new URL(request.url).pathname)) return null;
+    const schoolId = getActiveSchoolId(session);
+    if (!schoolId) return null;
+    try {
+        const { default: db } = await import("@/lib/prisma");
+        const school = await db.school.findUnique({
+            where: { id: schoolId },
+            select: { subscriptionStatus: true, trialEndsAt: true },
+        });
+        if (!subscriptionBlocksWrites(school?.subscriptionStatus, school?.trialEndsAt)) return null;
+    } catch (error) {
+        logger.warn("Contrôle d'abonnement indisponible : écriture autorisée", {
+            schoolId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+    }
+    return NextResponse.json(
+        {
+            error: "La période d'essai est terminée. Souscrivez pour continuer à enregistrer des données.",
+            code: "SUBSCRIPTION_BLOCKED",
+        },
+        { status: 402 },
+    );
 }
 
 type RouteContext = { params?: Promise<Record<string, string>> };
@@ -595,31 +653,36 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
             }
 
             if (options.allowedRoles && options.allowedRoles.length > 0 && session?.user) {
-                // Rôle PRINCIPAL seulement : les routes décident d'après lui
-                // (session.user.role) ; accepter un rôle secondaire à l'entrée
-                // donnait plus que chacun des rôles (escalade STAFF+TEACHER).
-                if (!roleSatisfies(session.user.role, options.allowedRoles)) {
+                // SEC-02 : cumul borné. Sans schoolIdsByRole → principal seul.
+                // Avec carte → rôles assignés ; denyIfOutsideGrantingSchools
+                // refuse l'école où le rôle ouvrant n'est pas accordé.
+                if (!rolesSatisfy(effectiveSessionRoles(session.user), options.allowedRoles)) {
                     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
                 }
             }
 
             if (options.requiredPermissions && options.requiredPermissions.length > 0 && session?.user) {
-                const userRole = session.user.role as UserRole;
+                const roles = effectiveSessionRoles(session.user) as UserRole[];
                 const hasAccess = options.requiredPermissions.every(
-                    (perm: Permission) => hasPermission(userRole, perm)
+                    (perm: Permission) => hasPermission(roles, perm)
                 );
                 if (!hasAccess) {
                     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
                 }
             }
 
-            // Une fonction secondaire n'est exercée que dans les écoles que
-            // cette fonction ouvre (TEACHER+ACCOUNTANT : pas de finance au
-            // rattachement d'enseignement). Absent de schoolIdsByRole : sessions
-            // anciennes, le périmètre union déjà calculé s'applique.
+            // Une fonction n'est exercée que dans les écoles que ce rôle ouvre
+            // (TEACHER+ACCOUNTANT : pas de finance au rattachement d'enseignement).
+            // Absent de schoolIdsByRole : sessions anciennes, principal seul.
             if (options.requireAuth !== false && session?.user && session.user.role !== "SUPER_ADMIN") {
                 const scoped = denyIfOutsideGrantingSchools(session, options);
                 if (scoped) return scoped;
+            }
+
+            // ── ESSAI / ABONNEMENT ÉCHU ── (après les contrôles d'accès : un refus reste un 403)
+            if (options.requireAuth !== false && session?.user && !options.skipSubscriptionCheck) {
+                const blocked = await subscriptionGate(request, session);
+                if (blocked) return blocked;
             }
 
             // Corps vérifié après les contrôles d'accès : une requête refusée
@@ -630,14 +693,18 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
             if (body === "invalid-json") return invalidJson();
             if (body === "unusable-json") return unusableJson();
 
+            // SEC-02 : la route voit le rôle exercé DANS l'école active, jamais
+            // un rôle accordé ailleurs (DIRECTOR à A + TEACHER à B → TEACHER à B).
+            const actingSession = withActingRole(session, options);
+
             // Contexte d'établissement transmis à PostgreSQL pour toute la
             // requête (audit M2) ; sans session, aucun : les tables sensibles
             // restent fermées, sauf contexte système déclaré par la route.
-            const response = await runWithDbContext(dbContextForSession(session), () =>
+            const response = await runWithDbContext(dbContextForSession(actingSession), () =>
                 handler(
                     request,
                     {
-                        session: session as Session,
+                        session: actingSession as Session,
                         params: routeContext?.params ?? Promise.resolve({}),
                     },
                     t,

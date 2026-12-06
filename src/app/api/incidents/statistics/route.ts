@@ -304,6 +304,8 @@ export const GET = createApiHandler(
       );
     }
   },
+  // Aligné sur GET /api/incidents : pas de comptable (finance seule).
+  { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "TEACHER", "STAFF", "PARENT", "STUDENT"] },
 );
 
 function format(date: Date, _formatStr: string): string {

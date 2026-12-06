@@ -21,6 +21,9 @@ const OVERRIDES = {
     cron: "CRON_SECRET",
     metrics: "METRICS_TOKEN",
     setup: "INITIAL_SETUP_TOKEN",
+    "receipt-verify": "RECEIPT_VERIFY_KEY",
+    "phone-login": "PHONE_LOGIN_KEY",
+    "bulletin-verify": "BULLETIN_VERIFY_KEY",
 };
 // La clé push (VAPID) se dérive aussi, mais au format des clés P-256 : voir
 // src/lib/push/config.ts (les abonnements push existants en dépendent).

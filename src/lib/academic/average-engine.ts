@@ -83,7 +83,8 @@ export function evaluationKind(type: EvaluationTypeLike | null | undefined): Eva
     const code = normalizeLabel(type?.code);
     const name = normalizeLabel(type?.name);
     if (["comp", "compo", "composition"].includes(code) || /\bcompositions?\b/.test(name)) return "COMPOSITION";
-    if (["ds", "dev", "devoir", "exam", "examen"].includes(code)) return "DEVOIR";
+    // DS1 / DS2 = devoirs surveillés (arrêté MESTFP 2020 : au moins 2 NPS par période)
+    if (["ds", "ds1", "ds2", "dev", "devoir", "exam", "examen"].includes(code) || /^ds\d+$/.test(code)) return "DEVOIR";
     if (/\b(devoirs?|examens?)\b/.test(name)) return "DEVOIR";
     return "INTERROGATION";
 }

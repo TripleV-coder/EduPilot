@@ -45,7 +45,8 @@
 | 2026-09-25 | **Primaire : une simple note sur 20 par matière** (la grille APC reste sur la copie) ; coefficients à 1 par défaut, modifiables |
 | 2026-06-15 | **Cycles offerts réglables par école** (primaire, collège, lycée), avec une navigation et des contrôles serveur qui masquent les cycles non offerts (`src/lib/benin/levels.ts`) |
 | 2026-07-02 | **Rôles** : `NETWORK_ADMIN` = SCHOOL_ADMIN de plusieurs écoles, jamais de portée globale (`roleSatisfies` aux points de contrôle). SUPER_ADMIN est à terme réduit au rôle d'opérateur de la plateforme (tranche B), avec un mode assistance audité (tranche C) |
-| 2026-10-24 | **Cumul de rôles** : les contrôles d'accès portent sur le **rôle principal** seulement |
+| 2026-11-30 | **NETWORK_ADMIN peut encaisser** dans les écoles de **son réseau** (héritage SCHOOL_ADMIN + `canAccessSchool`). Chaque encaissement est audité (`CASH_COLLECTION`, drapeau `networkCollection`). Jamais hors réseau |
+| 2026-10-24 | **Cumul de rôles** : remplacé le 2026-11-30 par le cumul borné par école (voir §6) |
 | 2026-07-21 | Après une promotion, l'inscription de départ passe au statut **`COMPLETED`** : un élève n'a jamais deux inscriptions actives |
 
 ## 5. Notes et moyennes
@@ -67,6 +68,10 @@
 | 2026-11-24 | **Bourses** : 1) les frais visés sont choisis **par l'école**, bourse par bourse (par défaut, tous les frais obligatoires) ; 2) une bourse vaut pour **l'année entière**, sans prorata ; 3) sur un échéancier en cours, la réduction s'applique **en partant de la dernière échéance** ; 4) un trop-perçu est **remboursé**, après une alerte à la comptabilité. Détail : `EDUPILOT_FINANCIAL_RELIABILITY.md` §3 |
 | 2026-11-24 | **Un paiement en ligne n'est jamais validé à la main** ; aucun paiement ne revient « en attente ». L'annulation manuelle reste possible, et une confirmation tardive authentique revalide alors le paiement |
 | 2026-07-04 | Le **versement d'une paie** ne génère pas d'écriture de règlement comptable (hors périmètre) |
+| 2026-11-24 | **La scolarité relève du service de comptabilité** : chaque encaissement de frais est passé automatiquement au journal (comptes SYSCOHADA par défaut 70100, 57100, 52100, 52200) |
+| 2026-11-30 | **Reçu vérifiable** : QR signé, page publique sans donnée personnelle. **Paiement groupé** : plusieurs enfants de la **même** école, un Mobile Money, répartition serveur sous un verrou par élève et par frais ; le montant reçu doit égaler la somme. Deux écoles ne sont jamais dans le même paiement |
+| 2026-11-30 | **Cumul de rôles borné** (SEC-02) : avec `schoolIdsByRole`, tous les rôles assignés comptent, chacun seulement dans les écoles qu'il ouvre. Sans carte (session ancienne), rôle principal seul. Pas d'union globale de permissions hors école |
+| 2026-11-30 | **Grille publique** : Essentiel 250 000 F/an (≤200 élèves), Fiabilité 400 000 F/an (≤500, mis en avant), Groupe sur devis. **Essai 30 jours** à la création (`trialEndsAt`). Jamais de commission sur les fonds de scolarité. Ne pas s'aligner sur 500 F/élève |
 | 2026-06-28 | **Paiements MoMo et FedaPay** branchés en réel ; **lien parent–enfant vérifié** par un code à usage unique (14 jours par défaut, réglable) ; **Alumni** et **contrôle d'accès** (points de scan, badges) en modèles réels |
 
 ## 7. Communication, IA, données
@@ -91,12 +96,53 @@
 
 ## 9. Décisions encore ouvertes (à trancher par le propriétaire)
 
-- Un `NETWORK_ADMIN` peut-il **encaisser** dans les écoles de son réseau ?
-- Périmètre exact du rôle **STAFF** ; la comptabilité voit-elle les incidents ?
-- Un **parent avec des enfants dans deux établissements** (session limitée à une école) : choix d'architecture.
-- Appel **par créneau** ; connexion par téléphone ou SMS ; transferts entre sites ; passage CM2 → 6e ;
-  règles DS1/DS2 ; **bulletin retenu si impayé**.
-- Moyenne annuelle (S1 + 2·S2) ÷ 3 si une école l'applique (convention à confirmer).
-- **Plan de comptes OHADA** des encaissements de scolarité (prérequis de FIN-04).
-- **Grille tarifaire publique** et essai gratuit (`EDUPILOT_PRODUCT_STRATEGY.md` §4).
-- Le parent doit-il pouvoir **choisir une tranche** précise (aujourd'hui : imputation chronologique, Q-FIN-02) ?
+- **Gabarit EducMaster** officiel (INT-01b) : à obtenir d'une école pilote ou du MESTFP.
+- **Accès e-MECeF de la DGI** (jeton et documentation développeur) : nécessaire à la recette de la facture normalisée.
+- **Confirmation par un comptable** des taux de paie préremplis (base ITS, plafond CNSS, ORTB) et par l'établissement des seuils d'exclusion (6,50 / 7,50).
+- Mise à jour du 2026-12-06 : les fonctions décidées le 2026-12-03 (§9ter) ne sont plus toutes « fermées » ; leur avancement est suivi dans `EDUPILOT_ROADMAP.md`.
+
+## 9bis. Tranché le 2026-11-30 (alignement Bénin)
+
+| Décision | Règle | Où |
+|---|---|---|
+| **STAFF** | Vie scolaire : présences, incidents, cantine, etc. **ACCOUNTANT** = finance seule, **pas** d'incidents (GET `/api/incidents` borné) | Matrice RBAC + `incidents/route.ts` |
+| **Parent multi-écoles** | Une session, plusieurs enfants : finance déjà multi-école ; bulletins via `canAccessSchool` (écoles des enfants), pas seulement l'école active | `bulletins/route.ts`, `school-access.ts` |
+| **Connexion** | E-mail + mot de passe (+ TOTP). Le téléphone sert aux **SMS / MoMo / codes parent**, pas au login V1 | `auth/config.ts`, notifications SMS |
+| **Transferts entre sites** | `POST /api/students/[id]/transfer` : ACTIVE → TRANSFERRED, nouvelle inscription, fiche basculée | `lib/students/transfer.ts` |
+| **CM2 → 6ᵉ** | Chaîne officielle `nextBeninGrade` si la séquence Prisma ne trouve pas le niveau suivant dans la même école ; sinon diplôme primaire + transfert réseau | `lib/benin/levels.ts`, `promotion.ts` |
+| **DS1 / DS2** | Types `DS1`/`DS2` (catégorie DEVOIR) ; formule matière inchangée (MI + D1 + D2) ÷ 3 ; moyenne annuelle = (S1+S2)/2 ou (T1+T2+T3)/3 — **pas** (S1+2·S2)/3 | `average-engine.ts`, seed |
+| **Appel par créneau** | Défaut **ON** (matin / après-midi) — régime discontinu primaire | `attendanceBySlot=1`, bulk + UI |
+| **Bulletin si impayé** | Défaut **OFF** (notes MESTFP 2017/2025) ; opt-in commercial `holdBulletinIfUnpaid=1`. Retenir = ne pas **remettre à la famille** (parent, élève) ; direction et enseignants le voient toujours. Frais obligatoires seulement. Même règle sur toutes les routes de bulletin | `lib/finance/bulletin-hold.ts` |
+| **Choix d'échéance parent** | Défaut **OFF** (chronologique) ; opt-in `parentMayPickInstallment` | initiate + pay + espace parent |
+| **Essai 30 j** | Écritures **du personnel** bloquées si essai échu / PAST_DUE / CANCELED (`SUBSCRIPTION_BLOCKED`), après les contrôles d'accès. Jamais bloqués : parents et élèves (un parent paie l'école, pas la plateforme), compte et droits (mot de passe, 2FA, RGPD, notifications). Base injoignable → écriture autorisée (contrôle commercial) | `createApiHandler` |
+| **Rôle exercé** | Avec plusieurs rôles, la route voit le rôle accordé **dans l'école active** (DIRECTOR à A + TEACHER à B → TEACHER à B), de préférence celui qui ouvre la route | `actingRoleAtSchool`, `createApiHandler` |
+| **UI transfert** | Bouton *Transférer* sur fiche élève ; même `organizationId` obligatoire ; fiche **et** compte basculés ; refus tant qu'un paiement en ligne vers l'école d'origine est en attente | `student-transfer-dialog.tsx`, `transfer.ts` |
+| **Grille publique** | Créée seulement si la table est vide ; jamais d'écriture par-dessus un prix réglé dans la console root | `ensureCanonicalPlans`, `public/plans` |
+| **Types DS à la création** | DS1 / DS2 / COMP / IE créés au provisioning d'une école | `provisioning.ts` |
+
+## 9ter. Tranché le 2026-12-03 (bouclage des fonctions partielles)
+
+| Décision | Règle |
+|---|---|
+| **Signature des bulletins** | Le chef d'établissement dépose une fois l'image de sa signature et le cachet de l'école. Après validation du conseil de classe, il clique « Signer les bulletins de la classe » : chaque bulletin est scellé (empreinte du contenu) et porte un code QR vérifiable publiquement, sans donnée personnelle |
+| **Signataires** | Le chef d'établissement, ou le censeur / directeur des études **par délégation explicite**, tracée (qui, quand, pour quelle période) |
+| **Modèle de bulletin** | Trois modèles (officiel, compact, détaillé) + réglages par école : logo, couleurs, en-tête ministériel, colonnes affichées, appréciations, pied de page, cachet |
+| **Numérotation des reçus** | Par école et par année scolaire, attribuée à la validation du paiement : `2026-2027/000123`. Remboursements dans une série à part : `AV-2026-2027/000004`. Jamais réutilisée ni modifiée |
+| **Paie** | Calcul automatique (CNSS salarié et employeur, risques professionnels, VPS, ITS par tranches, redevance ORTB) avec **taux configurés par l'établissement** ; valeurs officielles béninoises préremplies |
+| **Assistant** | Moteur local déterministe couvrant les questions courantes de chaque rôle + brouillons d'appréciations ; aucun service externe |
+| **Application** | Connexion par numéro de téléphone (code SMS) en plus de l'e-mail ; installation sur téléphone (PWA, pas d'application native : décision 2026-07-04) ; consultation hors connexion étendue |
+
+## 9quater. Tranché le 2026-12-06 (bouclage)
+
+| Décision | Règle |
+|---|---|
+| **Dossier médical** | L'élève lit le sien ; le parent **lit et complète** celui de ses enfants (création, contacts d'urgence). Vaccinations et allergies restent saisies par le personnel de santé et la direction. Accès borné à ses propres enfants et tracé |
+| **Échéances fiscales** | Réglables **par école** (libellé, jour, mois ou mensuel) ; aucune échéance affichée par défaut |
+| **Paie : valeurs préremplies** | Valeurs béninoises en vigueur, toutes modifiables : ITS par tranches (CGI art. 125), CNSS, **VPS 2 % pour l'enseignement privé** (4 % sinon), ORTB 1 000 F en mars et 3 000 F en juin. Points à confirmer : `docs/conformite/TEXTES_BENIN_2026-12-06.md` §2 |
+| **Connexion par téléphone** | Parents et élèves : code SMS de 6 chiffres, valable 10 min, 5 essais, en plus de l'e-mail. Le personnel garde mot de passe + 2FA, jamais le code seul |
+| **Hors-ligne étendu** | Emploi du temps, notes, devoirs, solde et historique des paiements, derniers bulletins. **Jamais le médical.** Effacé à la déconnexion et après 7 jours sans connexion |
+| **Délégation de signature** | Accordée pour **une période scolaire** précise, révocable à tout moment par le chef d'établissement, tracée |
+| **Seuil d'exclusion** | Seuil bas réglable par école et par cycle (défauts à confirmer : 6,50 collège, 7,50 lycée, arrêté 012/MESTFP du 7 février 2020). Sous ce seuil, le conseil voit « exclusion proposée » ; la décision reste humaine |
+| **Gratuité des filles (public)** | Pas maintenant : les clients visés sont des écoles privées |
+| **Facture normalisée (e-MECeF)** | Raccordement codé d'après le manuel public de la DGI, jeton par école (comme FedaPay), **désactivé tant qu'aucun jeton n'est saisi** ; recette réelle à l'obtention de l'accès DGI |
+| **Base de l'ITS** | Brut arrondi au millier inférieur par défaut, avec un réglage « déduire la CNSS salariale » ; à confirmer par un comptable |

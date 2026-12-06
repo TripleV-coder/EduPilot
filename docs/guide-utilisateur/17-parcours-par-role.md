@@ -370,7 +370,7 @@ Par la recherche rapide : *Saisie comptable OHADA*.
 ### Ce qu'il ne fait pas ✅
 Il ne voit **pas les notes** ni les dossiers scolaires détaillés ; il consulte les élèves seulement pour retrouver une famille.
 
-🔧 Points sensibles encore ouverts : voir chapitre 9.12 (numérotation continue des reçus, conservation des pièces après suppression d'un compte, contrôle du montant et de la devise de certaines confirmations en ligne).
+✅ La numérotation continue des reçus est en place (chapitre 9). La conservation des pièces après suppression d'un compte et le contrôle du montant et de la devise des confirmations en ligne sont réglés.
 
 ---
 
@@ -441,7 +441,7 @@ Par la recherche rapide : *Payer les frais*, *Justifier une absence*, *Signaler 
 **Payer en ligne** ✅ (chapitre 9.3)
 1. *Paiements* (ou **Payer en ligne** sur l'accueil).
 2. Choisir le frais : le montant est plafonné au reste à payer.
-3. Payer par MTN Mobile Money ou FedaPay (MTN, Moov, Celtiis), si l'école l'a configuré. Le paiement reste « en attente » jusqu'à la confirmation du fournisseur, puis devient « validé ».
+3. Payer par FedaPay (MTN, Moov ou Celtiis), sur le compte de l'école, si l'école l'a configuré. Le paiement reste « en attente » jusqu'à la confirmation du fournisseur, puis devient « validé ».
 4. Si le paiement en ligne n'est pas configuré, l'application le dit clairement : on paie alors au guichet.
 
 ### Ce qu'il ne peut pas faire ✅

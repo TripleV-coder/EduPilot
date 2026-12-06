@@ -12,6 +12,7 @@
  *   - évaluations antérieures à l'inscription dans la classe ignorées ;
  *   - moyennes de l'établissement d'origine pour les périodes non suivies (annuel).
  */
+import { createHash } from "node:crypto";
 import prisma from "@/lib/prisma";
 import {
     OFFICIAL_RULES,
@@ -152,8 +153,31 @@ function asCoefficientMap(value: unknown): Map<string, DecimalLike> | null {
     return new Map(Object.entries(value as Record<string, DecimalLike>));
 }
 
+/**
+ * Empreinte de la formule effectivement appliquée (DEF-018) : règles de calcul,
+ * coefficients et formules par matière, plus les calculs adaptés d'un élève.
+ * Stockée avec chaque moyenne enregistrée : si une règle change ensuite, on
+ * sait quelles moyennes ont été produites avec l'ancienne version.
+ */
+export function formulaFingerprint(material: unknown): string {
+    const canonical = (value: unknown): unknown => {
+        if (value instanceof Map) return canonical(Object.fromEntries(value));
+        if (Array.isArray(value)) return value.map(canonical);
+        if (value !== null && typeof value === "object" && !(value instanceof Date)) {
+            const plain = value as Record<string, unknown>;
+            // Decimal (Prisma) et objets à valeur : leur texte suffit.
+            if (typeof (plain as { toFixed?: unknown }).toFixed === "function") return String(value);
+            return Object.fromEntries(Object.keys(plain).sort().map((k) => [k, canonical(plain[k])]));
+        }
+        return value ?? null;
+    };
+    return createHash("sha256").update(JSON.stringify(canonical(material))).digest("hex").slice(0, 16);
+}
+
 export interface StudentPeriodResult {
     studentId: string;
+    /** Version de formule appliquée à cet élève (calculs adaptés compris). */
+    formulaVersion: string;
     enrolledAt: Date | null;
     averages: StudentAverages;
     /** Moyenne générale affichée (centième), null = non classé. */
@@ -174,6 +198,8 @@ export interface ClassPeriodResult {
     /** Règles de calcul appliquées (gelées si le conseil est validé). */
     rules: CalculationOptions;
     councilValidated: boolean;
+    /** Version de formule de la classe pour la période (sans calcul adapté). */
+    formulaVersion: string;
 }
 
 /** Moyennes de période de tous les élèves inscrits actifs d'une classe. */
@@ -222,8 +248,18 @@ async function computeClassPeriodFresh(params: {
     // ils ne peuvent plus être modifiés une fois la période validée)
     const adapted = (await studentFormulasOf(classSubjects.map((cs) => cs.id), [periodId])).get(periodId);
 
+    const classMaterial = {
+        rules,
+        // Trié par identifiant : l'ordre de lecture en base ne change pas la version.
+        subjects: subjectsWithCoef
+            .map((cs) => ({ id: cs.id, coefficient: String(cs.coefficient), formula: cs.formula }))
+            .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
+    };
+    const classFormulaVersion = formulaFingerprint(classMaterial);
+
     const students = new Map<string, StudentPeriodResult>();
     for (const e of enrollments) {
+        const own = adapted?.get(e.studentId);
         const averages = computeStudentAverages(
             records.filter((r) => r.studentId === e.studentId),
             subjectsWithCoef,
@@ -232,6 +268,7 @@ async function computeClassPeriodFresh(params: {
         );
         students.set(e.studentId, {
             studentId: e.studentId,
+            formulaVersion: own && own.size > 0 ? formulaFingerprint({ ...classMaterial, adapted: own }) : classFormulaVersion,
             enrolledAt: e.enrolledAt,
             averages,
             general: show(averages.general),
@@ -261,6 +298,7 @@ async function computeClassPeriodFresh(params: {
         coefficients,
         rules,
         councilValidated: council !== null,
+        formulaVersion: classFormulaVersion,
     };
 }
 

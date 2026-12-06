@@ -17,9 +17,9 @@
 |---|---|---|---|---|---|
 | OFF-02 | Page hors ligne mensongère | `dashboard/offline/page.tsx` | — | Liste conforme à `cache-policy.ts` | ✅ |
 | SEC-03 | Balayage IDOR à rejouer sur les routes récentes | `tenant-isolation-sweep.test.ts`, `fixtures/tenant-graph.ts` | — | Toute route `[id]` refuse une autre école | ✅ 20 routes ajoutées (98 balayées, 0 fuite) + test de complétude |
-| FIN-04 | Encaissements absents de la comptabilité | `lib/accounting`, `online-payments.ts`, `collection.ts`, `refunds.ts` | Plan de comptes validé | Écriture équilibrée par validation, annulation et remboursement ; somme compta = encaissé | 3 |
-| OFF-01 | Appel et notes hors ligne | nouveau `lib/offline/`, pages appel et notes, routes avec clé d'idempotence | — | Coupure réseau simulée : aucune saisie perdue, conflits présentés, aucun doublon | 5-8 |
-| PERF-01 | Mobile : TBT 0,6 à 1,8 s | écrans dashboard, students, finance | — | TBT < 300 ms, LCP < 2,5 s en 4G lente | 3-5 |
+| FIN-04 | Encaissements absents de la comptabilité | `lib/accounting/payment-posting.ts`, `collection.ts`, `online-payments.ts`, `/api/accounting/sync-payments` | Scolarité = service de comptabilité (décision du 2026-11-24) ; comptes SYSCOHADA par défaut | Écriture par validation, contre-passation, remboursement ; soldes = débits − crédits ; rattrapage idempotent | ✅ |
+| OFF-01 | Appel et notes hors ligne | `lib/offline/`, `use-offline-outbox`, pages appel et notes, `Evaluation.clientKey` | — | Coupure réseau simulée : aucune saisie perdue, refus présentés, aucun doublon | ✅ (page ouverte avant la coupure ; consultation hors ligne non couverte) |
+| PERF-01 | Mobile mesuré le 2026-11-24 : première visite LCP 0,8 à 3,1 s (élèves, finance, appel, saisie au-dessus de 2,5 s) parce que la session puis les données partaient après le HTML. **30/11** : session fournie par le serveur, premier contenu de ces quatre pages rendu dans le HTML. Mesure 4G lente à refaire. | `SessionProvider`, `lib/perf/preload-screens.ts` | — | LCP < 2,5 s en première visite sur les 5 pages | code livré, mesure restante |
 | FIN-03 / FIN-06 | Transitions de paiement implicites ; **validation manuelle d'un paiement en ligne possible (200)** | `lib/finance/payment-state.ts`, `finance/payments/[id]`, trigger `payments_no_return_to_pending` | — | Validation manuelle en ligne et retour à PENDING refusés, y compris en SQL direct | ✅ |
 
 ## P2 — différenciation
@@ -27,24 +27,38 @@
 | ID | Sujet | Dépendances | Effort |
 |---|---|---|---|
 | FIN-02 | Journal des événements fournisseur | — | ✅ 2026-11-24 (`payment_provider_events`) |
-| REC-01 | Reçus vérifiables par QR (page publique de vérification sans donnée personnelle) | — | 2 |
-| FIN-05 | Paiement de plusieurs enfants en une transaction (répartition serveur, un verrou par élève et par frais) | FIN-02 conseillé | 4 |
+| REC-01 | Reçus vérifiables par QR (page publique de vérification sans donnée personnelle) | — | ✅ 2026-11-30 |
+| FIN-05 | Paiement de plusieurs enfants d'une même école en une transaction (répartition serveur, un verrou par élève et par frais, somme exacte) | FIN-02 | ✅ 2026-11-30 |
 | INT-01a | Matricule EducMaster de l'élève (fiche, import, bulletin, unicité) | — | ✅ 2026-11-24 |
 | INT-01b | Export des notes au gabarit EducMaster + import des listes | **Gabarit officiel** (à obtenir d'une école pilote ou du MESTFP) | 3-5 |
-| BIZ-01 | Grille tarifaire publique + essai de 30 jours | Décision fondateur | 1 |
+| BIZ-01 | Grille tarifaire publique + essai de 30 jours | — | ✅ 2026-11-30 (Essentiel / Fiabilité / Groupe ; `trialEndsAt`) |
 | PIL-01 | 1 à 3 écoles pilotes avec indicateurs avant/après | Commercial | — |
-| SEC-02 | Cumul de rôles sûr | Décision produit | 2 |
+| SEC-02 | Cumul de rôles borné par école | — | ✅ 2026-11-30 |
 
 ## P3 — expansion
 
 IA (accélérer l'inférence ou proposer un serveur GPU mutualisé, avec mesure), API publique
-documentée avec webhooks sortants, multi-pays (devises, calendriers), facture électronique
-normalisée (marché ivoirien, cf. Lakoli).
+documentée avec webhooks sortants, multi-pays (devises, calendriers). La facture normalisée
+béninoise n'est plus une expansion : elle est obligatoire pour les écoles privées (INT-02).
+
+## Lot du 2026-12-06 — bouclage des décisions du 2026-12-03 (§9ter, §9quater)
+
+| ID | Sujet | État |
+|---|---|---|
+| REC-02 | Numérotation continue des reçus par école et par année (série AV pour les remboursements), isolée par école, numéro définitif | ✅ 2026-12-06 |
+| PAY-01 | Paie béninoise automatique (CNSS, ITS par tranches, ORTB, VPS 2 % privé) avec taux réglables et écriture SYSCOHADA détaillée | ✅ 2026-12-06 (taux à confirmer par un comptable) |
+| ACA-01 | Seuil d'exclusion proposée par cycle (arrêté 012/MESTFP) | ✅ 2026-12-06 (seuils à confirmer) |
+| ACA-02 | Version de formule stockée avec chaque moyenne (DEF-018) | ✅ 2026-12-06 |
+| HLT-01 | Dossier médical : lecture élève et parent, ouverture et contacts d'urgence par le parent | ✅ 2026-12-06 |
+| ACC-01 | Échéances fiscales saisies par école (fin de la liste fixe) | ✅ 2026-12-06 |
+| BUL-01 | Signature des bulletins de la classe, délégation par période, QR vérifiable, trois modèles | ✅ 2026-12-07 |
+| AUTH-01 | Connexion par code SMS (parents et élèves), numéro vérifié obligatoire, durcie après revue de sécurité | ✅ 2026-12-07 (modèle WhatsApp « authentification » à faire approuver par Meta) |
+| OFF-02 | Consultation hors connexion étendue (coffre chiffré, sans le médical, purge 7 jours) | ✅ 2026-12-07 |
+| INT-02 | Facture normalisée e-MECeF (obligatoire pour les écoles privées) : raccordement codé, désactivé sans jeton DGI | ✅ codé 2026-12-07 ; 🔧 recette bloquée par l'accès DGI (format à confirmer, ADR-0015) |
 
 ## Ordre conseillé des prochaines sessions
 
-1. Pousser QA-01 et réparer la CD (OPS-01).
-2. SEC-03, puis FIN-03 et FIN-02 (petits, sûrs, renforcent la promesse n° 1).
-3. FIN-04 dès que le plan de comptes est validé.
-4. OFF-01.
-5. PERF-01.
+1. **Fusion dans `main`** du lot du 2026-12-06/07 (validation complète faite le 2026-12-07 : 4 815 tests unitaires, 1 046 d'intégration, build).
+2. **SEC-04 — tranche B/C** : retirer les exemptions du SUPER_ADMIN aux contrôles d'école (129 occurrences dans 82 fichiers), mode assistance tracé.
+3. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette.
+4. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.

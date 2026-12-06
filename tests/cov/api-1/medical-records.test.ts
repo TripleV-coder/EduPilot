@@ -11,7 +11,7 @@ import { makeRequest, makeSession, FIXTURES, cuid } from "../../api/test-helpers
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   default: {
-    medicalRecord: { findUnique: vi.fn(), upsert: vi.fn() },
+    medicalRecord: { findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn() },
     studentProfile: { findUnique: vi.fn() },
     parentProfile: { findUnique: vi.fn() },
     auditLog: { create: vi.fn() },
@@ -89,13 +89,30 @@ describe("GET /api/medical-records", () => {
     );
   });
 
-  it.skip("BUG: un élève doit pouvoir lire son propre dossier médical", async () => {
-    // HEALTH_READ_ROLES inclut STUDENT/PARENT mais la route exige MEDICAL_READ,
-    // que ces rôles n'ont pas : la branche « élève » (l. 33-39) est inatteignable.
+  it("un élève lit son propre dossier médical (décision du 2026-12-06)", async () => {
     asRole("STUDENT");
     vi.mocked(prisma.studentProfile.findUnique).mockResolvedValue({ id: STUDENT_ID, schoolId: FIXTURES.schoolA, userId: "u" } as never);
     vi.mocked(prisma.medicalRecord.findUnique).mockResolvedValueOnce({ id: RECORD_ID } as never);
     expect((await get()).status).toBe(200);
+    expect(vi.mocked(prisma.medicalRecord.findUnique).mock.calls[0][0]).toEqual(
+      expect.objectContaining({ where: { studentId: STUDENT_ID } })
+    );
+  });
+
+  it("un parent lit le dossier de son enfant", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValueOnce({ parentStudents: [{ studentId: STUDENT_ID }] } as never);
+    vi.mocked(prisma.studentProfile.findUnique).mockResolvedValueOnce({ id: STUDENT_ID, schoolId: FIXTURES.schoolA, userId: "u" } as never);
+    vi.mocked(prisma.medicalRecord.findUnique).mockResolvedValueOnce({ id: RECORD_ID } as never);
+    expect((await get(`?studentId=${STUDENT_ID}`)).status).toBe(200);
+  });
+
+  it("un parent ne lit pas le dossier d'un enfant qui n'est pas le sien (403)", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValueOnce({ parentStudents: [{ studentId: "autre" }] } as never);
+    vi.mocked(prisma.studentProfile.findUnique).mockResolvedValueOnce({ id: STUDENT_ID, schoolId: FIXTURES.schoolA, userId: "u" } as never);
+    expect((await get(`?studentId=${STUDENT_ID}`)).status).toBe(403);
+    expect(prisma.medicalRecord.findUnique).not.toHaveBeenCalled();
   });
 });
 
@@ -150,6 +167,41 @@ describe("POST /api/medical-records", () => {
   });
 });
 
+describe("POST /api/medical-records — parent", () => {
+  const post = (body: unknown) => records.POST(makeRequest(base, { method: "POST", body }));
+
+  it("ouvre le dossier de son enfant s'il n'existe pas (création seule)", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValueOnce({ parentStudents: [{ studentId: STUDENT_ID }] } as never);
+    vi.mocked(prisma.studentProfile.findUnique).mockResolvedValueOnce({ id: STUDENT_ID, schoolId: FIXTURES.schoolA, userId: "u" } as never);
+    vi.mocked(prisma.medicalRecord.findUnique).mockResolvedValueOnce(null as never);
+    vi.mocked(prisma.medicalRecord.create).mockResolvedValueOnce({ id: RECORD_ID } as never);
+    const res = await post({ studentId: STUDENT_ID });
+    expect(res.status).toBe(201);
+    expect(prisma.medicalRecord.upsert).not.toHaveBeenCalled();
+  });
+
+  it("n'écrase jamais un dossier existant (409)", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValueOnce({ parentStudents: [{ studentId: STUDENT_ID }] } as never);
+    vi.mocked(prisma.studentProfile.findUnique).mockResolvedValueOnce({ id: STUDENT_ID, schoolId: FIXTURES.schoolA, userId: "u" } as never);
+    vi.mocked(prisma.medicalRecord.findUnique).mockResolvedValueOnce({ id: RECORD_ID } as never);
+    expect((await post({ studentId: STUDENT_ID, bloodType: "B+" })).status).toBe(409);
+    expect(prisma.medicalRecord.create).not.toHaveBeenCalled();
+    expect(prisma.medicalRecord.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refusé pour l'enfant d'un autre (403) et pour l'élève lui-même (403)", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValueOnce({ parentStudents: [{ studentId: "autre" }] } as never);
+    vi.mocked(prisma.studentProfile.findUnique).mockResolvedValueOnce({ id: STUDENT_ID, schoolId: FIXTURES.schoolA, userId: "u" } as never);
+    expect((await post({ studentId: STUDENT_ID })).status).toBe(403);
+    asRole("STUDENT");
+    expect((await post({ studentId: STUDENT_ID })).status).toBe(403);
+    expect(prisma.medicalRecord.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("/api/medical-records/[id]/emergency-contacts", () => {
   const url = `${base}/${RECORD_ID}/emergency-contacts`;
   const valid = { name: "Awa", relationship: "Mère", phone: "+22990000000" };
@@ -179,6 +231,29 @@ describe("/api/medical-records/[id]/emergency-contacts", () => {
     expect(prisma.emergencyContact.create).not.toHaveBeenCalled();
     expect(prisma.emergencyContact.update).not.toHaveBeenCalled();
     expect(prisma.emergencyContact.delete).not.toHaveBeenCalled();
+  });
+
+  it("parent : ajoute et modifie un contact pour son enfant, mais ne supprime pas", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.medicalRecord.findUnique).mockResolvedValue(recordOf(FIXTURES.schoolA));
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValue({ parentStudents: [{ studentId: STUDENT_ID }] } as never);
+    vi.mocked(prisma.emergencyContact.create).mockResolvedValueOnce({ id: "c1" } as never);
+    expect((await call(contacts.POST, "POST", "", valid)).status).toBe(201);
+    expect((await call(contacts.DELETE, "DELETE", "?contactId=c1")).status).toBe(403);
+    expect(prisma.emergencyContact.delete).not.toHaveBeenCalled();
+  });
+
+  it("parent : refusé sur le dossier d'un enfant qui n'est pas le sien", async () => {
+    asRole("PARENT");
+    vi.mocked(prisma.medicalRecord.findUnique).mockResolvedValue(recordOf(FIXTURES.schoolA));
+    vi.mocked(prisma.parentProfile.findUnique).mockResolvedValue({ parentStudents: [{ studentId: "autre" }] } as never);
+    expect((await call(contacts.POST, "POST", "", valid)).status).toBe(403);
+    expect(prisma.emergencyContact.create).not.toHaveBeenCalled();
+  });
+
+  it("élève : ne modifie pas les contacts (403)", async () => {
+    asRole("STUDENT");
+    expect((await call(contacts.POST, "POST", "", valid)).status).toBe(403);
   });
 
   describe("avec un dossier de l'école", () => {

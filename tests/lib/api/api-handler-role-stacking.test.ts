@@ -58,23 +58,34 @@ describe("createApiHandler — cumul des rôles", () => {
     expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(403);
   });
 
-  it("TEACHER principal + ACCOUNTANT secondaire : cumul désactivé, seul le rôle principal compte", async () => {
+  it("TEACHER principal + ACCOUNTANT secondaire : finance à l'école du comptable (cumul borné)", async () => {
     authMock.mockResolvedValue(
       session({
         roles: ["TEACHER", "ACCOUNTANT"],
+        schoolId: SCHOOL_A,
         accessibleSchoolIds: [SCHOOL_A, SCHOOL_B],
         schoolIdsByRole: { TEACHER: [SCHOOL_A, SCHOOL_B], ACCOUNTANT: [SCHOOL_A] },
       }),
     );
-    // Les routes décident d'après session.user.role : un rôle secondaire
-    // accepté à l'entrée donnait plus que chacun des rôles (audit 2026-10-24)
-    expect((await finance(get(), { params: Promise.resolve({}) })).status).toBe(403);
+    expect((await finance(get(), { params: Promise.resolve({}) })).status).toBe(200);
     expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(200);
   });
 
-  it("escalade STAFF principal + TEACHER secondaire : route réservée aux enseignants refusée", async () => {
+  it("STAFF principal + TEACHER secondaire sans carte école : notes refusées (session incomplète)", async () => {
     authMock.mockResolvedValue(session({ role: "STAFF", roles: ["STAFF", "TEACHER"] }));
     expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(403);
+  });
+
+  it("STAFF + TEACHER avec carte école : notes autorisées à l'école d'enseignement", async () => {
+    authMock.mockResolvedValue(
+      session({
+        role: "STAFF",
+        roles: ["STAFF", "TEACHER"],
+        schoolId: SCHOOL_A,
+        schoolIdsByRole: { STAFF: [SCHOOL_A], TEACHER: [SCHOOL_A] },
+      }),
+    );
+    expect((await grades(get("/api/grades"), { params: Promise.resolve({}) })).status).toBe(200);
   });
 
   it("TEACHER + ACCOUNTANT à l'école d'affectation seulement : finance refusée", async () => {
@@ -141,5 +152,54 @@ describe("createApiHandler — cumul des rôles", () => {
   it("multi-rôles visant une école hors de son périmètre (?schoolId) : refusé", async () => {
     authMock.mockResolvedValue(session({ role: "ACCOUNTANT", roles: ["ACCOUNTANT", "TEACHER"], accessibleSchoolIds: [SCHOOL_A] }));
     expect((await finance(get(`/api/finance/summary?schoolId=${SCHOOL_B}`), { params: Promise.resolve({}) })).status).toBe(403);
+  });
+});
+
+describe("createApiHandler — rôle vu par la route (école active)", () => {
+  const seenRole = createApiHandler(
+    async (_request, { session: s }) => NextResponse.json({ role: s.user.role }),
+    { allowedRoles: ["TEACHER", "DIRECTOR", "SCHOOL_ADMIN"] },
+  );
+
+  it("DIRECTOR à A + TEACHER à B, école active B : la route voit TEACHER", async () => {
+    authMock.mockResolvedValue(
+      session({
+        role: "DIRECTOR",
+        roles: ["DIRECTOR", "TEACHER"],
+        schoolId: SCHOOL_B,
+        accessibleSchoolIds: [SCHOOL_A, SCHOOL_B],
+        schoolIdsByRole: { DIRECTOR: [SCHOOL_A], TEACHER: [SCHOOL_B] },
+      }),
+    );
+    const res = await seenRole(get("/api/grades"), { params: Promise.resolve({}) });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ role: "TEACHER" });
+  });
+
+  it("même compte, école active A : la route voit DIRECTOR", async () => {
+    authMock.mockResolvedValue(
+      session({
+        role: "DIRECTOR",
+        roles: ["DIRECTOR", "TEACHER"],
+        schoolId: SCHOOL_A,
+        accessibleSchoolIds: [SCHOOL_A, SCHOOL_B],
+        schoolIdsByRole: { DIRECTOR: [SCHOOL_A], TEACHER: [SCHOOL_B] },
+      }),
+    );
+    expect(await (await seenRole(get("/api/grades"), { params: Promise.resolve({}) })).json()).toEqual({ role: "DIRECTOR" });
+  });
+
+  it("TEACHER principal + ACCOUNTANT même école, route finance : la route voit ACCOUNTANT", async () => {
+    const financeRole = createApiHandler(
+      async (_request, { session: s }) => NextResponse.json({ role: s.user.role }),
+      { allowedRoles: ["ACCOUNTANT", "DIRECTOR", "SCHOOL_ADMIN"] },
+    );
+    authMock.mockResolvedValue(
+      session({
+        roles: ["TEACHER", "ACCOUNTANT"],
+        schoolIdsByRole: { TEACHER: [SCHOOL_A], ACCOUNTANT: [SCHOOL_A] },
+      }),
+    );
+    expect(await (await financeRole(get(), { params: Promise.resolve({}) })).json()).toEqual({ role: "ACCOUNTANT" });
   });
 });

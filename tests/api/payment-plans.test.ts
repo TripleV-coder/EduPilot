@@ -5,6 +5,9 @@ import { auth } from "@/lib/auth";
 import { makeRequest, makeSession, cuid, FIXTURES } from "./test-helpers";
 import { loadScholarshipDiscounts } from "@/lib/finance/scholarships";
 
+// Écritures comptables (FIN-04) : prouvées sur base réelle
+// (tests/integration-db/accounting-payment-posting.test.ts) ; ici neutralisées.
+vi.mock("@/lib/accounting/payment-posting", () => ({ syncFeeAccounting: vi.fn(async () => 0) }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 // Verrou élève/frais et solde relu (lot 3b) : logique réelle prouvée contre
 // PostgreSQL (payment-collection-guard) ; ici solde ouvert.
@@ -34,6 +37,8 @@ vi.mock("@/lib/prisma", () => {
     scholarship: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },
     notification: { create: vi.fn(), createMany: vi.fn() },
+    // Paramètres de l'école : défauts (imputation chronologique)
+    configOption: { findFirst: vi.fn().mockResolvedValue(null) },
     // S6 : école sélectionnée du super-admin vérifiée en base
     school: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id })) },
   };

@@ -132,6 +132,10 @@ const PUBLIC_PREFIXES = [
   "/api/public",
   "/ecoles",
   "/ecole/",
+  // Vérification publique d'un reçu (QR) : aucun compte, aucune donnée personnelle.
+  "/verifier-recu",
+  // Vérification publique d'un bulletin signé (code QR) : aucune donnée personnelle
+  "/verification/",
   "/.well-known",
   "/_next",
   "/favicon",

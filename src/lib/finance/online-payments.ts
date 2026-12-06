@@ -46,6 +46,7 @@ import {
 import { createNotifications } from "@/lib/services/notification.service";
 import { INIT_UNCERTAIN_NOTE } from "@/lib/finance/providers/init-error";
 import { loadScholarshipDiscounts } from "@/lib/finance/scholarships";
+import { syncFeeAccounting } from "@/lib/accounting/payment-posting";
 
 export const ONLINE_PAYMENT_TTL_MS = 24 * 60 * 60 * 1000;
 export const EXPECTED_CURRENCY = "XOF";
@@ -104,7 +105,7 @@ export async function getFeeBalance(db: Db, studentId: string, feeId: string): P
 // ─────────────────────────── Confirmation ───────────────────────────
 
 export type ConfirmOutcome =
-    | { outcome: "CONFIRMED"; paymentId: string; overpaid: number }
+    | { outcome: "CONFIRMED"; paymentId: string; overpaid: number; confirmedCount?: number }
     | { outcome: "ALREADY_PROCESSED"; paymentId: string }
     | { outcome: "MISMATCH"; paymentId: string; reason: string }
     /** Plan incohérent : validation annulée en bloc, le paiement reste dans son état. */
@@ -395,6 +396,8 @@ export async function confirmOnlinePayment(params: {
             });
             // Même règle d'imputation que le guichet ; une erreur annule toute la validation
             await syncPaymentPlanLedger(tx, payment.studentId, payment.feeId);
+            // FIN-04 : encaissement passé au journal dans la même transaction
+            await syncFeeAccounting(tx, payment.studentId, payment.feeId);
             if (overpaid > 0) logger.warn("Paiement en ligne : trop-perçu", { paymentId: payment.id, overpaid, source: params.source });
             // Annulation décidée par l'école (ou d'origine inconnue) : un responsable doit le savoir
             const alert = current.status === "CANCELLED" && current.cancellationSource !== "PROVIDER" ? { origin, overpaid } : null;
@@ -449,8 +452,24 @@ export async function failOnlinePayment(
         },
         data: { status: "CANCELLED", cancellationSource: "PROVIDER" },
     });
-    if (result.count > 0) logger.info("Paiement en ligne annulé par le fournisseur", { reference, source });
-    return result.count;
+    if (result.count > 0) {
+        logger.info("Paiement en ligne annulé par le fournisseur", { reference, source });
+        return result.count;
+    }
+    // FIN-05 : la référence marchande d'un groupe est batchReference, pas reference.
+    const batch = await prisma.payment.updateMany({
+        where: {
+            batchReference: reference,
+            provider: binding.provider,
+            paymentAccountId: binding.paymentAccountId,
+            status: { in: ["PENDING", "EXPIRED"] satisfies PaymentStatus[] },
+            deletedAt: null,
+            refundOfId: null,
+        },
+        data: { status: "CANCELLED", cancellationSource: "PROVIDER" },
+    });
+    if (batch.count > 0) logger.info("Paiement groupé annulé par le fournisseur", { reference, source, count: batch.count });
+    return batch.count;
 }
 
 export type WebhookProvider = "FLUTTERWAVE" | "PAYSTACK";

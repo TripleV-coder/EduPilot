@@ -4,6 +4,7 @@ import { hash } from "@/lib/auth/password";
 import { Prisma, SchoolLevel, SchoolType, SiteType, UserRole } from "@prisma/client";
 import { DEFAULT_ENABLED_MODULES } from "@/lib/modules/catalog";
 import { defaultRetentionPoliciesForNewSchool } from "@/lib/security/retention-defaults";
+import { trialEndsAtFrom } from "@/lib/billing/canonical-plans";
 
 function trimOrNull(value?: string | null) {
   const trimmed = value?.trim();
@@ -207,6 +208,8 @@ export async function createSchoolWithDefaults(
       siteType: parentSchoolId ? "ANNEXE" : (input.siteType ?? "MAIN"),
       parentSchoolId,
       isActive: true,
+      subscriptionStatus: "TRIAL",
+      trialEndsAt: trialEndsAtFrom(),
       academicConfig: {
         create: {
           periodType: "TRIMESTER",
@@ -233,6 +236,15 @@ export async function createSchoolWithDefaults(
             create: calendar.periods,
           },
         },
+      },
+      // Arrêté MESTFP : 2 devoirs surveillés / période (DS1, DS2) + IE + composition.
+      evaluationTypes: {
+        create: [
+          { name: "Devoir surveillé 1", code: "DS1", category: "DEVOIR", weight: 1, maxCount: 1 },
+          { name: "Devoir surveillé 2", code: "DS2", category: "DEVOIR", weight: 1, maxCount: 1 },
+          { name: "Composition", code: "COMP", category: "COMPOSITION", weight: 3, maxCount: 1 },
+          { name: "Interrogation écrite", code: "IE", category: "INTERROGATION", weight: 0.5, maxCount: 8 },
+        ],
       },
     },
     include: {

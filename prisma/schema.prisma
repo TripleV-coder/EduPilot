@@ -101,6 +101,8 @@ model School {
   planId                     String?
   parentSchoolId             String?
   subscriptionStatus         SubscriptionStatus?         @default(TRIAL)
+  /// Fin de l'essai gratuit (BIZ-01). Posé à la création (= +30 jours).
+  trialEndsAt                DateTime?
   academicConfig             AcademicConfig?
   academicYears              AcademicYear[]
   announcements              Announcement[]
@@ -116,6 +118,10 @@ model School {
   evaluationTypes            EvaluationType[]
   fees                       Fee[]
   paymentAccounts            SchoolPaymentAccount[]
+  emecefSettings             EmecefSettings?
+  emecefInvoices             EmecefInvoice[]
+  emecefAttempts             EmecefAttempt[]
+  receiptSequences           ReceiptSequence[]
   importTemplates            ImportTemplate[]
   leaderboard                Leaderboard[]
   mealTickets                MealTicket[]
@@ -158,6 +164,8 @@ model School {
   leaveRequests              LeaveRequest[]
   payrollEntries             PayrollEntry[]
   documentSignatures         DocumentSignature[]
+  reportCardSettings         ReportCardSettings?
+  signatureDelegations       SignatureDelegation[]
 
   clubs Club[]
 
@@ -209,22 +217,23 @@ model AcademicYear {
 }
 
 model Period {
-  id               String                  @id @default(cuid())
-  academicYearId   String
-  name             String
-  type             PeriodType
-  startDate        DateTime
-  endDate          DateTime
-  sequence         Int
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
-  evaluations      Evaluation[]
-  gradeHistory     GradeHistory[]
-  councils         ClassCouncil[]
-  externalAverages ExternalPeriodAverage[]
-  studentFormulas  StudentFormula[]
-  academicYear     AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  studentAnalytics StudentAnalytics[]
+  id                   String                  @id @default(cuid())
+  academicYearId       String
+  name                 String
+  type                 PeriodType
+  startDate            DateTime
+  endDate              DateTime
+  sequence             Int
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  evaluations          Evaluation[]
+  gradeHistory         GradeHistory[]
+  councils             ClassCouncil[]
+  signatureDelegations SignatureDelegation[]
+  externalAverages     ExternalPeriodAverage[]
+  studentFormulas      StudentFormula[]
+  academicYear         AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  studentAnalytics     StudentAnalytics[]
 
   @@unique([academicYearId, sequence])
   @@map("periods")
@@ -238,6 +247,11 @@ model User {
   firstName                         String
   lastName                          String
   phone                             String?
+  /// Numéro prouvé par un code reçu dessus (connexion par téléphone). Remis à null par un
+  /// déclencheur de la base à tout changement de `phone`, quel que soit le chemin d'écriture.
+  phoneVerifiedAt                   DateTime?
+  /// Numéro vérifié au format international sans « + » ; unique entre comptes.
+  phoneVerifiedDigits               String?                     @unique
   avatar                            String?
   role                              UserRole
   roles                             UserRole[] // Hybrid roles support
@@ -270,6 +284,7 @@ model User {
   dataConsents                      DataConsent[]
   examTemplatesCreated              ExamTemplate[]
   firstLoginTokens                  FirstLoginToken[]
+  loginCodes                        LoginCode[]
   homeworksGraded                   HomeworkSubmission[]        @relation("GradedBy")
   homeworksCreated                  Homework[]
   importTemplatesCreated            ImportTemplate[]
@@ -311,6 +326,8 @@ model User {
   payrollEntries                    PayrollEntry[]              @relation("PayrollUser")
   payrollEntriesCreated             PayrollEntry[]              @relation("PayrollCreator")
   documentSignatures                DocumentSignature[]         @relation("DocumentSigner")
+  signatureDelegationsReceived      SignatureDelegation[]       @relation("SignatureDelegate")
+  signatureDelegationsGranted       SignatureDelegation[]       @relation("SignatureDelegationGrantor")
   school                            School?                     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
   @@index([firstName])
@@ -392,6 +409,39 @@ model FirstLoginToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("first_login_tokens")
+}
+
+/// Code de connexion par téléphone (parents et élèves seulement, décision 2026-12-03).
+/// Six chiffres, 10 minutes, 5 essais, usage unique. Seule l'empreinte HMAC du code
+/// est conservée. Une ligne SANS `userId` est un leurre : numéro inconnu, compte du
+/// personnel, numéro partagé ou plafond atteint. Elle se comporte comme une vraie
+/// (essais, expiration), pour que « Envoyer le code » ne révèle jamais l'existence
+/// d'un compte.
+model LoginCode {
+  id          String    @id @default(cuid())
+  /// Numéro au format international sans « + » (2290197000000)
+  phoneDigits String
+  userId      String?
+  /// École du compte, pour le plafond quotidien d'envois (null pour un leurre)
+  schoolId    String?
+  /// LOGIN (connexion) ou VERIFY (vérification du numéro depuis le profil)
+  purpose     String    @default("LOGIN")
+  codeHash    String
+  /// Code chiffré (AES-256-GCM) pour le renvoyer à l'identique et l'envoyer depuis la file
+  /// sans qu'il y figure ; effacé à l'usage, à l'épuisement des essais.
+  codeSealed  String?
+  /// Nombre d'envois de ce même code (renvois compris)
+  sends       Int       @default(1)
+  attempts    Int       @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phoneDigits, createdAt])
+  @@index([schoolId, createdAt])
+  @@index([expiresAt])
+  @@map("login_codes")
 }
 
 /// Sessions fermées (déconnexion) : identifiant de session stable porté par
@@ -833,6 +883,9 @@ model Evaluation {
   date               DateTime
   maxGrade           Decimal                  @default(20) @db.Decimal(5, 2)
   coefficient        Decimal                  @default(1) @db.Decimal(5, 2)
+  /// OFF-01 : clé d'idempotence générée par l'appareil (saisie hors ligne
+  /// rejouée au retour du réseau) : un même envoi ne crée qu'une évaluation.
+  clientKey          String?                  @unique
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
   classSubject       ClassSubject             @relation(fields: [classSubjectId], references: [id], onDelete: Cascade)
@@ -943,11 +996,21 @@ model Payment {
   /// Posé à l'initiation, jamais modifié (garde-fou en base). Null pour un
   /// paiement manuel ou un paiement en ligne antérieur à S7 (compte global).
   paymentAccountId      String?
+  /// Référence marchande commune à plusieurs lignes d'un même Mobile Money
+  /// (FIN-05). Null pour un paiement seul. Non unique : chaque ligne garde
+  /// sa propre `reference`.
+  batchReference        String?
   /// Remboursement : écriture d'extourne, montant NÉGATIF, liée au paiement
   /// remboursé. Tous les totaux (encaissé, reste à payer, statistiques) sont
   /// ainsi nets sans traitement particulier ; l'échéancier déduit chaque
   /// remboursement du paiement qu'il annule. Null pour un paiement ordinaire.
   refundOfId            String?
+  /// Numéro de reçu continu, attribué EN BASE (trigger payments_receipt_number)
+  /// à la validation : « 2026-2027/000123 », remboursement « AV-2026-2027/000004 ».
+  /// Jamais fourni par l'application, jamais modifié.
+  receiptNumber         String?
+  /// École de la série de numérotation (unicité du numéro par école).
+  receiptSchoolId       String?
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   deletedAt             DateTime?
@@ -959,9 +1022,12 @@ model Payment {
   reconciledByUser      User?                      @relation("PaymentReconciledBy", fields: [reconciledBy], references: [id])
   student               StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Cascade)
   paymentAccount        SchoolPaymentAccount?      @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  emecefInvoice         EmecefInvoice?
 
+  @@unique([receiptSchoolId, receiptNumber])
   @@index([studentId, feeId])
   @@index([paymentAccountId])
+  @@index([batchReference])
   @@index([refundOfId])
   @@index([reference])
   @@index([status])
@@ -976,27 +1042,41 @@ model Payment {
 /// est retraité (le traitement est idempotent) ; `outcome` garde le dernier
 /// résultat. Sert au rapprochement et à l'instruction d'un litige.
 model PaymentProviderEvent {
-  id              String    @id @default(cuid())
-  provider        String
+  id               String   @id @default(cuid())
+  provider         String
   /// Clé de l'événement : nom + transaction + référence (ou empreinte du corps)
-  eventKey        String
-  eventName       String
-  schoolId        String?
+  eventKey         String
+  eventName        String
+  schoolId         String?
   paymentAccountId String?
-  reference       String?
-  transactionId   String?
-  amount          Int?
-  currency        String?
-  providerStatus  String?
-  receivedCount   Int       @default(1)
-  outcome         String?
-  firstReceivedAt DateTime  @default(now())
-  lastReceivedAt  DateTime  @default(now())
+  reference        String?
+  transactionId    String?
+  amount           Int?
+  currency         String?
+  providerStatus   String?
+  receivedCount    Int      @default(1)
+  outcome          String?
+  firstReceivedAt  DateTime @default(now())
+  lastReceivedAt   DateTime @default(now())
 
   @@unique([provider, eventKey])
   @@index([reference])
   @@index([schoolId, firstReceivedAt])
   @@map("payment_provider_events")
+}
+
+/// Compteur de numérotation des reçus par école, série (RECU / AV) et année
+/// scolaire. Alimenté uniquement par le trigger payments_receipt_number ;
+/// isolé par école (RLS) pour le rôle applicatif.
+model ReceiptSequence {
+  schoolId   String
+  series     String
+  yearLabel  String
+  lastNumber Int    @default(0)
+  school     School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@id([schoolId, series, yearLabel])
+  @@map("receipt_sequences")
 }
 
 /// Compte marchand propre à une école (S7, ADR-0011). Les fonds d'une école
@@ -1029,6 +1109,110 @@ model SchoolPaymentAccount {
 
   @@index([schoolId, provider, environment, status])
   @@map("school_payment_accounts")
+}
+
+enum EmecefInvoiceType {
+  /// Facture de vente
+  FV
+  /// Facture d'avoir (remboursement)
+  FA
+}
+
+enum EmecefInvoiceStatus {
+  /// À émettre : demandée, pas encore confirmée par la DGI (DGI injoignable, jeton refusé…)
+  TO_ISSUE
+  /// Créée chez la DGI, confirmation en attente (reprise sans recréer la facture)
+  AWAITING_CONFIRMATION
+  /// Confirmée par la DGI : code MECeF, NIM, compteurs et QR enregistrés
+  ISSUED
+  /// Refusée par la DGI : données à corriger puis relance manuelle
+  REJECTED
+  /// Aucune facture normalisée à émettre (avoir sur un paiement sans facture d'origine)
+  NOT_APPLICABLE
+}
+
+/// Raccordement e-MECeF (DGI) d'une école, ADR-0015. Une ligne par école.
+/// Le jeton fourni par la DGI est chiffré (AES-256-GCM, même clé que les comptes
+/// marchands) et lié à l'école ; jamais renvoyé par l'API ni journalisé.
+/// Actif = `enabled` et jeton non expiré.
+model EmecefSettings {
+  id                   String    @id @default(cuid())
+  schoolId             String    @unique
+  /// Identifiant fiscal unique de l'école (13 chiffres)
+  ifu                  String
+  tokenCiphertext      String
+  encryptionKeyVersion Int
+  /// 4 derniers caractères du jeton, pour l'affichage
+  tokenLast4           String
+  /// Date d'expiration lue dans le jeton (champ standard exp), si lisible
+  tokenExpiresAt       DateTime?
+  /// Groupe de taxation des frais de scolarité, choisi par l'école (A à F)
+  taxGroup             String
+  enabled              Boolean   @default(true)
+  lastCheckedAt        DateTime?
+  lastCheckResult      String?
+  createdById          String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  school               School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("emecef_settings")
+}
+
+/// Facture normalisée d'un paiement (une seule par paiement, garanti en base).
+/// Créée par le déclencheur de la base au moment où le paiement est validé,
+/// seulement si l'école a un jeton actif ; jamais bloquante pour l'encaissement.
+model EmecefInvoice {
+  id                String              @id @default(cuid())
+  schoolId          String
+  paymentId         String              @unique
+  type              EmecefInvoiceType
+  status            EmecefInvoiceStatus @default(TO_ISSUE)
+  /// Avoir : facture normalisée du paiement d'origine
+  originalInvoiceId String?
+  /// Identifiant de la facture chez la DGI, posé dès la création (reprise)
+  dgiUid            String?
+  codeMecef         String?
+  nim               String?
+  counters          String?
+  dgiDateTime       String?
+  qrCode            String?
+  attempts          Int                 @default(0)
+  lastError         String?
+  lockedAt          DateTime?
+  issuedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  school            School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  payment           Payment             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  original          EmecefInvoice?      @relation("EmecefCredit", fields: [originalInvoiceId], references: [id], onDelete: Restrict)
+  credits           EmecefInvoice[]     @relation("EmecefCredit")
+  attemptLog        EmecefAttempt[]
+
+  @@index([schoolId, status])
+  @@index([status, updatedAt])
+  @@map("emecef_invoices")
+}
+
+/// Journal des tentatives auprès de la DGI : jamais de jeton, jamais de donnée
+/// personnelle (message de la DGI tronqué).
+model EmecefAttempt {
+  id         String        @id @default(cuid())
+  schoolId   String
+  invoiceId  String
+  /// CREATE ou CONFIRM
+  step       String
+  /// OK, UNAUTHORIZED, REJECTED, TRANSIENT, INVALID_RESPONSE
+  outcome    String
+  httpStatus Int?
+  message    String?
+  createdAt  DateTime      @default(now())
+  school     School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  invoice    EmecefInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, createdAt])
+  @@index([schoolId, createdAt])
+  @@map("emecef_attempts")
 }
 
 model PaymentPlan {
@@ -1891,6 +2075,10 @@ model StudentAnalytics {
   student             StudentProfile       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subjectPerformances SubjectPerformance[]
 
+  /// Version de la formule appliquée (DEF-018) : empreinte des règles,
+  /// coefficients et formules ; null pour une moyenne antérieure.
+  formulaVersion String? @db.VarChar(32)
+
   @@unique([studentId, periodId])
   @@index([studentId])
   @@index([periodId])
@@ -1917,6 +2105,10 @@ model SubjectPerformance {
   analytics       StudentAnalytics  @relation(fields: [analyticsId], references: [id], onDelete: Cascade)
   subject         Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
+  /// Version de la formule appliquée (DEF-018) : empreinte des règles,
+  /// coefficients et formules ; null pour une moyenne antérieure.
+  formulaVersion String? @db.VarChar(32)
+
   @@unique([analyticsId, subjectId])
   @@index([analyticsId])
   @@index([subjectId])
@@ -1938,6 +2130,10 @@ model GradeHistory {
   period         Period         @relation(fields: [periodId], references: [id], onDelete: Cascade)
   student        StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subject        Subject?       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  /// Version de la formule appliquée (DEF-018) : empreinte des règles,
+  /// coefficients et formules ; null pour une moyenne antérieure.
+  formulaVersion String? @db.VarChar(32)
 
   @@unique([studentId, subjectId, periodId])
   @@index([studentId])
@@ -2607,22 +2803,22 @@ enum ScholarshipType {
 // ─── Communication Models ────────────────────────────────────────────────────
 
 model CommunicationLog {
-  id        String   @id @default(cuid())
-  schoolId  String
-  userId    String?
-  recipient String
-  channel   String
-  type      String   @default("TRANSACTIONAL")
-  status    String   @default("PENDING")
-  error     String?
-  metadata  Json?    @default("{}")
+  id         String   @id @default(cuid())
+  schoolId   String
+  userId     String?
+  recipient  String
+  channel    String
+  type       String   @default("TRANSACTIONAL")
+  status     String   @default("PENDING")
+  error      String?
+  metadata   Json?    @default("{}")
   /// Identifiant du message chez le fournisseur (WhatsApp : wamid) — relie
   /// les statuts reçus (livré, lu, échoué) au message envoyé.
   externalId String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([schoolId])
   @@index([userId])
@@ -3056,21 +3252,27 @@ model OhadaAccount {
 }
 
 model JournalEntry {
-  id           String             @id @default(cuid())
-  schoolId     String
-  fiscalYearId String
-  pieceRef     String // ex. "PIECE-2026-04-0123"
-  entryDate    DateTime
-  label        String
-  status       JournalEntryStatus @default(POSTED)
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  id               String             @id @default(cuid())
+  schoolId         String
+  fiscalYearId     String
+  pieceRef         String // ex. "PIECE-2026-04-0123"
+  entryDate        DateTime
+  label            String
+  status           JournalEntryStatus @default(POSTED)
+  /// FIN-04 : écriture générée par un paiement de frais (encaissement,
+  /// contre-passation, remboursement). `sourceAmountFcfa` = effet signé sur
+  /// l'encaissé ; la somme par paiement égale son montant encaissé actuel.
+  sourcePaymentId  String?
+  sourceAmountFcfa BigInt?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   school     School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   fiscalYear FiscalYear         @relation(fields: [fiscalYearId], references: [id], onDelete: Cascade)
   lines      JournalEntryLine[]
 
   @@unique([schoolId, pieceRef])
+  @@index([sourcePaymentId])
   @@index([schoolId, entryDate])
   @@map("journal_entries")
 }
@@ -3413,6 +3615,13 @@ model PayrollEntry {
   allowances     Json          @default("[]") // [{ label, amount }]
   deductions     Json          @default("[]") // [{ label, amount }]
   netAmount      Int
+  /// Calcul automatique (paie béninoise, 2026-12-06) : brut, détail des
+  /// cotisations et impôts, coût employeur, taux appliqués figés. Null pour
+  /// une fiche saisie avant ce calcul.
+  grossAmount    Int?
+  employerCost   Int?
+  breakdown      Json?
+  ratesSnapshot  Json?
   status         PayrollStatus @default(DRAFT)
   paidAt         DateTime?
   pdfUrl         String?
@@ -3461,9 +3670,14 @@ model DocumentSignature {
   ipHash        String? // IP hachée (RGPD : jamais l'IP en clair)
   meta          Json?
   signedAt      DateTime        @default(now())
+  /// Bulletin re-signé après modification : l'ancienne signature est marquée remplacée, jamais effacée.
+  supersededAt  DateTime?
+  /// Signature apposée par délégation (SignatureDelegation), sinon par le chef d'établissement.
+  delegationId  String?
 
-  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  signer User?  @relation("DocumentSigner", fields: [signerId], references: [id], onDelete: SetNull)
+  school     School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  signer     User?                @relation("DocumentSigner", fields: [signerId], references: [id], onDelete: SetNull)
+  delegation SignatureDelegation? @relation(fields: [delegationId], references: [id], onDelete: SetNull)
 
   @@index([schoolId, docType, docId])
   @@map("document_signatures")
@@ -3684,4 +3898,62 @@ model TokenBucket {
 
   @@index([updatedAt])
   @@map("token_buckets")
+}
+
+/// Modèle de bulletin proposé aux écoles.
+enum ReportCardTemplate {
+  OFFICIAL // officiel : en-tête ministériel, tableau complet
+  COMPACT // compact : une page, colonnes essentielles
+  DETAILED // détaillé : statistiques de classe, évolution, vie scolaire
+}
+
+/// Réglages du bulletin d'une école (une ligne par école) : modèle, couleurs,
+/// en-tête, colonnes, pied de page, image de signature et cachet.
+model ReportCardSettings {
+  id                String             @id @default(cuid())
+  schoolId          String             @unique
+  template          ReportCardTemplate @default(OFFICIAL)
+  showLogo          Boolean            @default(true)
+  primaryColor      String? // #RRGGBB
+  accentColor       String? // #RRGGBB
+  ministryHeader    String? // en-tête ministériel (plusieurs lignes)
+  /// Colonnes affichées (identifiants), null = colonnes du modèle
+  columns           Json?
+  showAppreciations Boolean            @default(true)
+  footerText        String?
+  showStamp         Boolean            @default(true)
+  /// Fichiers stockés (StoredFile.storedFilename) déposés par le chef d'établissement
+  signatureFile     String?
+  stampFile         String?
+  updatedById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("report_card_settings")
+}
+
+/// Délégation de signature des bulletins, accordée par le chef d'établissement
+/// à un censeur / directeur des études pour UNE période scolaire. Révocable à
+/// tout moment (revokedAt) ; jamais effacée (traçabilité).
+model SignatureDelegation {
+  id          String    @id @default(cuid())
+  schoolId    String
+  delegateId  String
+  periodId    String
+  grantedById String
+  grantedAt   DateTime  @default(now())
+  revokedAt   DateTime?
+  revokedById String?
+
+  school     School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  delegate   User                @relation("SignatureDelegate", fields: [delegateId], references: [id], onDelete: Cascade)
+  grantedBy  User                @relation("SignatureDelegationGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+  period     Period              @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  signatures DocumentSignature[]
+
+  @@index([schoolId, periodId, revokedAt])
+  @@index([delegateId])
+  @@map("signature_delegations")
 }

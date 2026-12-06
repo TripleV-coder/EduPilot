@@ -83,3 +83,6 @@ e2e/tour/output/
 
 # Configuration locale de Claude Code (propre à chaque poste)
 .claude/
+
+# Documents de présentation confidentiels : jamais dans un dépôt public
+docs/presentation/

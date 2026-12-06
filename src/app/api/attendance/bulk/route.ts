@@ -9,10 +9,15 @@ import { syncAnalyticsAfterStudentActivityChange } from "@/lib/services/analytic
 import { logger } from "@/lib/utils/logger";
 import { z } from "zod";
 import { notifyParentsOfAbsences, type AbsenceChange } from "@/lib/attendance/notify-parents";
+import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
+
+const ATTENDANCE_SLOTS = ["MORNING", "AFTERNOON"] as const;
 
 const bulkAttendanceSchema = z.object({
   classId: z.string().min(1),
   date: z.string().min(1).refine((value) => !Number.isNaN(new Date(value).getTime()), "Date invalide"),
+  /** Matin / après-midi quand l'école active l'appel par créneau (défaut Bénin). */
+  timeSlot: z.enum(ATTENDANCE_SLOTS).nullable().optional(),
   records: z
     .array(
       z.object({
@@ -94,6 +99,17 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
       );
     }
 
+    // Créneau lu après les contrôles d'accès : un refus reste un refus.
+    const schoolParams = await getSchoolParameters(classRecord.schoolId);
+    const bySlot = schoolParams.attendance.attendanceBySlot === 1;
+    if (bySlot && parsed.data.timeSlot == null) {
+      return NextResponse.json(
+        { error: "Créneau requis (matin ou après-midi).", code: "TIME_SLOT_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    const timeSlot = bySlot ? (parsed.data.timeSlot === "AFTERNOON" ? "AFTERNOON" : "MORNING") : null;
+
     // Create or update attendance records
     // Compound unique includes nullable timeSlot, so we use findFirst + create/update
     // Élèves qui DEVIENNENT absents ou en retard : seuls eux déclenchent un
@@ -101,6 +117,9 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
     const becameAbsent: AbsenceChange[] = [];
     const results = await prisma.$transaction(
       async (tx) => {
+        // L'unicité (élève, classe, date, créneau) ne tient pas en base quand le
+        // créneau est NULL : deux appels simultanés créaient des doublons.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${classId}:${date}:${timeSlot ?? "DAY"}`}))`;
         const ops = [];
         for (const record of records) {
           const existing = await tx.attendance.findFirst({
@@ -108,7 +127,7 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
               studentId: record.studentId,
               classId,
               date: new Date(date),
-              timeSlot: null,
+              timeSlot,
             },
           });
           if ((record.status === "ABSENT" || record.status === "LATE") && existing?.status !== record.status) {
@@ -132,6 +151,7 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
                   studentId: record.studentId,
                   classId,
                   date: new Date(date),
+                  timeSlot,
                   status: record.status,
                   reason: record.notes,
                   recordedById: session.user.id,
@@ -187,6 +207,7 @@ export const GET = createApiHandler(
 const { searchParams } = new URL(request.url);
     const classId = searchParams.get("classId");
     const date = searchParams.get("date");
+    const slotParam = searchParams.get("timeSlot");
 
     if (!classId || !date) {
       return NextResponse.json(
@@ -209,11 +230,18 @@ const { searchParams } = new URL(request.url);
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
-    // Fetch existing attendance for this class and date
+    const schoolParams = await getSchoolParameters(targetClass.schoolId);
+    const bySlot = schoolParams.attendance.attendanceBySlot === 1;
+    const timeSlot = bySlot
+      ? (slotParam === "AFTERNOON" ? "AFTERNOON" : "MORNING")
+      : null;
+
+    // Fetch existing attendance for this class and date (et créneau si activé)
     const attendance = await prisma.attendance.findMany({
       where: {
         classId,
         date: new Date(date),
+        ...(bySlot ? { timeSlot } : { timeSlot: null }),
       },
       include: {
         student: {
@@ -224,7 +252,11 @@ const { searchParams } = new URL(request.url);
       },
     });
 
-    return NextResponse.json(attendance);
+    return NextResponse.json({
+      records: attendance,
+      timeSlot,
+      attendanceBySlot: bySlot,
+    });
   } catch (error) {
     logger.error("Fetch bulk attendance error:", error as Error);
     return NextResponse.json(

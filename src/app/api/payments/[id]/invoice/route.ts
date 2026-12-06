@@ -3,9 +3,12 @@ import prisma from "@/lib/prisma";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import QRCode from "qrcode";
 import { canAccessSchool } from "@/lib/api/tenant-isolation";
 import { logger } from "@/lib/utils/logger";
 import { getFeeBalance } from "@/lib/finance/online-payments";
+import { receiptToken } from "@/lib/finance/receipt-verification";
+import { publicBaseUrl } from "@/lib/system/platform";
 
 interface JsPdfWithAutoTable extends jsPDF {
   lastAutoTable: { finalY: number };
@@ -17,8 +20,8 @@ interface JsPdfWithAutoTable extends jsPDF {
  * attente, annulé ou expiré n'a pas de reçu (409). Montant dû = facturé réel
  * (échéancier en vigueur, bourses déduites, sinon frais). La famille ne voit
  * jamais les notes internes (rapprochement, fournisseur, compte marchand).
- * Le n° est l'identifiant tronqué : la numérotation officielle des reçus
- * reste une décision ouverte.
+ * Le n° est la numérotation continue attribuée en base à la validation
+ * (par école et par année scolaire).
  */
 const RECEIPT_STATUSES = new Set(["VERIFIED", "RECONCILED"]);
 export const GET = createApiHandler(async (request, context) => {
@@ -29,6 +32,7 @@ export const GET = createApiHandler(async (request, context) => {
     const payment = await prisma.payment.findUnique({
       where: { id: id },
       include: {
+        emecefInvoice: true,
         student: {
           include: {
             user: {
@@ -137,7 +141,7 @@ export const GET = createApiHandler(async (request, context) => {
 
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
-    doc.text(`N° Reçu: ${payment.id.substring(0, 12).toUpperCase()}`, 20, 65);
+    doc.text(`N° Reçu: ${payment.receiptNumber ?? payment.id.substring(0, 12).toUpperCase()}`, 20, 65);
     doc.text(
       `Date: ${payment.paidAt ? new Date(payment.paidAt).toLocaleDateString("fr-FR") : 'N/A'}`,
       20,
@@ -145,6 +149,24 @@ export const GET = createApiHandler(async (request, context) => {
     );
     if (payment.reference) {
       doc.text(`Référence: ${payment.reference}`, 20, 77);
+    }
+
+    const base = publicBaseUrl();
+    const token = receiptToken(payment.id);
+    if (base && token) {
+      try {
+        const qr = await QRCode.toDataURL(`${base}/verifier-recu/${encodeURIComponent(token)}`, {
+          margin: 0,
+          width: 256,
+          errorCorrectionLevel: "M",
+        });
+        doc.addImage(qr, "PNG", 166, 48, 22, 22);
+        doc.setFontSize(7);
+        doc.text("Vérifier", 177, 73, { align: "center" });
+        doc.setFontSize(10);
+      } catch (qrError) {
+        logger.warn("QR du reçu non généré", { paymentId: payment.id, error: qrError instanceof Error ? qrError.message : String(qrError) });
+      }
     }
 
     doc.setFillColor(240, 240, 240);
@@ -263,6 +285,36 @@ export const GET = createApiHandler(async (request, context) => {
     doc.setFont("helvetica", "normal");
     doc.text("Le Comptable", 150, finalY);
     doc.line(140, finalY + 15, 180, finalY + 15);
+
+    // Facture normalisée e-MECeF (DGI) : éléments confirmés, sinon mention « à émettre »
+    const normalized = payment.emecefInvoice;
+    finalY += 25;
+    if (finalY > 245) {
+      doc.addPage();
+      finalY = 25;
+    }
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    if (normalized?.status === "ISSUED" && normalized.codeMecef) {
+      doc.setFont("helvetica", "bold");
+      doc.text("FACTURE NORMALISÉE e-MECeF (DGI)", 20, finalY);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Code MECeF/DGI: ${normalized.codeMecef}`, 20, finalY + 6);
+      if (normalized.nim) doc.text(`NIM: ${normalized.nim}`, 20, finalY + 12);
+      if (normalized.counters) doc.text(`Compteurs: ${normalized.counters}`, 20, finalY + 18);
+      if (normalized.dgiDateTime) doc.text(`Date DGI: ${normalized.dgiDateTime}`, 20, finalY + 24);
+      if (normalized.qrCode) {
+        try {
+          const dgiQr = await QRCode.toDataURL(normalized.qrCode, { margin: 0, width: 256, errorCorrectionLevel: "M" });
+          doc.addImage(dgiQr, "PNG", 160, finalY - 4, 28, 28);
+        } catch (qrError) {
+          logger.warn("QR DGI non généré", { paymentId: payment.id, error: qrError instanceof Error ? qrError.message : String(qrError) });
+        }
+      }
+    } else {
+      doc.setFont("helvetica", "italic");
+      doc.text("Facture normalisée à émettre", 20, finalY);
+    }
 
     doc.setFontSize(50);
     doc.setTextColor(200, 200, 200);

@@ -43,6 +43,7 @@ const id = (key: keyof Ids) => (ids: Ids) => ({ id: ids[key] });
 const t = (model: string, key: keyof Ids) => ({ model, id: (ids: Ids) => ids[key] });
 
 const ROUTES: SweptRoute[] = [
+  { route: "accounting/fiscal-deadlines/[id]", load: () => import("@/app/api/accounting/fiscal-deadlines/[id]/route"), params: id("fiscalDeadline"), target: t("configOption", "fiscalDeadline") },
   { route: "admin/subjects/[id]", load: () => import("@/app/api/admin/subjects/[id]/route"), params: id("subject"), target: t("subject", "subject") },
   { route: "alumni/[id]", load: () => import("@/app/api/alumni/[id]/route"), params: id("alumni"), target: t("alumni", "alumni") },
   { route: "analytics/class/[classId]", load: () => import("@/app/api/analytics/class/[classId]/route"), params: (i) => ({ classId: i.class }) },
@@ -51,6 +52,7 @@ const ROUTES: SweptRoute[] = [
   { route: "appointments/[id]", load: () => import("@/app/api/appointments/[id]/route"), params: id("appointment"), target: t("appointment", "appointment") },
   { route: "cagnottes/[cagnotteId]/contributions", load: () => import("@/app/api/cagnottes/[cagnotteId]/contributions/route"), params: (i) => ({ cagnotteId: i.cagnotte }), target: t("cagnotte", "cagnotte"), body: () => ({ amountFcfa: 1000 }) },
   { route: "cagnottes/[cagnotteId]", load: () => import("@/app/api/cagnottes/[cagnotteId]/route"), params: (i) => ({ cagnotteId: i.cagnotte }), target: t("cagnotte", "cagnotte"), body: () => ({ title: "Cagnotte étrangère" }) },
+  { route: "bulletins/delegations/[id]", load: () => import("@/app/api/bulletins/delegations/[id]/route"), params: id("delegation"), target: t("signatureDelegation", "delegation") },
   { route: "calendar/holidays/[id]", load: () => import("@/app/api/calendar/holidays/[id]/route"), params: id("holiday"), target: t("schoolHoliday", "holiday") },
   { route: "certificates/[id]", load: () => import("@/app/api/certificates/[id]/route"), params: id("certificate"), target: t("certificate", "certificate") },
   { route: "classes/[id]/cards", load: () => import("@/app/api/classes/[id]/cards/route"), params: id("class") },
@@ -140,9 +142,14 @@ const ROUTES: SweptRoute[] = [
   { route: "payments/[id]/refund", load: () => import("@/app/api/payments/[id]/refund/route"), params: id("payment"), target: t("payment", "payment"), body: () => ({ amount: 1000, reason: "Piraté", method: "CASH" }) },
   { route: "payments/[id]/verify-provider", load: () => import("@/app/api/payments/[id]/verify-provider/route"), params: id("payment"), target: t("payment", "payment"), body: () => ({ justification: "Vérification pirate demandée" }) },
   { route: "schools/[id]/modules", load: () => import("@/app/api/schools/[id]/modules/route"), params: id("school"), target: t("school", "school"), body: () => ({ modules: [] }) },
+  { route: "schools/[id]/emecef", load: () => import("@/app/api/schools/[id]/emecef/route"), params: id("school"), target: t("school", "school"), body: () => ({ action: "test", ifu: "3200000000000", token: "jeton-pirate-0123456789", taxGroup: "A" }) },
+  { route: "schools/[id]/emecef/invoices", load: () => import("@/app/api/schools/[id]/emecef/invoices/route"), params: id("school"), target: t("school", "school") },
+  { route: "schools/[id]/emecef/invoices/[invoiceId]", load: () => import("@/app/api/schools/[id]/emecef/invoices/[invoiceId]/route"), params: (i) => ({ id: i.school, invoiceId: "facture-inexistante" }), target: t("school", "school"), body: () => ({ action: "retry" }) },
   { route: "schools/[id]/payment-accounts", load: () => import("@/app/api/schools/[id]/payment-accounts/route"), params: id("school"), target: t("school", "school"), body: () => ({ environment: "SANDBOX", secretKey: "sk_sandbox_pirate", webhookSecret: "wh_pirate" }) },
   { route: "schools/[id]/payment-accounts/[accountId]", load: () => import("@/app/api/schools/[id]/payment-accounts/[accountId]/route"), params: (i) => ({ id: i.school, accountId: i.paymentAccount }), target: t("schoolPaymentAccount", "paymentAccount"), body: () => ({ status: "ACTIVE" }) },
   { route: "students/[id]/balances", load: () => import("@/app/api/students/[id]/balances/route"), params: id("student") },
+  // Transfert inter-sites (2026-11-30) : jamais un élève d'une autre école, la fiche reste intacte
+  { route: "students/[id]/transfer", load: () => import("@/app/api/students/[id]/transfer/route"), params: id("student"), target: t("studentProfile", "student"), body: (i) => ({ targetSchoolId: i.school, targetClassId: i.class, reason: "Piraté" }) },
   { route: "teacher-invitations/[invitationId]", load: () => import("@/app/api/teacher-invitations/[invitationId]/route"), params: (i) => ({ invitationId: i.invitation }), target: t("teacherInvitation", "invitation") },
   { route: "teachers/[id]/membership", load: () => import("@/app/api/teachers/[id]/membership/route"), params: id("teacher"), target: t("teacherProfile", "teacher"), body: () => ({ isActive: false }) },
 ];
@@ -157,6 +164,7 @@ const EXCLUDED: Record<string, string> = {
   "auth/[...nextauth]": "pas une ressource (NextAuth)",
   "public/schools/[code]": "vitrine publique, par conception",
   "uploads/[type]/[filename]": "fichiers : contrôle par manifeste, testé à part",
+  "bulletins/settings/assets/[kind]": "image de signature ou de cachet de l'école active, sans identifiant de ressource : bulletin-signatures.test.ts",
   "payments/fedapay/webhook/[accountId]": "authentifié par signature du fournisseur, pas par session : online-payment-binding.test.ts",
 };
 

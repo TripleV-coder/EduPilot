@@ -6,6 +6,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "@/lib/auth";
 import { makeRequest, makeSession, FIXTURES, cuid } from "../../api/test-helpers";
 
+// Écritures comptables (FIN-04) : prouvées sur base réelle
+// (tests/integration-db/accounting-payment-posting.test.ts) ; ici neutralisées.
+vi.mock("@/lib/accounting/payment-posting", () => ({ syncFeeAccounting: vi.fn(async () => 0) }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   default: {
@@ -158,9 +161,9 @@ describe("GET /api/finance/reports/generate", () => {
     expect(JSON.stringify(await res.json())).not.toContain("relation");
   });
 
-  // BUG : la route n'a ni allowedRoles ni requiredPermissions. Un élève ou un
-  // parent obtient les impayés nominatifs de TOUTE l'école.
-  it.skip("BUG: refuse un élève (403) — rapport financier nominatif de toute l'école", async () => {
+  // Régression : la route a longtemps été ouverte à tous les rôles (impayés
+  // nominatifs de toute l'école) ; elle est réservée à la direction et à la comptabilité.
+  it("refuse un élève (403) — rapport financier nominatif de toute l'école", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("STUDENT", { schoolId: FIXTURES.schoolA }));
     vi.mocked(prisma.paymentPlan.findMany).mockResolvedValue([] as never);
     const res = await getReport(makeRequest(`${reportUrl}?reportType=outstanding`));
@@ -286,7 +289,7 @@ describe("/api/finance/payments/[id]", () => {
     expect(prisma.payment.update).not.toHaveBeenCalled();
   });
 
-  it.skip("BUG: PUT refuse un montant négatif (400)", async () => {
+  it("PUT refuse un montant négatif (400)", async () => {
     vi.mocked(prisma.payment.findUnique).mockResolvedValue(existing(FIXTURES.schoolA) as never);
     vi.mocked(prisma.payment.update).mockResolvedValue({ id } as never);
     const res = await putPayment(makeRequest(url, { method: "PUT", body: { amount: -50000 } }), ctx);
