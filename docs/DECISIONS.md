@@ -126,7 +126,7 @@
 |---|---|
 | **Signature des bulletins** | Le chef d'établissement dépose une fois l'image de sa signature et le cachet de l'école. Après validation du conseil de classe, il clique « Signer les bulletins de la classe » : chaque bulletin est scellé (empreinte du contenu) et porte un code QR vérifiable publiquement, sans donnée personnelle |
 | **Signataires** | Le chef d'établissement, ou le censeur / directeur des études **par délégation explicite**, tracée (qui, quand, pour quelle période) |
-| **Modèle de bulletin** | Trois modèles (officiel, compact, détaillé) + réglages par école : logo, couleurs, en-tête ministériel, colonnes affichées, appréciations, pied de page, cachet |
+| **Modèle de bulletin** | ~~Trois modèles + réglages~~ — **remplacé le 2026-12-07**, voir §9quinquies |
 | **Numérotation des reçus** | Par école et par année scolaire, attribuée à la validation du paiement : `2026-2027/000123`. Remboursements dans une série à part : `AV-2026-2027/000004`. Jamais réutilisée ni modifiée |
 | **Paie** | Calcul automatique (CNSS salarié et employeur, risques professionnels, VPS, ITS par tranches, redevance ORTB) avec **taux configurés par l'établissement** ; valeurs officielles béninoises préremplies |
 | **Assistant** | Moteur local déterministe couvrant les questions courantes de chaque rôle + brouillons d'appréciations ; aucun service externe |
@@ -146,3 +146,17 @@
 | **Gratuité des filles (public)** | Pas maintenant : les clients visés sont des écoles privées |
 | **Facture normalisée (e-MECeF)** | Raccordement codé d'après le manuel public de la DGI, jeton par école (comme FedaPay), **désactivé tant qu'aucun jeton n'est saisi** ; recette réelle à l'obtention de l'accès DGI |
 | **Base de l'ITS** | Brut arrondi au millier inférieur par défaut, avec un réglage « déduire la CNSS salariale » ; à confirmer par un comptable |
+
+## 9quinquies. Tranché le 2026-12-07 (bulletin = modèle de l'école)
+
+| Décision | Règle |
+|---|---|
+| **Modèle de l'école** | Chaque école dépose **son bulletin habituel vierge (PDF)**. Une seule fois, on y **place** chaque information (élève, classe, ligne de chaque matière, colonnes, moyennes, signature) en cliquant sur l'aperçu. Ensuite, **tous** les bulletins de l'école sont produits sur ce modèle |
+| **Contenu d'une ligne de matière** | Coefficient, moyenne des interrogations (MI), devoir 1, devoir 2, moyenne de la matière. Rien d'autre |
+| **Bas du bulletin** | Moyenne générale, **rang dans la classe** (avec l'effectif), **moyenne annuelle** sur le dernier bulletin de l'année, **signature, cachet et QR** de vérification |
+| **Hors du bulletin** | Absences, retards, incidents, décision du conseil, appréciations, moyennes de la classe, plus faible et plus forte moyenne, période précédente |
+| **École sans modèle** | Un bulletin standard simple, avec exactement le contenu ci-dessus, en attendant son modèle |
+| **Lecture du modèle** | L'école dépose un bulletin vierge OU déjà rempli (PDF, image ou scan). L'application reconnaît seule les intitulés (Coef, MI, Devoir 1/2, Moyenne, Moyenne générale, Rang, Effectif, Moyenne annuelle, Nom, Classe, Période, zone de signature) et les matières (abréviations comprises). Lecture 100 % locale (ADR-0012) |
+| **Zéro erreur** | Rien n'est deviné en silence : aucun bulletin n'est produit tant que le modèle n'est pas **prouvé** — soit chaque nombre d'un bulletin d'exemple déjà rempli concorde avec le calcul de l'application, soit chaque case a été confirmée sur l'aperçu. Avant chaque impression : refus expliqué si une matière, une case ou une note manque, ou si un texte ne tient pas |
+| **Rendu fidèle** | Le PDF de l'école est le **fond** du bulletin, tel quel : logo, « République du Bénin », ministère, nom de l'école, traits du tableau sont conservés à l'identique. Les anciennes valeurs d'un bulletin déjà rempli sont **effacées avant** l'écriture, uniquement à l'intérieur des cases de valeurs (jamais les bordures, intitulés ou en-têtes). Valeurs centrées dans leur case, réduites si besoin, virgule française |
+
