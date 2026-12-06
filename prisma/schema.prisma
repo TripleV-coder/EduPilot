@@ -1923,6 +1923,9 @@ model StudentAnalytics {
   student             StudentProfile       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subjectPerformances SubjectPerformance[]
 
+  /// Version de la formule appliquée (DEF-018) : empreinte des règles,
+  /// coefficients et formules ; null pour une moyenne antérieure.
+  formulaVersion String? @db.VarChar(32)
   @@unique([studentId, periodId])
   @@index([studentId])
   @@index([periodId])
@@ -1949,6 +1952,9 @@ model SubjectPerformance {
   analytics       StudentAnalytics  @relation(fields: [analyticsId], references: [id], onDelete: Cascade)
   subject         Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
+  /// Version de la formule appliquée (DEF-018) : empreinte des règles,
+  /// coefficients et formules ; null pour une moyenne antérieure.
+  formulaVersion String? @db.VarChar(32)
   @@unique([analyticsId, subjectId])
   @@index([analyticsId])
   @@index([subjectId])
@@ -1971,6 +1977,9 @@ model GradeHistory {
   student        StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subject        Subject?       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
+  /// Version de la formule appliquée (DEF-018) : empreinte des règles,
+  /// coefficients et formules ; null pour une moyenne antérieure.
+  formulaVersion String? @db.VarChar(32)
   @@unique([studentId, subjectId, periodId])
   @@index([studentId])
   @@index([subjectId])
