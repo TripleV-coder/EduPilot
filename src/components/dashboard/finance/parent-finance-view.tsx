@@ -9,6 +9,7 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageError, PageLoading } from "@/components/layout/page-states";
 import { Block, CARD_COLORS, Empty, Figures, MODULE, initials } from "@/components/edu-homes/home-kit";
 import { Badge } from "@/components/edu";
+import { NEEDS_NETWORK_MESSAGE, useKeptDataShown } from "@/components/pwa/use-kept-data-shown";
 import homeStyles from "@/components/edu-homes/home.module.css";
 import type { ChildFinance, FamilyChildSummary, FamilyFeeView, FamilyPaymentView, PaymentIntent } from "@/lib/finance/family-finance";
 
@@ -152,6 +153,7 @@ function FamilyFinance() {
 type BatchState = { kind: "idle" } | { kind: "submitting" } | { kind: "redirecting" } | { kind: "error"; message: string };
 
 function FamilyBatchPay({ family, onChanged }: { family: FamilyChildSummary[]; onChanged: () => void }) {
+    const keptShown = useKeptDataShown();
     const groups = new Map<string, { schoolName: string; payable: FamilyChildSummary[] }>();
     for (const child of family) {
         if (child.remaining - child.reserved <= 0) continue;
@@ -250,7 +252,7 @@ function FamilyBatchPay({ family, onChanged }: { family: FamilyChildSummary[]; o
                                 <button
                                     type="button"
                                     className={`${homeStyles.pill} disabled:cursor-not-allowed disabled:opacity-50`}
-                                    disabled={busy || chosen.length < 2 || sum <= 0}
+                                    disabled={busy || keptShown || chosen.length < 2 || sum <= 0}
                                     onClick={() => void pay(schoolId, chosen)}
                                 >
                                     {state.kind === "submitting"
@@ -261,7 +263,11 @@ function FamilyBatchPay({ family, onChanged }: { family: FamilyChildSummary[]; o
                                             ? `Payer ${formatFcfa(sum)} pour ${chosen.length} enfants`
                                             : "Payer"}
                                 </button>
-                                {chosen.length < 2 ? <span className={homeStyles.detail}>Choisissez au moins deux enfants.</span> : null}
+                                {keptShown ? (
+                                    <span className={homeStyles.detail}>{NEEDS_NETWORK_MESSAGE}</span>
+                                ) : chosen.length < 2 ? (
+                                    <span className={homeStyles.detail}>Choisissez au moins deux enfants.</span>
+                                ) : null}
                             </div>
                             {state.kind === "error" ? (
                                 <p role="alert" className="mt-2 text-sm text-[var(--eduflow-danger-800)]">
@@ -413,7 +419,9 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                 ? NaN
                 : freeAmount;
     const busy = state.kind === "submitting" || state.kind === "redirecting";
+    const keptShown = useKeptDataShown();
     const canPay =
+        !keptShown &&
         onlineAvailable &&
         options.maxAmount > 0 &&
         !busy &&
@@ -634,7 +642,9 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                                             ? `Payer ${formatFcfa(shownAmount)}`
                                             : "Payer"}
                                 </button>
-                                <span className={homeStyles.detail}>Mobile Money via FedaPay, sur le compte de l&apos;établissement.</span>
+                                <span className={homeStyles.detail}>
+                                    {keptShown ? NEEDS_NETWORK_MESSAGE : "Mobile Money via FedaPay, sur le compte de l'établissement."}
+                                </span>
                             </div>
                         </fieldset>
                     )}

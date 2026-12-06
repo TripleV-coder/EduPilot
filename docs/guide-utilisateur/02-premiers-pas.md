@@ -77,10 +77,10 @@ Ce qu'il faut savoir :
 - La **page « Vous êtes hors ligne »** affiche ces informations quand l'application ne peut pas s'ouvrir normalement.
 - **Rien de médical** n'est jamais gardé sur l'appareil.
 - La copie est **protégée** (chiffrée) et ne sert qu'à la personne connectée. **Elle est effacée quand vous vous déconnectez**, quand quelqu'un d'autre se connecte sur le même appareil, quand vous changez d'école active, et **après 7 jours sans connexion**. Sur un téléphone partagé, pensez à vous déconnecter.
-- Sans réseau, on ne peut que **lire** : payer, écrire un message ou modifier une information demande une connexion.
-- Cette lecture hors connexion est prévue pour les **parents** et les **élèves**. Pour le personnel de l'école, rien n'est gardé sur l'appareil.
+- Sans réseau, on ne peut que **lire** : payer, écrire un message ou modifier une information demande une connexion. Tant qu'une copie gardée est affichée, le bouton « Payer » est grisé avec la mention « Paiement possible une fois la connexion revenue ».
+- Cette lecture hors connexion est prévue pour les **parents** et les **élèves**. Pour le personnel de l'école, aucune donnée à consulter n'est gardée sur l'appareil (seules les saisies d'appel et de notes faites sans réseau le sont, jusqu'à leur envoi).
 
-🔧 Pas encore disponible : l'appel et la saisie de notes sans réseau avec envoi automatique au retour de la connexion.
+✅ Pour le personnel : l'appel et les nouvelles grilles de notes saisis sans réseau sont gardés sur l'appareil puis envoyés au retour de la connexion (voir le chapitre sur la vie scolaire).
 
 ---
 
