@@ -103,6 +103,8 @@ model School {
   subscriptionStatus         SubscriptionStatus?         @default(TRIAL)
   /// Fin de l'essai gratuit (BIZ-01). Posé à la création (= +30 jours).
   trialEndsAt                DateTime?
+  /// Fin de la période payée en cours (abonnement ACTIVE), saisie par la console root (0a).
+  subscriptionPeriodEndsAt   DateTime?
   academicConfig             AcademicConfig?
   academicYears              AcademicYear[]
   announcements              Announcement[]

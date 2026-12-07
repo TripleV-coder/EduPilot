@@ -104,6 +104,14 @@ Le tout premier compte est créé à l'installation d'EduPilot, sur la page d'in
 
 **Suspendre une école** ✅ : une école suspendue est réellement bloquée ; ses utilisateurs ne peuvent plus travailler.
 
+**Abonnement d'une école** ✅ : *Établissements*, bouton **Abonnement** sur la ligne de l'école. Chaque école commence par un **essai gratuit de 30 jours**. On peut :
+- **activer l'abonnement** : choisir l'offre et la fin de la période payée ;
+- **prolonger l'essai** jusqu'à une date plus tardive ;
+- **suspendre** l'abonnement : le personnel ne peut plus rien enregistrer, mais parents et élèves gardent l'accès et peuvent toujours payer l'école ;
+- **réactiver** un abonnement suspendu, s'il reste une période payée ou un essai en cours.
+
+Un **motif est obligatoire** ; il est inscrit au journal avec l'état d'avant et d'après. La direction de l'école voit un bandeau **7 jours avant la fin de l'essai**, puis après, tant que l'abonnement n'est pas activé.
+
 **Mettre le service en maintenance** ✅ : *Maintenance* → activer avec un message personnalisé. Les utilisateurs voient le message ; rien n'est perdu.
 
 **Rattacher un enseignant à plusieurs écoles** ✅ : depuis la fiche de l'enseignant, rubrique *Établissements*. Les écoles peuvent aussi le faire elles-mêmes, par code d'invitation (17.7).
