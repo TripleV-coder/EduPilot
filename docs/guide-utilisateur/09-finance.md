@@ -69,6 +69,7 @@ Le parent paie depuis *Paiements* (*Scolarité et paiements*).
 
 ## 9.4 Plans de paiement (échéancier) ✅
 Un frais peut être payé en **2 à 12 mensualités**.
+- Pour le créer : fiche de l'élève, onglet *Finances*, bouton **Échelonner** sur la ligne du frais (direction et comptabilité). On choisit le nombre d'échéances et la date de la première ; l'aperçu montre chaque échéance avant de valider. Un seul échéancier en cours par élève et par frais.
 - Les **bourses actives** de l'élève sont déduites avant le découpage (voir 9.6 : elles restent à jour ensuite).
 - Le total est découpé en **mensualités entières dont la somme tombe juste**. Par exemple, 100 000 FCFA en 3 donne 33 334 + 33 333 + 33 333.
 - Les échéances tombent le même jour chaque mois. Si ce jour n'existe pas dans le mois, l'échéance tombe le **dernier jour** du mois (le 31 janvier est suivi du 28 ou 29 février, pas du 3 mars).
