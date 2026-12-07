@@ -15,8 +15,8 @@ updates:
       - "dependencies"
       - "automated"
     commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(dev-deps)"
+      prefix: "chore"
+      prefix-development: "chore"
       include: "scope"
     groups:
       # Mineures et correctifs : une seule PR pour tout le projet.
