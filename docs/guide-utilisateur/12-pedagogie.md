@@ -10,6 +10,7 @@
 
 ## 12.3 Cours en ligne ✅ (module à activer)
 *Mes cours et apprentissages* : l'enseignant conçoit un cours en **modules** et en **leçons** (textes, vidéos, documents). Les élèves suivent les leçons à leur rythme.
+- Dès qu'un cours est **publié**, tous les élèves de la classe y sont inscrits : ils n'ont rien à demander. Un élève arrivé dans la classe après la publication est inscrit à sa première ouverture du cours. Chaque leçon terminée fait avancer sa progression.
 
 ## 12.4 Examens en ligne ✅
 *Examens en ligne* : l'enseignant crée un examen et ses questions.

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { isZodError } from "@/lib/is-zod-error";
 import prisma from "@/lib/prisma";
+import { enrollActiveClassStudents } from "@/lib/courses/auto-enroll";
 import { z } from "zod";
 import { logger } from "@/lib/utils/logger";
 import { sanitizeRequestBody, sanitizeRichText } from "@/lib/sanitize";
@@ -234,6 +235,8 @@ export const POST = createApiHandler(
 
     // Notify students if published (outside transaction for performance)
     if (validatedData.isPublished) {
+      // Toute la classe suit le cours dès sa publication (0c)
+      await enrollActiveClassStudents(prisma, course.id, classSubject.classId);
       const enrollments = await prisma.enrollment.findMany({
         where: {
           classId: classSubject.classId,

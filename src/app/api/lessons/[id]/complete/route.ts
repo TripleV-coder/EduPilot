@@ -3,6 +3,7 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/utils/logger";
 import { assertModelAccess } from "@/lib/security/tenant";
+import { ensureCourseEnrollment } from "@/lib/courses/auto-enroll";
 
 // POST /api/lessons/[id]/complete - Mark lesson as completed
 export const POST = createApiHandler(
@@ -25,6 +26,7 @@ const studentProfile = await prisma.studentProfile.findUnique({
           include: {
             course: {
               include: {
+                classSubject: { select: { classId: true } },
                 modules: {
                   include: {
                     lessons: true,
@@ -44,14 +46,12 @@ const studentProfile = await prisma.studentProfile.findUnique({
     const lessonAccess = await assertModelAccess(session, "lesson", id, "Leçon non trouvée");
     if (lessonAccess) return lessonAccess;
 
-    // Verify student is enrolled in course
-    const enrollment = await prisma.courseEnrollment.findUnique({
-      where: {
-        courseId_studentId: {
-          courseId: lesson.module.course.id,
-          studentId: studentProfile.id,
-        },
-      },
+    // Inscription au cours : automatique pour un élève actif de la classe (0c)
+    const enrollment = await ensureCourseEnrollment(prisma, {
+      courseId: lesson.module.course.id,
+      studentId: studentProfile.id,
+      classId: lesson.module.course.classSubject.classId,
+      isPublished: lesson.module.course.isPublished,
     });
 
     if (!enrollment) {

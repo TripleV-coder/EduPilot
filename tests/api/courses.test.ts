@@ -22,6 +22,8 @@ vi.mock("@/lib/prisma", () => {
     courseEnrollment: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      upsert: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
@@ -274,6 +276,8 @@ describe("POST /api/courses", () => {
       expect.objectContaining({ where: { classId, status: "ACTIVE" } })
     );
     expect(prisma.notification.createMany).toHaveBeenCalled();
+    // 0c : la classe est inscrite au cours dès sa publication
+    expect(prisma.courseEnrollment.createMany).toHaveBeenCalledWith(expect.objectContaining({ skipDuplicates: true }));
   });
 
   it("retourne 400 sur body invalide (titre trop court)", async () => {
