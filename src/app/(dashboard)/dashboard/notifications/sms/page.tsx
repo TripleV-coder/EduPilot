@@ -230,8 +230,8 @@ function TemplatesPageContent() {
           <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
             <Icon name="info" size={16} color="var(--brand-700)" style={{ marginTop: 2 }} />
             <div style={{ fontSize: 12, color: "var(--brand-800)", lineHeight: 1.55 }}>
-              Catalogue lié à <code>CommunicationTemplate</code> · seed automatique de 12 modèles au
-              premier accès · les modifications sont enregistrées en base pour votre école.
+              Douze modèles de message sont proposés au premier accès ; vos modifications sont
+              enregistrées pour votre école seulement.
             </div>
           </div>
         </Card>
