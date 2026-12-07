@@ -69,11 +69,16 @@ export const POST = createApiHandler(
       );
     }
 
-    if (
-      session.user.role !== "SUPER_ADMIN" &&
-      !canAccessSchool(session, academicYear.schoolId)
-    ) {
+    // Souveraineté de l'école (DECISIONS §1) : SUPER_ADMIN compris.
+    if (!canAccessSchool(session, academicYear.schoolId)) {
       return NextResponse.json(translateError(API_ERRORS.FORBIDDEN, t), { status: 403 });
+    }
+
+    if (new Date(data.endDate) < new Date(data.startDate)) {
+      return NextResponse.json(
+        { error: "La fin des vacances doit suivre leur début." },
+        { status: 400 }
+      );
     }
 
     const holiday = await prisma.schoolHoliday.create({
