@@ -87,6 +87,9 @@ export const SERVICE_CATALOG: readonly ServiceEntry[] = [
     { href: "/dashboard/wallet", label: "Portefeuille", description: "Comptes de l'école et soldes.", icon: "money", group: "Finance", roles: [...DIRECTION, "ACCOUNTANT"], permission: Permission.SCHOOL_READ },
 
     // ── Administration
+    { href: "/dashboard/teachers", label: "Enseignants", description: "Équipe pédagogique, matières et classes de chacun.", icon: "users", group: "Administration", roles: DIRECTION, permission: Permission.TEACHER_READ },
+    { href: "/dashboard/classes", label: "Classes", description: "Classes de l'année, effectifs et professeurs principaux.", icon: "school", group: "Administration", roles: [...DIRECTION, "TEACHER"], permission: Permission.CLASS_READ },
+    { href: "/dashboard/import", label: "Imports", description: "Élèves, enseignants et notes depuis un tableur.", icon: "download", group: "Administration", roles: [...DIRECTION, "STAFF"] },
     { href: "/dashboard/settings/academic/promotion", label: "Promotion de fin d'année", description: "Passage des élèves dans la classe supérieure.", icon: "arrowUp", group: "Administration", roles: DIRECTION },
     { href: "/dashboard/settings/evaluation-types", label: "Types d'évaluation", description: "Interrogations, devoirs, compositions et plafonds.", icon: "pencil", group: "Administration", permission: [Permission.EVALUATION_CREATE] },
     { href: "/dashboard/settings/class-subjects", label: "Matières par classe", description: "Matières, coefficients et enseignants.", icon: "book", group: "Administration", roles: DIRECTION },

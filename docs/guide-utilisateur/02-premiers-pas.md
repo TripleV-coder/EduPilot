@@ -54,7 +54,7 @@ Les modifications du profil sont **enregistrées au fur et à mesure**, sans bou
 ---
 
 ## 2.3 L'écran d'accueil
-Le menu reste court ; **« Tous les services »** regroupe toutes les pages permises au rôle (bibliothèque, transport, discipline, documents…), selon les modules activés par l'école et les cycles qu'elle offre.
+Le menu reste court ; **« Tous les services »** regroupe toutes les pages permises au rôle (bibliothèque, transport, discipline, documents…), selon les modules activés par l'école et les cycles qu'elle offre. La direction y trouve aussi *Enseignants*, *Classes* et *Imports* ; la vie scolaire y trouve *Badges et contrôle d'accès*, *Transport scolaire*, *Clubs* et *Imports*.
 
 Chaque rôle a son propre accueil :
 - **direction** : effectifs, finances, appel du jour, alertes ;
