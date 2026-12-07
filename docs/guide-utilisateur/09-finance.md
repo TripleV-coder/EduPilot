@@ -98,6 +98,7 @@ Une échéance non payée passe automatiquement « en retard ». Les jours sont 
 - La famille est prévenue de l'attribution.
 - Plusieurs bourses actives s'additionnent. Le reste à payer ne descend jamais sous 0.
 - **Retirer une bourse** la **désactive** : elle n'est jamais effacée et reste visible dans l'historique de l'élève. La famille est prévenue et le reste à payer est recalculé aussitôt. Une bourse désactivée peut être réactivée.
+- Dans *Bourses & aides scolaires*, la direction **modifie** (nom, montant ou pourcentage, fin, notes), **annule** ou **réactive** une bourse depuis la ligne de l'élève. Un **motif est obligatoire** à chaque fois ; il est inscrit au journal avec l'auteur et la date. La comptabilité consulte la liste sans pouvoir la changer.
 
 ## 9.7 Avis de paiement ✅
 *Finance → Avis de paiement* : pour un frais et un niveau, l'application calcule le **reste à payer** de chaque élève (son échéancier, ou le montant du frais moins ses bourses, moins ses paiements validés) et prépare les avis à remettre aux familles.

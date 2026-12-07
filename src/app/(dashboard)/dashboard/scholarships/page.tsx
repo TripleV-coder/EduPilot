@@ -20,6 +20,8 @@ import {
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageError } from "@/components/layout/page-states";
 import { NewScholarshipDialog } from "@/components/scholarships/new-scholarship-dialog";
+import { ManageScholarshipDialog, type ManagedScholarship, type ScholarshipMode } from "@/components/scholarships/manage-scholarship-dialog";
+import { useRBAC } from "@/lib/hooks/use-rbac";
 import { exportToCSV } from "@/lib/utils/export";
 
 type ScholarshipType =
@@ -130,6 +132,10 @@ function ScholarshipsPageContent() {
     const [filter, setFilter] = useState<Filter>("all");
     const [creating, setCreating] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    // Modifier / annuler : direction seule (comme l'API), motif obligatoire (0f)
+    const { canAccess } = useRBAC();
+    const canManage = canAccess({ roles: ["SCHOOL_ADMIN", "DIRECTOR"] });
+    const [managed, setManaged] = useState<{ scholarship: ManagedScholarship; mode: ScholarshipMode } | null>(null);
 
     useEffect(() => {
         const load = async () => {
@@ -358,6 +364,7 @@ function ScholarshipsPageContent() {
                                                 "Période",
                                                 "Critères / notes",
                                                 "État",
+                                                ...(canManage ? ["Actions"] : []),
                                             ].map((h) => (
                                                 <th
                                                     key={h}
@@ -380,7 +387,7 @@ function ScholarshipsPageContent() {
                                         {filtered.length === 0 ? (
                                             <tr>
                                                 <td
-                                                    colSpan={6}
+                                                    colSpan={canManage ? 7 : 6}
                                                     style={{
                                                         padding: "32px 14px",
                                                         textAlign: "center",
@@ -533,6 +540,37 @@ function ScholarshipsPageContent() {
                                                                     : "Désactivée"}
                                                             </Badge>
                                                         </td>
+                                                        {canManage ? (
+                                                            <td style={{ padding: "12px 14px", whiteSpace: "nowrap" }}>
+                                                                {(
+                                                                    <div style={{ display: "flex", gap: 6 }}>
+                                                                        {(s.isActive ? (["edit", "cancel"] as const) : (["reactivate"] as const)).map((mode) => (
+                                                                            <Button
+                                                                                key={mode}
+                                                                                variant={mode === "cancel" ? "ghost" : "secondary"}
+                                                                                size="sm"
+                                                                                onClick={() =>
+                                                                                    setManaged({
+                                                                                        mode,
+                                                                                        scholarship: {
+                                                                                            id: s.id,
+                                                                                            name: s.name,
+                                                                                            amount: s.amount,
+                                                                                            percentage: s.percentage,
+                                                                                            endDate: s.endDate,
+                                                                                            notes: s.notes,
+                                                                                            studentName: name,
+                                                                                        },
+                                                                                    })
+                                                                                }
+                                                                            >
+                                                                                {mode === "edit" ? "Modifier" : mode === "cancel" ? "Annuler" : "Réactiver"}
+                                                                            </Button>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                        ) : null}
                                                     </tr>
                                                 );
                                             })
@@ -643,6 +681,12 @@ function ScholarshipsPageContent() {
                     open={creating}
                     onOpenChange={setCreating}
                     onCreated={() => setReloadKey((k) => k + 1)}
+                />
+                <ManageScholarshipDialog
+                    scholarship={managed?.scholarship ?? null}
+                    mode={managed?.mode ?? "edit"}
+                    onClose={() => setManaged(null)}
+                    onDone={() => setReloadKey((k) => k + 1)}
                 />
             </PageShell>
 

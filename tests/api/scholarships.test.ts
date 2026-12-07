@@ -373,7 +373,7 @@ describe("GET /api/scholarships/[id]", () => {
 describe("PATCH /api/scholarships/[id]", () => {
   it("refuse un SUPER_ADMIN (rôle hors allowedRoles, 403)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { name: "Bourse Révisée" } }), {
+    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { reason: "Correction du dossier", name: "Bourse Révisée" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     expect(res.status).toBe(403);
@@ -382,7 +382,7 @@ describe("PATCH /api/scholarships/[id]", () => {
   it("rejette un body invalide avec 400 + détails Zod", async () => {
     vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
     mockScholarshipReads(scholarshipRecord());
-    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { name: "x" } }), {
+    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { reason: "Correction du dossier", name: "x" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     const body = await res.json();
@@ -399,7 +399,7 @@ describe("PATCH /api/scholarships/[id]", () => {
     );
     vi.mocked(prisma.auditLog.create).mockResolvedValue({} as never);
 
-    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { name: "Bourse Révisée", percentage: 25 } }), {
+    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { reason: "Correction du dossier", name: "Bourse Révisée", percentage: 25 } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     const body = await res.json();
@@ -436,7 +436,7 @@ describe("PATCH /api/scholarships/[id]", () => {
     vi.mocked(prisma.notification.create).mockResolvedValue({} as never);
     vi.mocked(prisma.notification.createMany).mockResolvedValue({ count: 1 } as never);
 
-    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { isActive: false } }), {
+    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { reason: "Correction du dossier", isActive: false } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
 
@@ -454,7 +454,7 @@ describe("PATCH /api/scholarships/[id]", () => {
       .mockResolvedValueOnce({ student: { schoolId: FIXTURES.schoolA } } as never)
       .mockResolvedValue(scholarshipRecord() as never);
     vi.mocked(prisma.scholarship.update).mockRejectedValue(new Error("db down"));
-    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { name: "Bourse Révisée" } }), {
+    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { reason: "Correction du dossier", name: "Bourse Révisée" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     expect(res.status).toBe(500);
@@ -465,7 +465,7 @@ describe("PATCH /api/scholarships/[id]", () => {
 describe("DELETE /api/scholarships/[id]", () => {
   it("refuse un SUPER_ADMIN (rôle hors allowedRoles, 403)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE", body: { reason: "Erreur de saisie" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     expect(res.status).toBe(403);
@@ -474,7 +474,7 @@ describe("DELETE /api/scholarships/[id]", () => {
   it("retourne 404 si la bourse n'existe pas", async () => {
     vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
     vi.mocked(prisma.scholarship.findUnique).mockResolvedValueOnce(null as never);
-    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE", body: { reason: "Erreur de saisie" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     expect(res.status).toBe(404);
@@ -496,7 +496,7 @@ describe("DELETE /api/scholarships/[id]", () => {
     vi.mocked(prisma.notification.create).mockResolvedValue({} as never);
     vi.mocked(prisma.notification.createMany).mockResolvedValue({ count: 1 } as never);
 
-    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE", body: { reason: "Erreur de saisie" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     const body = await res.json();
@@ -516,7 +516,7 @@ describe("DELETE /api/scholarships/[id]", () => {
   it("une bourse déjà désactivée : rien n'est réécrit ni renotifié", async () => {
     vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
     mockScholarshipReads(scholarshipRecord({ isActive: false }));
-    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE", body: { reason: "Erreur de saisie" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     expect(res.status).toBe(200);
@@ -528,10 +528,33 @@ describe("DELETE /api/scholarships/[id]", () => {
     vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
     mockScholarshipReads(scholarshipRecord());
     vi.mocked(prisma.scholarship.update).mockRejectedValue(new Error("db down"));
-    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE", body: { reason: "Erreur de saisie" } }), {
       params: Promise.resolve({ id: scholarshipId }),
     });
     expect(res.status).toBe(500);
     expect((await res.json()).error).toBe("Erreur");
   });
 });
+
+describe("motif obligatoire (0f)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("refuse une modification sans motif", async () => {
+    vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
+    mockScholarshipReads(scholarshipRecord());
+    const res = await PATCH(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "PATCH", body: { name: "Bourse Révisée" } }), {
+      params: Promise.resolve({ id: scholarshipId }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("refuse une annulation sans motif", async () => {
+    vi.mocked(auth).mockResolvedValue(SCHOOL_ADMIN);
+    mockScholarshipReads(scholarshipRecord());
+    const res = await DELETE(makeRequest(`http://localhost/api/scholarships/${scholarshipId}`, { method: "DELETE" }), {
+      params: Promise.resolve({ id: scholarshipId }),
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
