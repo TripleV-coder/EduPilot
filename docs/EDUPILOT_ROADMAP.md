@@ -58,6 +58,9 @@ béninoise n'est plus une expansion : elle est obligatoire pour les écoles priv
 
 ## Ordre conseillé des prochaines sessions
 
+> **Remplacé le 2026-12-07 par [`PLAN_LANCEMENT_2026-12.md`](PLAN_LANCEMENT_2026-12.md)** : plan jour
+> par jour (CI/CD au vert, serveur, recette, école pilote). La liste ci-dessous est conservée pour l'historique.
+
 1. **Fusion dans `main`** du lot du 2026-12-06/07 (validation complète faite le 2026-12-07 : 4 815 tests unitaires, 1 046 d'intégration, build).
 2. **SEC-04 — tranche B/C** : retirer les exemptions du SUPER_ADMIN aux contrôles d'école (129 occurrences dans 82 fichiers), mode assistance tracé.
 3. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette.
