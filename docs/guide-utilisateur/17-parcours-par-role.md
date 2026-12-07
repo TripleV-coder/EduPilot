@@ -77,7 +77,7 @@ Pour comprendre comment les rôles s'enchaînent, voici le déroulé d'une anné
 ### Comment il obtient son compte ✅
 Le tout premier compte est créé à l'installation d'EduPilot, sur la page d'installation. Cette page ne fonctionne **que tant qu'aucun utilisateur n'existe** : dès le premier compte créé, elle refuse toute nouvelle installation.
 
-> 🔧 Point d'attention : sur une installation toute neuve, la première personne qui atteint cette page devient administrateur de la plateforme. L'installation doit donc être faite avant d'ouvrir le service au public.
+> ✅ La page d'installation demande un **code d'installation** connu de la seule personne qui a installé le serveur (il figure dans la configuration du serveur ou, à défaut, dans son journal au démarrage). Sans ce code, personne ne peut devenir administrateur de la plateforme, même en arrivant le premier sur la page.
 
 ### Son écran d'accueil ✅
 - **Chiffres clés** : nombre d'établissements, élèves du réseau, utilisateurs, sites en alerte.
