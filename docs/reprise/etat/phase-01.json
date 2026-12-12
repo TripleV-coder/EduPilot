@@ -1,0 +1,10 @@
+{"phase":"01","statut":"ok","date":"2026-12-12",
+ "preuves":["Cause de l'erreur React #418 trouvée et corrigée (2 causes) : OnboardingChecklist lisait localStorage au rendu (1b95e7c9) ; SchoolProvider lisait document.cookie au rendu (0ec18430)",
+  "e2e/hydration.spec.ts (nouveau garde-fou) → 9/9 verts sur la version de production",
+  "npx playwright test -c playwright.fresh.config.ts (base vide, production) → « 155 pages × 3 rôles — 0 anomalie(s) », 2 passed",
+  "npx playwright test (suite E2E complète, production, base seedée jetable) → 92 passed, 0 failed, 6 skipped",
+  "Jobs ci.yml rejoués : lint (Node 22) 0 ; type-check 0 ; vitest 4917 verts ; intégration PostgreSQL 1074 verts ; prisma migrate diff → aucun écart ; build 0 ; E2E 92 verts ; démarrage à vide 0 anomalie",
+  "pr-validation.yml : pull_request_target retiré, ignoreLabels dependencies ; dependabot.yml : préfixe chore (132af980)"],
+ "reste":["Lint sous Node 24 non rejoué (Node 24 non installé ici) ; CodeQL, Trivy et audit de dépendances ne tournent que sur GitHub",
+  "Erreur de session JWT d'un parent visible seulement en mode développement (module en double sous Turbopack) : aucune occurrence en production"],
+ "actions_humaines":["Pousser la branche feat/parcours-ux-mobile","Renommer la PR #46 en « feat: … »","Poser le label size/exception sur la PR #46","Vérifier que la CI GitHub est verte"]}
