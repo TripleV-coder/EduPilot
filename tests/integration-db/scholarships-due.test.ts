@@ -181,14 +181,14 @@ describe("FIN-01 — retrait et modification", () => {
         expect(await planTotal(s, f)).toBe(25_000);
 
         actAs(admin);
-        const off = await callRoute(patchScholarship, { method: "PATCH", path: `/api/scholarships/${id}`, params: { id }, body: { isActive: false } });
+        const off = await callRoute(patchScholarship, { method: "PATCH", path: `/api/scholarships/${id}`, params: { id }, body: { isActive: false, reason: "Retrait de la bourse" } });
         expect(off.status).toBe(200);
         expect(await planTotal(s, f)).toBe(50_000);
 
-        await callRoute(patchScholarship, { method: "PATCH", path: `/api/scholarships/${id}`, params: { id }, body: { isActive: true } });
+        await callRoute(patchScholarship, { method: "PATCH", path: `/api/scholarships/${id}`, params: { id }, body: { isActive: true, reason: "Rétablissement" } });
         expect(await planTotal(s, f)).toBe(25_000);
         actAs(admin);
-        expect((await callRoute(deleteScholarship, { method: "DELETE", path: `/api/scholarships/${id}`, params: { id } })).status).toBe(200);
+        expect((await callRoute(deleteScholarship, { method: "DELETE", path: `/api/scholarships/${id}`, params: { id }, body: { reason: "Bourse annulée" } })).status).toBe(200);
         expect(await planTotal(s, f)).toBe(50_000);
         // Désactivée, jamais effacée : elle reste dans l'historique de l'élève.
         expect(await prisma.scholarship.findUnique({ where: { id }, select: { isActive: true } })).toEqual({ isActive: false });
@@ -200,7 +200,7 @@ describe("FIN-01 — retrait et modification", () => {
         const f = await newFee(50_000);
         const id = ((await grant(s, { percentage: 50 })).body as { id: string }).id;
         actAs(admin);
-        await callRoute(patchScholarship, { method: "PATCH", path: `/api/scholarships/${id}`, params: { id }, body: { amount: 10_000 } });
+        await callRoute(patchScholarship, { method: "PATCH", path: `/api/scholarships/${id}`, params: { id }, body: { amount: 10_000, reason: "Passage à un montant fixe" } });
         expect((await balance(s, f))?.billed).toBe(40_000);
     });
 });

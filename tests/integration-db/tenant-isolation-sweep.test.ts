@@ -169,6 +169,7 @@ const EXCLUDED: Record<string, string> = {
   "public/schools/[code]": "vitrine publique, par conception",
   "uploads/[type]/[filename]": "fichiers : contrôle par manifeste, testé à part",
   "bulletins/settings/assets/[kind]": "image de signature ou de cachet de l'école active, sans identifiant de ressource : bulletin-signatures.test.ts",
+  "root/schools/[id]/subscription": "fonction de plateforme réservée au SUPER_ADMIN (abonnement de l'école, pas une donnée de l'école) : root-school-subscription.test.ts",
   "payments/fedapay/webhook/[accountId]": "authentifié par signature du fournisseur, pas par session : online-payment-binding.test.ts",
 };
 
