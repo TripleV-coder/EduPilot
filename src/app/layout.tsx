@@ -78,7 +78,7 @@ export const metadata: Metadata = {
     },
 };
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
@@ -90,6 +90,10 @@ export default async function RootLayout({
     // Nonce CSP de la requête (src/proxy.ts) : seul un script porteur du nonce s'exécute.
     const nonce = (await headers()).get("x-nonce") ?? undefined;
     const session = await auth();
+    // Année et période choisies : lues ici pour que serveur et navigateur rendent la même chose (#418)
+    const cookieStore = await cookies();
+    const initialYearId = cookieStore.get("edupilot_year_id")?.value ?? null;
+    const initialPeriodId = cookieStore.get("edupilot_period_id")?.value ?? null;
     return (
         // suppressHydrationWarning : la classe « dark » est posée par le script
         // de démarrage avant l'hydratation (thème mémorisé, sans éclair).
@@ -101,7 +105,7 @@ export default async function RootLayout({
                 <SkipToContent />
                 <SessionProvider session={session}>
                     <SWRProvider>
-                        <SchoolProvider>
+                        <SchoolProvider initialYearId={initialYearId} initialPeriodId={initialPeriodId}>
                             {/* Pas d'id « main-content » ici : il doublonnait celui de <main>
                                 (tableau de bord) et le lien d'évitement menait en haut de page. */}
                             <div id="app-root">

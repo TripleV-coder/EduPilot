@@ -68,14 +68,24 @@ const clearCookie = (name: string) => {
     document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`;
 };
 
-export function SchoolProvider({ children }: { children: React.ReactNode }) {
+export function SchoolProvider({
+    children,
+    initialYearId = null,
+    initialPeriodId = null,
+}: {
+    children: React.ReactNode;
+    /** Cookies d'année et de période lus par le serveur : même valeur au rendu serveur et à l'hydratation (#418). */
+    initialYearId?: string | null;
+    initialPeriodId?: string | null;
+}) {
     const router = useRouter();
     const { data: session, status, update } = useSession();
     const { mutate: mutateAll } = useSWRConfig();
     
     // Level 1: Hydrate from Cookies/LocalStorage for instant UI
-    const [academicYearId, setAcademicYearId] = useState<string | null>(() => getCookie('edupilot_year_id'));
-    const [periodId, setPeriodId] = useState<string | null>(() => getCookie('edupilot_period_id'));
+    // Valeurs du serveur d'abord ; document.cookie seulement s'il n'en a pas transmis (navigation cliente)
+    const [academicYearId, setAcademicYearId] = useState<string | null>(() => initialYearId ?? (typeof document === "undefined" ? null : getCookie('edupilot_year_id')));
+    const [periodId, setPeriodId] = useState<string | null>(() => initialPeriodId ?? (typeof document === "undefined" ? null : getCookie('edupilot_period_id')));
     const [isOffline, setIsOffline] = useState(false);
     const [isSwitchingSchool, setIsSwitchingSchool] = useState(false);
     const previousSchoolIdRef = useRef<string | null | undefined>(undefined);
