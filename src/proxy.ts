@@ -11,6 +11,11 @@ import { getMaintenanceState, maintenanceBlocksRole } from "@/lib/system/mainten
 import { getClientIp } from "@/lib/security/client-ip";
 
 const IS_PROD = process.env.NODE_ENV === "production";
+// `upgrade-insecure-requests` ne doit être émis que si l'origine publique est
+// réellement servie en HTTPS. Sur la recette HTTP locale, il faisait suivre les
+// redirections RSC de Next vers https://localhost, en ERR_SSL_PROTOCOL_ERROR.
+const PUBLIC_ORIGIN = process.env.NEXTAUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+const UPGRADE_INSECURE_REQUESTS = /^https:\/\//i.test(PUBLIC_ORIGIN);
 
 /**
  * Content-Security-Policy avec nonce par requête (version stricte, sans
@@ -22,12 +27,18 @@ const IS_PROD = process.env.NODE_ENV === "production";
  * layout racine) — un nonce par requête ne peut pas s'appliquer à du HTML
  * prérendu statiquement.
  */
-function buildCsp(nonce: string): string {
+function buildCsp(nonce: string, allowInlineScripts = false): string {
   return [
     "default-src 'self'",
-    IS_PROD
-      ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`
-      : "script-src 'self' 'unsafe-eval' 'unsafe-inline' blob:",
+    // /offline est prérendue (`force-static`) pour que le service worker la
+    // serve sans réseau : son HTML ne peut pas porter le nonce par requête, et
+    // l'amorçage inline de Next serait bloqué. Cette page est publique et ne
+    // contient aucune donnée de session ; `unsafe-inline` y est limité.
+    allowInlineScripts
+      ? "script-src 'self' 'unsafe-inline'"
+      : IS_PROD
+        ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`
+        : "script-src 'self' 'unsafe-eval' 'unsafe-inline' blob:",
     "worker-src 'self' blob:",
     // L1 (audit) — mesuré le 2026-09-17, pas supposé. La directive unique
     // `style-src` est séparée en deux, pour dire précisément ce qui est
@@ -56,7 +67,7 @@ function buildCsp(nonce: string): string {
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
-    "upgrade-insecure-requests",
+    ...(UPGRADE_INSECURE_REQUESTS ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }
 
@@ -67,7 +78,7 @@ function buildCsp(nonce: string): string {
  */
 function pageResponse(request: NextRequest): NextResponse {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, request.nextUrl.pathname === "/offline");
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("content-security-policy", csp);
