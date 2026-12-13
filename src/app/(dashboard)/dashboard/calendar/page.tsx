@@ -572,7 +572,6 @@ function MonthGrid({
                                 : isWeekend
                                 ? "var(--eduflow-surface-sunken)"
                                 : "var(--eduflow-surface-card)",
-                            opacity: !inMonth ? 0.55 : 1,
                             transition:
                                 "background var(--eduflow-motion-fast) var(--eduflow-ease-out)",
                         }}

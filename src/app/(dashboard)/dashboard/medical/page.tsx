@@ -242,7 +242,7 @@ function MedicalRecordsPageContent() {
                                             : "hover:bg-muted text-foreground/80"
                                             }`}
                                         type="button"
-                                        aria-label={`Ouvrir le dossier médical de ${student.user.firstName} ${student.user.lastName}`}
+                                        aria-label={`${student.user.firstName} ${student.user.lastName} — ouvrir le dossier médical`}
                                     >
                                         <div className="min-w-0">
                                             <div className="truncate">{student.user.firstName} {student.user.lastName}</div>

@@ -25,7 +25,7 @@ test.describe("Listes d'élèves (N18)", () => {
 
     test("médical : la liste des élèves est proposée", async ({ page }) => {
         await page.goto("/dashboard/medical");
-        await expect(page.getByRole("button", { name: /^Ouvrir le dossier médical de / }).first()).toBeVisible();
+        await expect(page.getByRole("button", { name: /ouvrir le dossier médical/i }).first()).toBeVisible();
         await expect(page.getByText("Aucun élève trouvé.")).toHaveCount(0);
     });
 

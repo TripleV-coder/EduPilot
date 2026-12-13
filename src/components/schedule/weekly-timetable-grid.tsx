@@ -160,12 +160,12 @@ export function WeeklyTimetableGrid({ schedules, days, showClass = false }: Week
                                                         <span className="text-xs font-bold leading-tight truncate">
                                                             {info.subjectName}
                                                         </span>
-                                                        <span className="text-xs leading-tight truncate opacity-80">
+                                                        <span className="text-xs leading-tight truncate">
                                                             {[showClass ? schedule.class?.name : null, schedule.room || null]
                                                                 .filter(Boolean)
                                                                 .join(" · ") || "—"}
                                                         </span>
-                                                        <span className="text-xs leading-tight truncate opacity-70">
+                                                        <span className="text-xs leading-tight truncate">
                                                             {info.teacherName}
                                                         </span>
                                                     </div>

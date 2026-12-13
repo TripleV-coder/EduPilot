@@ -166,7 +166,8 @@ function LoginForm() {
 
       {/* Form */}
       {method === "email" && (
-      <form method="POST" onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate id="login-panel-email" role="tabpanel" aria-labelledby="login-tab-email">
+      <div role="tabpanel" id="login-panel-email" aria-labelledby="login-tab-email">
+      <form method="POST" onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         {/* Email */}
         <div className="space-y-2">
           <Label htmlFor="email" className="text-foreground font-medium">
@@ -282,6 +283,7 @@ function LoginForm() {
           )}
         </Button>
       </form>
+      </div>
       )}
 
       {method === "email" && setupAvailable && (
