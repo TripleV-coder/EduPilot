@@ -103,7 +103,7 @@ describe("envoi du code de connexion", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
-        String(url).includes("graph.facebook.com")
+        new URL(String(url)).hostname === "graph.facebook.com"
           ? new Response(JSON.stringify({ error: { message: "numéro sans WhatsApp" } }), { status: 400 })
           : new Response(JSON.stringify({ id: "sms-1" }), { status: 200 }),
       ),

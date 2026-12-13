@@ -291,9 +291,12 @@ test("installation complète depuis une base vide, jusqu'à la consultation par 
         await teacher.goto("/dashboard/grades/entry");
         // Chaque libellé enveloppe sa liste : son nom accessible inclut les options
         // (« Choisir une classe » dans la liste des matières). Liste ciblée par le
-        // libellé qui COMMENCE par le nom du champ.
+        // libellé qui COMMENCE par le nom du champ. Limité à la zone principale :
+        // pendant l'envoi en flux, une copie cachée du contenu existe un instant
+        // hors de <main> avant de remplacer la page (vu sur la CI, plus lente).
+        const main = teacher.getByRole("main");
         const field = (name: string) =>
-            teacher.locator("label").filter({ has: teacher.locator("select") }).filter({ hasText: new RegExp(`^${name}`) }).locator("select");
+            main.locator("label").filter({ has: teacher.locator("select") }).filter({ hasText: new RegExp(`^${name}`) }).locator("select");
         await field("Classe").selectOption({ label: CLASS_NAME });
         await field("Matière").selectOption({ label: SUBJECT });
         await field("Période").selectOption({ label: CURRENT_PERIOD });
