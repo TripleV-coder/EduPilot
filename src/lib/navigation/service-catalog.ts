@@ -81,6 +81,7 @@ export const SERVICE_CATALOG: readonly ServiceEntry[] = [
 
     // ── Finance
     { href: "/dashboard/finance/reports", label: "Rapports financiers", description: "Encaissements, restes à payer, périodes.", icon: "chart", group: "Finance", roles: [...DIRECTION, "ACCOUNTANT"], permission: [Permission.FINANCE_READ] },
+    { href: "/dashboard/finance/emecef", label: "Factures normalisées", description: "Factures e-MECeF de la DGI : à émettre, émises, refusées.", icon: "download", group: "Finance", roles: ["NETWORK_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"] },
     { href: "/dashboard/finance/export", label: "Exports comptables", description: "Fichiers pour la comptabilité.", icon: "download", group: "Finance", roles: [...DIRECTION, "ACCOUNTANT"], permission: [Permission.FINANCE_READ] },
     { href: "/dashboard/risks/debts", label: "Impayés à risque", description: "Familles à relancer en priorité.", icon: "money", group: "Finance", roles: [...DIRECTION, "ACCOUNTANT"], permission: [Permission.FINANCE_READ, Permission.PAYMENT_READ] },
     { href: "/dashboard/scholarships", label: "Bourses", description: "Bourses et réductions accordées.", icon: "money", group: "Finance", roles: [...DIRECTION, "ACCOUNTANT"], permission: Permission.SCHOOL_UPDATE },
