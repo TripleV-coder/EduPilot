@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
 import { fetcher } from "@/lib/fetcher";
@@ -12,6 +13,7 @@ import { SignaturePad, type SignatureValue } from "./signature-pad";
 
 interface SignatureRow {
     id: string;
+    signerId: string | null;
     signerName: string;
     signerRole: string;
     method: "DRAWN" | "TYPED" | "OTP";
@@ -27,6 +29,8 @@ export interface SignatureBlockProps {
     /** Autorise l'utilisateur courant à signer (sinon lecture seule). */
     canSign?: boolean;
     title?: string;
+    /** Appelé après une signature réussie (rafraîchit les données de l'écran). */
+    onSigned?: () => void;
 }
 
 /**
@@ -39,13 +43,16 @@ export function SignatureBlock(props: SignatureBlockProps) {
     return <SignatureBlockContent {...props} />;
 }
 
-function SignatureBlockContent({ docType, docId, payload, canSign = false, title = "Signatures" }: SignatureBlockProps) {
+function SignatureBlockContent({ docType, docId, payload, canSign = false, title = "Signatures", onSigned }: SignatureBlockProps) {
     const key = `/api/signatures?docType=${docType}&docId=${encodeURIComponent(docId)}`;
     const { data, mutate } = useSWR<{ signatures: SignatureRow[] }>(key, fetcher);
+    const { data: session } = useSession();
     const [value, setValue] = useState<SignatureValue | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
     const signatures = data?.signatures ?? [];
+    const signedByMe = signatures.some((s) => s.signerId && s.signerId === session?.user?.id);
+    const canSignNow = canSign && !signedByMe;
 
     async function sign() {
         if (!value) return;
@@ -63,6 +70,7 @@ function SignatureBlockContent({ docType, docId, payload, canSign = false, title
             toast.success("Document signé.");
             setValue(null);
             await mutate();
+            onSigned?.();
         } catch (e) {
             toast.error(e instanceof Error && e.message ? e.message : "Échec de la signature.");
         } finally {
@@ -110,7 +118,7 @@ function SignatureBlockContent({ docType, docId, payload, canSign = false, title
                 )}
             </div>
 
-            {canSign ? (
+            {canSignNow ? (
                 <div className="border-t px-5 py-4" style={{ borderColor: "var(--eduflow-border-subtle)", background: "var(--eduflow-surface-sunken)" }}>
                     <SignaturePad onChange={setValue} />
                     <div className="mt-3">

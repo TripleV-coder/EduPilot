@@ -10,7 +10,8 @@ import { familyStudents } from "@/lib/events/family";
 
 const participationSchema = z.object({
   studentId: z.string().cuid(),
-  permissionGiven: z.boolean().default(false),
+  // L'autorisation parentale ne se coche pas : elle se donne en signant
+  // (POST /api/signatures, docType PARENT_AUTHORIZATION, docId = inscription).
   notes: z.string().optional(),
 });
 
@@ -102,8 +103,8 @@ export const POST = createApiHandler(async (request, context) => {
         data: {
           eventId: id,
           studentId: validatedData.studentId,
-          permissionGiven: validatedData.permissionGiven,
-          permissionBy: validatedData.permissionGiven ? session.user.id : null,
+          permissionGiven: false,
+          permissionBy: null,
           notes: validatedData.notes,
           paymentStatus: event.fee ? "PENDING" : null,
         },

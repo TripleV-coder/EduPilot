@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
@@ -17,6 +18,8 @@ import {
 } from "@/components/edu";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageEmpty, PageError, PageLoading } from "@/components/layout/page-states";
+import { SignatureBlock } from "@/components/signatures/signature-block";
+import { useModuleEnabled } from "@/components/providers/school-provider";
 
 type EventType =
     | "GENERAL"
@@ -29,6 +32,8 @@ type EventType =
     | "GRADUATION"
     | "COMPETITION"
     | "WORKSHOP";
+
+type MyParticipation = { id: string; studentId: string; permissionGiven: boolean };
 
 type SchoolEvent = {
     id: string;
@@ -46,6 +51,8 @@ type SchoolEvent = {
     _count: { participations: number };
     /** Élèves de la famille déjà inscrits (élève ou parent connecté). */
     myRegistrations?: string[];
+    /** Inscriptions de la famille (identifiant utile à la signature d'autorisation). */
+    myParticipations?: MyParticipation[];
 };
 
 type FamilyStudent = { id: string; firstName: string };
@@ -90,6 +97,8 @@ function EventsPageContent() {
     const isDirectorOrAdmin = ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"].includes(
         session?.user?.role || ""
     );
+    const isParent = session?.user?.role === "PARENT";
+    const signatureEnabled = useModuleEnabled("signature");
 
     const [events, setEvents] = useState<SchoolEvent[]>([]);
     const [loading, setLoading] = useState(true);
@@ -98,6 +107,10 @@ function EventsPageContent() {
 
     const [isAdding, setIsAdding] = useState(false);
     const [saving, setSaving] = useState(false);
+    /** Événement en cours de modification (le formulaire de création sert aussi à modifier). */
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [archiveTarget, setArchiveTarget] = useState<SchoolEvent | null>(null);
+    const [archiving, setArchiving] = useState(false);
 
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
@@ -123,8 +136,9 @@ function EventsPageContent() {
                 : await fetch(`/api/events/${ev.id}/participate`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      // Parent : inscrire son enfant vaut autorisation quand elle est requise
-                      body: JSON.stringify({ studentId: student.id, permissionGiven: session?.user?.role === "PARENT" && ev.requiresPermission }),
+                      // L'autorisation parentale se donne en signant (SignatureBlock), jamais
+                      // en cochant une case : l'inscription seule ne vaut pas consentement.
+                      body: JSON.stringify({ studentId: student.id }),
                   });
             const body = (await res.json().catch(() => ({}))) as { error?: string };
             if (!res.ok) {
@@ -165,30 +179,32 @@ function EventsPageContent() {
         setSaving(true);
         setError(null);
         try {
-            const res = await fetch("/api/events", {
-                method: "POST",
+            const editing = editingId !== null;
+            const res = await fetch(editing ? `/api/events/${editingId}` : "/api/events", {
+                method: editing ? "PATCH" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title,
                     description: description || undefined,
                     type,
                     startDate: new Date(startDate).toISOString(),
-                    endDate: endDate ? new Date(endDate).toISOString() : undefined,
+                    endDate: endDate ? new Date(endDate).toISOString() : editing ? null : undefined,
                     location: location || undefined,
                     maxParticipants: maxParticipants
                         ? parseInt(maxParticipants)
-                        : undefined,
-                    fee: fee ? parseFloat(fee) : undefined,
+                        : editing ? null : undefined,
+                    fee: fee ? parseFloat(fee) : editing ? null : undefined,
                     requiresPermission,
                     isPublished,
                 }),
             });
             if (!res.ok) {
                 const data = await res.json().catch(() => null);
-                throw new Error(data?.error || "Erreur de création");
+                throw new Error(data?.error || (editing ? "Erreur de modification" : "Erreur de création"));
             }
-            setSuccessMsg("Événement créé avec succès");
+            setSuccessMsg(editing ? "Événement modifié" : "Événement créé avec succès");
             setIsAdding(false);
+            setEditingId(null);
             fetchEvents();
             setTimeout(() => setSuccessMsg(null), 3000);
             setTitle("");
@@ -208,8 +224,61 @@ function EventsPageContent() {
         }
     };
 
+    /** Valeur pour un champ datetime-local (heure locale). */
+    const toLocalInput = (iso: string | null) => {
+        if (!iso) return "";
+        const d = new Date(iso);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
+    const startEdit = (ev: SchoolEvent) => {
+        setEditingId(ev.id);
+        setTitle(ev.title);
+        setDescription(ev.description ?? "");
+        setType(ev.type);
+        setStartDate(toLocalInput(ev.startDate));
+        setEndDate(toLocalInput(ev.endDate));
+        setLocation(ev.location ?? "");
+        setMaxParticipants(ev.maxParticipants ? String(ev.maxParticipants) : "");
+        setFee(ev.fee ? String(ev.fee) : "");
+        setRequiresPermission(ev.requiresPermission);
+        setIsPublished(ev.isPublished);
+        setIsAdding(true);
+        if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const archiveEvent = async () => {
+        if (!archiveTarget) return;
+        setArchiving(true);
+        try {
+            const res = await fetch(`/api/events/${archiveTarget.id}`, { method: "DELETE" });
+            if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                throw new Error(data?.error || "Archivage impossible");
+            }
+            setSuccessMsg("Événement archivé : il n'apparaît plus dans l'agenda.");
+            setTimeout(() => setSuccessMsg(null), 3000);
+            setArchiveTarget(null);
+            fetchEvents();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Erreur inconnue");
+        } finally {
+            setArchiving(false);
+        }
+    };
+
     return (
         <>
+            <ConfirmActionDialog
+                open={archiveTarget !== null}
+                onOpenChange={(open) => { if (!open) setArchiveTarget(null); }}
+                title="Archiver cet événement ?"
+                description={archiveTarget ? `« ${archiveTarget.title} » n'apparaîtra plus dans l'agenda. Les inscriptions déjà enregistrées sont conservées.` : undefined}
+                confirmLabel="Archiver"
+                isConfirmLoading={archiving}
+                onConfirm={() => void archiveEvent()}
+            />
             <PageShell>
                 <PageHeader
                     title="Agenda & événements"
@@ -262,7 +331,7 @@ function EventsPageContent() {
                         >
                             <Icon name="calendar" size={18} color="var(--brand-700)" />
                             <h2 className="eduflow-display" style={{ fontSize: 16, margin: 0 }}>
-                                Nouvel événement
+                                {editingId ? "Modifier l'événement" : "Nouvel événement"}
                             </h2>
                         </div>
                         <form
@@ -378,7 +447,7 @@ function EventsPageContent() {
                                 <Button
                                     type="button"
                                     variant="secondary"
-                                    onClick={() => setIsAdding(false)}
+                                    onClick={() => { setIsAdding(false); setEditingId(null); }}
                                 >
                                     Annuler
                                 </Button>
@@ -388,7 +457,7 @@ function EventsPageContent() {
                                     loading={saving}
                                     disabled={saving || !title.trim() || !startDate}
                                 >
-                                    Créer l&apos;événement
+                                    {editingId ? "Enregistrer les modifications" : <>Créer l&apos;événement</>}
                                 </Button>
                             </div>
                         </form>
@@ -426,8 +495,13 @@ function EventsPageContent() {
                                 event={ev}
                                 students={viewerStudents}
                                 isStudent={session?.user?.role === "STUDENT"}
+                                isParent={isParent}
+                                signatureEnabled={signatureEnabled}
                                 pendingKey={pendingKey}
                                 onToggle={toggleRegistration}
+                                onEdit={isDirectorOrAdmin ? startEdit : undefined}
+                                onArchive={isDirectorOrAdmin ? setArchiveTarget : undefined}
+                                onSigned={fetchEvents}
                             />
                         ))}
                     </div>
@@ -441,14 +515,24 @@ function EventCard({
     event,
     students = [],
     isStudent = false,
+    isParent = false,
+    signatureEnabled = false,
     pendingKey = null,
     onToggle,
+    onEdit,
+    onArchive,
+    onSigned,
 }: {
     event: SchoolEvent;
     students?: FamilyStudent[];
     isStudent?: boolean;
+    isParent?: boolean;
+    signatureEnabled?: boolean;
     pendingKey?: string | null;
     onToggle?: (ev: SchoolEvent, student: FamilyStudent, registered: boolean) => void;
+    onEdit?: (ev: SchoolEvent) => void;
+    onArchive?: (ev: SchoolEvent) => void;
+    onSigned?: () => void;
 }) {
     const variant = TYPE_VARIANT[event.type] ?? "brand";
     const label = TYPE_LABEL[event.type] ?? event.type;
@@ -603,6 +687,41 @@ function EventCard({
                             </Button>
                         );
                     })}
+                </div>
+            ) : null}
+            {isParent && event.requiresPermission && event.isPublished ? (
+                <div className="border-t px-5 py-4" style={{ borderColor: "var(--eduflow-border-subtle)" }}>
+                    {!signatureEnabled ? (
+                        <p style={{ margin: 0, fontSize: 12, color: "var(--eduflow-text-tertiary)" }}>
+                            L&apos;autorisation parentale exige le module « Signature électronique », désactivé pour cet établissement.
+                        </p>
+                    ) : (
+                        <div className="space-y-4">
+                            {students
+                                .map((student) => ({
+                                    student,
+                                    participation: (event.myParticipations ?? []).find((p) => p.studentId === student.id),
+                                }))
+                                .filter(({ participation }) => participation && !participation.permissionGiven)
+                                .map(({ student, participation }) => (
+                                    <SignatureBlock
+                                        key={participation!.id}
+                                        docType="PARENT_AUTHORIZATION"
+                                        docId={participation!.id}
+                                        payload={{ eventId: event.id, studentId: student.id }}
+                                        canSign
+                                        title={`Autorisation parentale — ${student.firstName}`}
+                                        onSigned={onSigned}
+                                    />
+                                ))}
+                        </div>
+                    )}
+                </div>
+            ) : null}
+            {onEdit || onArchive ? (
+                <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3" style={{ borderColor: "var(--eduflow-border-subtle)" }}>
+                    {onEdit ? <Button size="sm" variant="secondary" icon="pencil" onClick={() => onEdit(event)}>Modifier</Button> : null}
+                    {onArchive ? <Button size="sm" variant="secondary" onClick={() => onArchive(event)}>Archiver</Button> : null}
                 </div>
             ) : null}
         </Card>

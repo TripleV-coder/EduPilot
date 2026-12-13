@@ -158,14 +158,22 @@ describe("inscriptions aux évènements", () => {
             method: "POST",
             path: `/api/events/${event.id}/participate`,
             params: { id: event.id },
-            body: { studentId: g.ids.student, permissionGiven: true },
+            body: { studentId: g.ids.student },
         });
         expect(joined.status).toBe(201);
 
         const list = await callRoute(eventsRoute.GET!, { path: "/api/events?upcoming=true" });
-        const body = list.body as { data: { id: string; myRegistrations: string[] }[]; viewerStudents: { id: string }[] };
+        const body = list.body as {
+            data: { id: string; myRegistrations: string[]; myParticipations: { id: string; studentId: string; permissionGiven: boolean }[] }[];
+            viewerStudents: { id: string }[];
+        };
         expect(body.viewerStudents.map((s) => s.id)).toEqual([g.ids.student]);
         expect(body.data.find((e) => e.id === event.id)?.myRegistrations).toEqual([g.ids.student]);
+        // L'inscription seule ne vaut pas autorisation : elle reste à signer.
+        expect(body.data.find((e) => e.id === event.id)?.myParticipations[0]).toMatchObject({
+            studentId: g.ids.student,
+            permissionGiven: false,
+        });
 
         const cancelled = await callRoute(participateRoute.DELETE!, {
             method: "DELETE",
@@ -299,7 +307,7 @@ describe("campagnes vocales et WhatsApp", () => {
         expect(await prisma.voiceCampaign.count({ where: { schoolId: g.schoolId } })).toBe(0);
     });
 
-    it("campagne vocale en fon : traduction gardée, un appel en file par famille, compté atteint après envoi", async () => {
+    it("campagne vocale en fon : langue gardée, un appel en file par famille, compté atteint après envoi", async () => {
         process.env.VOICE_WEBHOOK_URL = "https://voix.example.bj/calls";
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 202 })));
         admin();
@@ -311,9 +319,8 @@ describe("campagnes vocales et WhatsApp", () => {
         expect(res.status).toBe(202);
         const { id, queued } = res.body as { id: string; queued: number };
         expect(queued).toBe(1);
-        const campaign = await prisma.voiceCampaign.findUniqueOrThrow({ where: { id }, include: { translations: true } });
-        expect(campaign).toMatchObject({ status: "DISPATCHED", audienceSize: 1, textFr: "Réunion des parents jeudi" });
-        expect(campaign.translations.map((t) => t.lang)).toEqual(["FON"]);
+        const campaign = await prisma.voiceCampaign.findUniqueOrThrow({ where: { id } });
+        expect(campaign).toMatchObject({ status: "DISPATCHED", audienceSize: 1, textFr: "Réunion des parents jeudi", lang: "FON" });
 
         const job = await prisma.backgroundJob.findFirstOrThrow({ where: { type: "voice.send", schoolId: g.schoolId } });
         expect(job.payload).toMatchObject({ to: "2290197000001", lang: "FON", campaignId: id });

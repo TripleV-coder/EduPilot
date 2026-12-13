@@ -47,10 +47,14 @@ describe("hashIp", () => {
 });
 
 describe("canSignDocType", () => {
-    it("réserve bulletins/certificats/contrats à la direction (NETWORK_ADMIN hérite)", () => {
+    it("réserve bulletins/certificats à la direction, et les contrats à la direction ou au membre concerné", () => {
         expect(canSignDocType("DIRECTOR", "REPORT_CARD")).toBe(true);
         expect(canSignDocType("SCHOOL_ADMIN", "CERTIFICATE")).toBe(true);
         expect(canSignDocType("NETWORK_ADMIN", "STAFF_CONTRACT")).toBe(true);
+        expect(canSignDocType("STAFF", "STAFF_CONTRACT")).toBe(true);
+        expect(canSignDocType("TEACHER", "STAFF_CONTRACT")).toBe(true);
+        expect(canSignDocType("ACCOUNTANT", "STAFF_CONTRACT")).toBe(true);
+        expect(canSignDocType("STUDENT", "STAFF_CONTRACT")).toBe(false);
         expect(canSignDocType("TEACHER", "REPORT_CARD")).toBe(false);
         expect(canSignDocType("PARENT", "REPORT_CARD")).toBe(false);
     });

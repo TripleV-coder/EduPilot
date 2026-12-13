@@ -67,11 +67,19 @@ export const GET = createApiHandler(async (request, context) => {
     if (viewerStudents.length > 0 && events.length > 0) {
       const registrations = await prisma.eventParticipation.findMany({
         where: { eventId: { in: events.map((e) => e.id) }, studentId: { in: viewerStudents.map((v) => v.id) } },
-        select: { eventId: true, studentId: true },
+        select: { id: true, eventId: true, studentId: true, permissionGiven: true },
       });
-      const byEvent = new Map<string, string[]>();
-      for (const r of registrations) byEvent.set(r.eventId, [...(byEvent.get(r.eventId) ?? []), r.studentId]);
-      const withRegistrations = events.map((e) => ({ ...e, myRegistrations: byEvent.get(e.id) ?? [] }));
+      const byEvent = new Map<string, typeof registrations>();
+      for (const r of registrations) byEvent.set(r.eventId, [...(byEvent.get(r.eventId) ?? []), r]);
+      const withRegistrations = events.map((e) => {
+        const mine = byEvent.get(e.id) ?? [];
+        return {
+          ...e,
+          myRegistrations: mine.map((r) => r.studentId),
+          // Autorisation parentale : l'écran a besoin de l'inscription (docId) et de son état.
+          myParticipations: mine.map((r) => ({ id: r.id, studentId: r.studentId, permissionGiven: r.permissionGiven })),
+        };
+      });
       return NextResponse.json({ ...list.page(withRegistrations, (event) => event.startDate, total), viewerStudents });
     }
 
