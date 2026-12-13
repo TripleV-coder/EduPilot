@@ -49,7 +49,13 @@ Un récapitulatif par personne compte les jours de chaque statut.
 
 Le bulletin de paie peut ensuite être édité.
 
-## 10.4 Points sensibles encore ouverts 🔧
+## 10.4 Contrats du personnel ✅ (module « Signature électronique » à activer)
+*Personnel → Contrats* : la direction **rédige** un contrat en texte libre (titre, fonctions, durée, rémunération, clauses), pour un membre du personnel de son école. La personne reçoit une notification et retrouve le contrat dans le même écran.
+- **Deux signatures** : le membre du personnel signe son contrat, la direction signe pour l'établissement (tracé ou nom saisi). Chacun ne signe qu'une fois ; le texte signé est scellé par une empreinte.
+- Chaque personne ne voit **que ses propres contrats** ; la direction voit tous les contrats de l'école et l'état des signatures.
+- Un contrat signé n'est jamais effacé par l'application.
+
+## 10.5 Points sensibles encore ouverts 🔧
 - Les taux de paie préremplis viennent de sources publiques non officielles : **à confirmer** par un comptable (base de l'ITS, plafond CNSS, montants ORTB).
 - Les primes sont toutes soumises à la CNSS et à l'ITS : une prime exonérée doit pour l'instant être saisie en dehors de la fiche.
 - Les congés comptent les jours du calendrier et non les jours ouvrés : à confirmer par l'établissement.

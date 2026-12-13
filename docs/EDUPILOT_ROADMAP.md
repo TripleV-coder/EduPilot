@@ -56,12 +56,30 @@ béninoise n'est plus une expansion : elle est obligatoire pour les écoles priv
 | OFF-02 | Consultation hors connexion étendue (coffre chiffré, sans le médical, purge 7 jours) | ✅ 2026-12-07 |
 | INT-02 | Facture normalisée e-MECeF (obligatoire pour les écoles privées) : raccordement codé, désactivé sans jeton DGI | ✅ codé 2026-12-07 ; 🔧 recette bloquée par l'accès DGI (format à confirmer, ADR-0015) |
 
+## Lot phase 05 — manques secondaires (2026-12-13)
+
+| Sujet | État |
+|---|---|
+| Orientation post-BAC : filière du supérieur enregistrable (11 filières), distincte des séries, réservée aux élèves de Terminale | ✅ 2026-12-13 (`HigherEducationTrack`, migration, validation et tests) |
+| Historique des réclamations : écran *Notes › Historique* (changements journalisés, borné à l'école et aux matières de l'enseignant) | ✅ 2026-12-13 |
+| Notifications par type et par canal (notes, absences, paiements, messages, informations) ; messages de sécurité jamais coupés | ✅ 2026-12-13 (`CommunicationPreference.mutedTopics`, réglages et filtres push/WhatsApp/SMS) |
+| Événements : modifier et archiver ; type d'événement aligné sur la création | ✅ 2026-12-13 |
+| Anciens élèves : modifier et retirer de l'annuaire par archivage (`archivedAt`), jamais d'effacement | ✅ 2026-12-13 |
+| Cours : modules et leçons après création ; suppression d'un module refusée si une leçon a été suivie | ✅ 2026-12-13 |
+| Import d'emploi du temps branché à l'écran d'import (une classe, heures vérifiées, matière inconnue signalée, tout ou rien) ; `import/preview` et `import/templates` retirés | ✅ 2026-12-13 (table `import_templates` conservée sans route) |
+| Factures normalisées e-MECeF : liste *Finance › Factures normalisées* (à émettre, émises, refusées), relance manuelle | ✅ 2026-12-13 |
+| Découpage « hybride » retiré des choix, données migrées vers trimestres/semestres | ✅ 2026-12-13 |
+| Tables mortes (`subject_group_analyses`, `voice_campaign_translations`, `benchmark_*`) supprimées ; route doublon `subjects/categories` retirée | ✅ 2026-12-13 |
+| 9 routes sans test | ✅ 2026-12-13 (6 nouveaux fichiers, 2 déjà présents) |
+| Guide : « le premier visiteur devient administrateur » corrigé (jeton d'installation exigé) | ✅ 2026-12-13 |
+| Autorisations parentales et contrats à signer | ✅ 2026-12-13 — le parent signe l'autorisation de l'inscription à l'événement (consentement = signature, pas une case) ; la direction rédige le contrat du personnel en texte libre, l'établissement et la personne le signent |
+
 ## Ordre conseillé des prochaines sessions
 
 > **Remplacé le 2026-12-07 par [`PLAN_LANCEMENT_2026-12.md`](PLAN_LANCEMENT_2026-12.md)** : plan jour
 > par jour (CI/CD au vert, serveur, recette, école pilote). La liste ci-dessous est conservée pour l'historique.
 
 1. **Fusion dans `main`** du lot du 2026-12-06/07 (validation complète faite le 2026-12-07 : 4 815 tests unitaires, 1 046 d'intégration, build).
-2. **SEC-04 — tranche B/C** : retirer les exemptions du SUPER_ADMIN aux contrôles d'école (129 occurrences dans 82 fichiers), mode assistance tracé.
-3. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette.
+2. **SEC-04 — tranche B faite (2026-12-13)** : le SUPER_ADMIN n'entre plus dans les données d'une école (verrou central, exemptions retirées). Reste la tranche C : mode assistance tracé.
+3. **INT-01b** : fournir le gabarit EducMaster (école pilote / MESTFP), puis brancher export notes + import listes. **INT-02** : obtenir l'accès e-MECeF de la DGI pour la recette (l'écran de suivi des factures est en place depuis le 2026-12-13).
 4. Hors code produit : mesure PERF-01 (4G lente), confirmation OPS-01 sur `main`, commercial PIL-01.

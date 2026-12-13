@@ -26,7 +26,7 @@ L'application refuse une période :
 - qui mélange trimestres et semestres ;
 - qui dépasse le nombre de périodes du système (une 4ᵉ « trimestre », par exemple).
 
-🔧 Le type de découpage « hybride » sera retiré : seuls les trimestres et les semestres sont prévus.
+✅ Seuls les **trimestres** (3 périodes) et les **semestres** (2 périodes) sont proposés. Le découpage « hybride » a été retiré : une année qui l'utilisait est passée en semestres si elle comptait 2 périodes, en trimestres sinon.
 
 ### Le cycle de vie d'une année
 | État | Signification |

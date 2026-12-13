@@ -1,0 +1,25 @@
+{"phase":"05","statut":"ok","date":"2026-12-13",
+ "preuves":[
+  "Orientation post-BAC : npx vitest run tests/lib/validations-orientation.test.ts tests/api/orientation-recommendations.test.ts tests/api/orientation-me.test.ts → verts ; migration 20261213090000_orientation_post_bac appliquée sur base neuve par npm run test:integration",
+  "Historique des réclamations : tests/api/grades-history.test.ts vert ; écran /dashboard/grades/history branché sur /api/grades/history",
+  "Notifications par type et canal : tests/lib/notifications/preferences.test.ts, tests/lib/push.test.ts et tests/api/root-integrations-test-whatsapp.test.ts verts ; migration 20261213100000_notification_topics ; les messages de sécurité ne sont jamais coupés",
+  "Événements et anciens élèves : tests/api/events.test.ts, tests/api/alumni.test.ts et tests/api/audit-alumni-benchmark.test.ts verts ; modification et archivage (aucun effacement) ; migration 20261213110000_alumni_archive",
+  "Cours : tests/api/modules.test.ts vert ; modules et leçons éditables depuis /dashboard/courses/[id]",
+  "Import d'emploi du temps : tests/api/import-schedules.test.ts vert (tout ou rien, matière inconnue refusée 422, heures 8h/14h30 acceptées) ; /api/import/preview et /api/import/templates retirés avec leurs tests et l'entrée du balayage d'isolation",
+  "Factures e-MECeF : écran /dashboard/finance/emecef (à émettre, émises, refusées, relance) ; tests/integration-db/emecef-api.test.ts et tests/lib/emecef-adapter.test.ts verts",
+  "Autorisations parentales et contrats : tests/api/signatures.test.ts (17), tests/api/staff-contracts.test.ts (8) et tests/integration-db/authorizations-contracts.test.ts (4) verts ; le parent signe l'inscription à l'événement (le route marque permissionGiven) ; la direction rédige un contrat en texte libre, les deux parties le signent ; migration 20261213140000_staff_contracts",
+  "Hybride retiré : tests/lib/academic/period-rules.test.ts vert et npm run test:integration vert ; migration 20261213120000_remove_hybrid_period_type",
+  "Tables mortes et route doublon : 20261213130000_drop_dead_tables (SubjectGroupAnalysis, VoiceCampaignTranslation, BenchmarkSnapshot*) et suppression de /api/subjects/categories ; tests/api/subjects.test.ts, tests/integration-db/subject-categories-isolation.test.ts et le balayage d'isolation verts sur base neuve",
+  "9 routes sans test : tests/api/staff.test.ts, docs.test.ts, gamification.test.ts, payments-initiate-batch.test.ts, finance-reminders.test.ts, root-integrations-test-whatsapp.test.ts ajoutés (modules et calendar-holidays déjà couverts) → 0 route sans fichier de test au relevé",
+  "Guide 17.13 corrigé (jeton d'installation exigé) ; guides 08, 10, 13 et 17 mis à jour pour les autorisations et contrats",
+  "npx vitest run → 470 fichiers, 4923 tests verts",
+  "npm run test:integration (base PostgreSQL jetable neuve) → 122 fichiers, 1169 tests verts",
+  "npm run type-check → 0 ; npm run lint → 0 ; npm run build → 0",
+  "npm run docs:openapi → 358 chemins, 579 opérations ; TECH_DEBT.md (TD-021, TD-026, TD-028, TD-029) et EDUPILOT_ROADMAP.md à jour"],
+ "reste":[
+  "Aucun manque fonctionnel de la phase 05",
+  "Le contrat signé n'a pas d'export PDF : le texte scellé reste consultable dans l'application (à décider si un PDF est exigé)",
+  "Le module « Signature électronique » reste optionnel : sans lui, le parent ne peut pas signer l'autorisation (l'écran l'explique)"],
+ "actions_humaines":[
+  "Activer les modules « Signature électronique » et « Ressources humaines » sur l'école pilote",
+  "Faire valider par le conseil juridique de l'école le modèle de contrat en texte libre et la valeur probante de la signature simple (tracé ou nom saisi)"]}

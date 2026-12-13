@@ -256,6 +256,9 @@ Créée par l'administrateur de l'école (ou de la plateforme, ou du réseau).
 **Régler le calcul des moyennes** ✅
 *Paramètres → Règles de l'établissement* : formule de matière, formule annuelle, mentions, autorisation donnée ou non aux enseignants d'écrire leur propre formule. Un changement de règle relance le recalcul de toute l'école en arrière-plan ; les périodes déjà validées en conseil gardent leurs règles gelées.
 
+**Rédiger et signer un contrat du personnel** ✅ (module « Signature électronique »)
+*Personnel → Contrats* → choisir la personne, saisir le titre et le texte, créer. La personne signe, puis la direction signe pour l'établissement ; l'état des signatures s'affiche sur la carte.
+
 ---
 
 ## 17.7 Enseignant
@@ -388,7 +391,7 @@ Il ne voit **pas les notes** ni les dossiers scolaires détaillés ; il consulte
 Créé par l'administration ou la direction.
 
 ### Ce qu'il peut faire ✅ (selon les modules activés)
-Consulter les élèves et les comptes ; intervenir sur la vie scolaire et la discipline, les badges et le contrôle d'accès, le transport, les clubs, les imports de listes ; créer des comptes **élève** et **parent**.
+Consulter les élèves et les comptes ; intervenir sur la vie scolaire et la discipline, les badges et le contrôle d'accès, le transport, les clubs, les imports de listes ; créer des comptes **élève** et **parent** ; consulter et signer **son propre contrat** de travail quand le module Signature électronique est actif.
 
 ### Son écran et son menu
 - ✅ Accueil de l'établissement (comme la direction).
@@ -445,6 +448,11 @@ Par la recherche rapide : *Payer les frais*, *Justifier une absence*, *Signaler 
 
 **Justifier une absence** ✅
 *Assiduité* → l'absence → **Justifier** : un motif et, s'il le souhaite, une pièce (certificat…). L'école la retrouve dans ses justifications.
+
+**Signer une autorisation parentale** ✅ (module « Signature électronique »)
+1. *Vie scolaire* → *Agenda & événements* → inscrire l'enfant à la sortie concernée.
+2. Dans la carte de l'événement, **signer l'autorisation** de cet enfant (tracé ou nom saisi).
+3. L'autorisation n'est donnée qu'à la signature : cocher l'inscription ne suffit pas, et le parent ne peut signer que pour ses propres enfants.
 
 **Payer en ligne** ✅ (chapitre 9.3)
 1. *Paiements* (ou **Payer en ligne** sur l'accueil).
@@ -524,4 +532,3 @@ Garanties déjà en place ✅ :
 | Rôle | Manque | Effet |
 |---|---|---|
 | Personnel | badges, transport, clubs et imports absents du menu | atteignables par leur adresse ou les modules ; son menu offre accueil, appel, élèves, annonces, incidents, vie scolaire, paramètres |
-| Plateforme | installation sans jeton | à faire avant l'ouverture au public (17.3) |
