@@ -8,7 +8,8 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { pageContent } from "./content-stream";
 import { UnsafePdfError } from "./safe-decode";
-import { detectLayout, type Sample } from "./detect";
+import { detectLayout, drawingsInCells, type Sample } from "./detect";
+import { ImageScanError, findPageImages } from "./images";
 import { readImage, ImageReadError } from "./read-image";
 import { checkCleanable } from "./render";
 import { PdfReadError, readPdf, renderPdfToPng } from "./read-pdf";
@@ -80,7 +81,19 @@ export async function ingestUpload(data: Uint8Array, subjects: SubjectCandidate[
             const { width, height } = read.page;
             if (read.hasText && !read.isScan) {
                 if (await interactiveContent(data)) return { ok: false, error: FLATTEN_MESSAGE };
+                // Images de la page (logo, photo, tampon…) : chacune sera présentée à l'école
+                try {
+                    const doc = await PDFDocument.load(data, { updateMetadata: false });
+                    read.page.images = findPageImages(doc, doc.getPage(0)).map((i) => ({ key: i.key, box: i.box }));
+                } catch (error) {
+                    if (error instanceof ImageScanError || error instanceof UnsafePdfError) return { ok: false, error: error.message };
+                    return { ok: false, error: "Les images de ce PDF n'ont pas pu être lues : enregistrez-le de nouveau depuis Word ou Excel." };
+                }
                 const { layout, sample } = detectLayout(read.page, subjects);
+                const drawings = drawingsInCells(read.page, layout);
+                if (drawings.length > 0) {
+                    return { ok: false, error: `Un dessin (trait, forme ou image) se trouve dans une case de notes (${drawings.join(" ; ")}) : il resterait sous les valeurs écrites. Retirez-le du modèle et déposez-le de nouveau.` };
+                }
                 if (read.pageCount > 1) layout.warnings.push("Le PDF a plusieurs pages : seule la première (le bulletin) est utilisée.");
                 const cleanable = await checkCleanable(data, layout);
                 if (!cleanable.ok) return { ok: false, error: cleanable.error };

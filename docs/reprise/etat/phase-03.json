@@ -1,0 +1,12 @@
+{"phase":"03","statut":"ok","date":"2026-12-13",
+ "preuves":["npx vitest run tests/lib/bulletins-model/nothing-kept-without-consent.test.ts → 7 verts : modèle vierge logo + photo (logo « garder », photo « effacer », en-tête présenté) ; modèle rempli avec photo (« effacer ») ; image effacée absente des objets du PDF produit relu (objet 37x47 disparu, logo 40x40 présent) ; dessin dans une case de notes refusé ; fichier piégé (/Fantome Do) refusé",
+  "npx vitest run --config vitest.integration.config.ts tests/integration-db/bulletin-templates.test.ts bulletin-history.test.ts bulletin-signatures.test.ts → 3 fichiers, 35 tests verts",
+  "npx vitest run tests/precision → banc de précision, 92 tests verts",
+  "npx vitest run → 461 fichiers, 4924 tests verts",
+  "npm run type-check → 0 ; npm run lint → 0",
+  "Guide docs/guide-utilisateur/05-bulletins-et-conseils.md (étape « Textes et images du modèle », refus du dessin dans une case) et ADR-0016 (section du 2026-12-13) mis à jour"],
+ "reste":["Modèle image ou scan : une photo ou un tampon inclus dans l'image ne sont pas repérés séparément (seuls les textes reconnus sont présentés) ; limite écrite dans ADR-0016",
+  "Image peinte par un motif (pattern) ou une police Type 3 : non repérée (rare) ; limite écrite dans ADR-0016",
+  "Écran Paramètres → Bulletin (vignettes d'images) vérifié par types et lint, pas dans un navigateur : à voir pendant la recette (phase 06)",
+  "Les modèles déjà analysés avant cette règle demandent un nouveau dépôt (aucun en production : jamais déployé)"],
+ "actions_humaines":[]}

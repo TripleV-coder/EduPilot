@@ -10,7 +10,7 @@
 import { FOOTER_KINDS, findLabels, type LabelHit, type LabelKind } from "./labels";
 import { matchSubject, type SubjectCandidate } from "./subjects";
 import { cleanBoxesFor } from "./plan";
-import { reviewTexts } from "./strays";
+import { reviewImages, reviewTexts } from "./strays";
 import { parseFrenchNumber, normalizeText } from "./text";
 import {
     boxBottom,
@@ -25,6 +25,9 @@ import {
     type ReadPage,
     type ReadWord,
     type TemplateLayout,
+    COLUMN_KIND_LABELS,
+    REVIEW_VERSION,
+    cellBox,
 } from "./types";
 
 // ─────────────────────────── Géométrie ───────────────────────────
@@ -590,15 +593,20 @@ export function detectLayout(page: ReadPage, subjects: SubjectCandidate[]): Dete
     };
     const sample = extractSample(page, layout);
     layout.filled = sampleIsFilled(sample);
-    if (layout.filled) {
-        // Textes reconnus avec certitude : intitulés de cases, en-têtes de colonnes, matières imprimées
+    // « Rien gardé sans accord » : pour TOUT modèle, textes non reconnus et images sont présentés à l'école
+    {
+        // Textes reconnus avec certitude : intitulés de cases, en-têtes de colonnes, matières imprimées EXACTES
         const recognized: Box[] = [...labelBoxes, ...(header ? header.items.map((i) => i.box) : [])];
         const subjectColumn = columns.find((c) => c.kind === "subject");
-        if (subjectColumn) for (const row of rows) recognized.push({ x: subjectColumn.x0, y: row.y0, w: subjectColumn.x1 - subjectColumn.x0, h: row.y1 - row.y0 });
+        if (subjectColumn) for (const row of rows) if (row.subjectId && row.subjectConfidence >= 1) recognized.push({ x: subjectColumn.x0, y: row.y0, w: subjectColumn.x1 - subjectColumn.x0, h: row.y1 - row.y0 });
         const review = reviewTexts({ page, layout, sample, recognized });
-        layout.extraClean = review.extraClean;
-        layout.sampleValueBoxes = review.sampleValueBoxes;
-        if (review.items.length > 0) layout.textReview = { items: review.items };
+        if (layout.filled) {
+            layout.extraClean = review.extraClean;
+            layout.sampleValueBoxes = review.sampleValueBoxes;
+        }
+        const items = [...review.items, ...reviewImages(page, layout)];
+        if (items.length > 0) layout.textReview = { items };
+        layout.reviewVersion = REVIEW_VERSION;
     }
     // Texte imprimé que les cases ne doivent jamais recouvrir (contrôle des cases posées à la main)
     const cleaned = cleanBoxesFor(layout);
@@ -606,4 +614,26 @@ export function detectLayout(page: ReadPage, subjects: SubjectCandidate[]): Dete
         .filter((w) => !cleaned.some((b) => centerX(w.box) >= b.x - 0.5 && centerX(w.box) <= boxRight(b) + 0.5 && centerY(w.box) >= b.y - 0.5 && centerY(w.box) <= boxBottom(b) + 0.5))
         .map((w) => w.box);
     return { layout, sample };
+}
+
+/**
+ * Dessins (traits, formes, images) À L'INTÉRIEUR d'une case de valeur du tableau : ils resteraient sous les notes
+ * écrites par l'application, le modèle est donc refusé. Les bordures du tableau et un fond qui couvre toute la
+ * case ne sont pas à l'intérieur. Rend un message par case touchée (au plus 3).
+ */
+export function drawingsInCells(page: ReadPage, layout: TemplateLayout): string[] {
+    const marks = [...(page.marks ?? []), ...(page.images ?? []).map((i) => i.box)];
+    if (marks.length === 0) return [];
+    const problems: string[] = [];
+    for (const row of layout.rows) {
+        for (const column of layout.columns) {
+            if (column.kind === "subject" || column.kind === "ignored") continue;
+            const cell = cellBox(column, row, 1.5);
+            const hit = marks.some((m) => m.x >= cell.x && m.y >= cell.y && boxRight(m) <= boxRight(cell) && boxBottom(m) <= boxBottom(cell));
+            if (!hit) continue;
+            problems.push(`ligne « ${row.printedLabel ?? "sans matière"} », colonne « ${COLUMN_KIND_LABELS[column.kind]} »`);
+            if (problems.length >= 3) return problems;
+        }
+    }
+    return problems;
 }

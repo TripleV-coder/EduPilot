@@ -63,7 +63,7 @@ const college = { cycles: ["SECONDARY_COLLEGE"], classLevelIds: [], series: [], 
 const pdf = (graph: TenantGraph) => callRoute(pdfGet as never, { path: `/api/bulletins/pdf?studentId=${graph.ids.student}&periodId=${graph.ids.period}` });
 type DetailBody = { status: string; reasons: string[]; layout: { fields: Array<{ id: string; kind: string; box: { x: number; y: number; w: number; h: number } }>; extraClean?: unknown[]; textReview?: { items: Array<{ id: string; text: string; choice: string; suggested: string }> } } };
 
-/** La personne valide l'étape « Textes du bulletin d'exemple » avec les choix proposés. */
+/** La personne valide l'étape « Textes et images du modèle » (tout modèle, vierge ou rempli) avec les choix proposés. */
 async function validateTexts(id: string) {
     const detail = (await one(id)).body as DetailBody;
     const items = detail.layout.textReview?.items ?? [];
@@ -135,7 +135,7 @@ describe("dépôt, preuve et production du bulletin", () => {
         expect((created.body.example as { ok: boolean }).ok).toBe(true);
         // L'exemple concorde, mais tant que les textes du bulletin d'exemple ne sont pas validés : aucun bulletin
         expect(created.body.status).toBe("DRAFT");
-        expect(JSON.stringify(created.body.reasons)).toMatch(/Textes du bulletin d'exemple/);
+        expect(JSON.stringify(created.body.reasons)).toMatch(/Textes et images du modèle/);
         expect((await pdf(A)).status).toBe(409);
         const validatedBody = await validateTexts(created.body.id as string);
         expect(validatedBody.status, JSON.stringify(validatedBody.body)).toBe(200);
@@ -178,6 +178,11 @@ describe("dépôt, preuve et production du bulletin", () => {
         const id = created.body.id as string;
         expect((await pdf(A)).status).toBe(409);
 
+        // Modèle vierge aussi : textes et images présentés une fois (« rien gardé sans accord »)
+        const early = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
+        expect(early.status).toBe(422);
+        expect(JSON.stringify(early.body)).toMatch(/Textes et images du modèle/);
+        expect((await validateTexts(id)).status).toBe(200);
         const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
         expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
         expect((confirmed.body as Json).status).toBe("PROVEN");
@@ -200,6 +205,7 @@ describe("dépôt, preuve et production du bulletin", () => {
         const created = await upload(bytes, "Modèle de primaire", college);
         expect(created.status).toBe(201);
         const id = created.body.id as string;
+        await validateTexts(id);
         const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
         expect(confirmed.status).toBe(422);
         expect(JSON.stringify(confirmed.body)).toMatch(/Devoir 1/);
@@ -291,6 +297,7 @@ describe("essai de production, accès et plafonds", () => {
         const created = await upload(bytes, "Une seule ligne, matière inconnue", college);
         expect(created.status).toBe(201);
         const id = created.body.id as string;
+        await validateTexts(id);
         const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
         expect(confirmed.status).toBe(422);
         expect(JSON.stringify(confirmed.body)).toMatch(/essai de production a échoué/);
@@ -304,6 +311,7 @@ describe("essai de production, accès et plafonds", () => {
         const { bytes } = await buildTemplatePdf({ printedSubjects: ["Mathématiques"] });
         const created = await upload(bytes, "Essai enregistré", college);
         const id = created.body.id as string;
+        await validateTexts(id);
         const confirmed = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
         expect(confirmed.status).toBe(200);
         const row = await prisma.bulletinTemplate.findUniqueOrThrow({ where: { id } });
@@ -370,7 +378,7 @@ describe("essai de production, accès et plafonds", () => {
         expect((await pdf(G)).status).toBe(409);
         const confirmedEarly = await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${id}/confirm`, params: { id } });
         expect(confirmedEarly.status).toBe(422);
-        expect(JSON.stringify(confirmedEarly.body)).toMatch(/Textes du bulletin d'exemple/);
+        expect(JSON.stringify(confirmedEarly.body)).toMatch(/Textes et images du modèle/);
         const ok = await validateTexts(id);
         expect((ok.body as Json).status, JSON.stringify((ok.body as Json).reasons)).toBe("PROVEN");
         const res = await pdfWords(G);
@@ -430,6 +438,7 @@ describe("version de l'empreinte de signature", () => {
         actAs(sessionFor("SCHOOL_ADMIN", C.schoolId, C.adminId));
         const { bytes } = await buildTemplatePdf({ printedSubjects: ["Mathématiques"] });
         const created = await upload(bytes, "Modèle de C", college);
+        await validateTexts(created.body.id as string);
         await callRoute(confirmPost as never, { method: "POST", path: `/api/bulletins/templates/${created.body.id}/confirm`, params: { id: created.body.id as string } });
         const after = await runAsSystem("test-empreintes", () => sealHashes(C.schoolId, C.ids.student, C.ids.period, bulletin));
         expect(after.v2).not.toBe(before.v2);

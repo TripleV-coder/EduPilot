@@ -62,7 +62,8 @@ export function cleanBoxesFor(layout: TemplateLayout): Box[] {
         boxes.push({ x: f.box.x, y: f.box.y, w: f.box.w, h: f.box.h });
     }
     for (const b of layout.extraClean ?? []) boxes.push(b);
-    for (const item of layout.textReview?.items ?? []) if (item.choice === "erase") boxes.push(item.box);
+    // Une image effacée est retirée du fichier (images.ts), pas recouverte : sa zone n'est pas une zone nettoyée
+    for (const item of layout.textReview?.items ?? []) if (item.choice === "erase" && item.kind !== "image") boxes.push(item.box);
     return boxes;
 }
 
@@ -114,9 +115,11 @@ export function planBulletin(layout: TemplateLayout, data: PrintableBulletin, op
             const old = uncoveredOldValues(layout, cleanBoxesFor(layout));
             if (old.length > 0) refuse("NETTOYAGE", `Une ancienne valeur du bulletin d'exemple (« ${[...new Set(old)].slice(0, 5).join(" ")} ») n'est plus dans une zone à nettoyer.`);
         }
-        const review = layout.textReview;
-        if (review && review.items.length > 0 && !review.validated) refuse("NETTOYAGE", "Les textes du bulletin d'exemple n'ont pas encore été validés (garder / effacer).");
     }
+    // Tout modèle : textes et images hors des cases validés une fois par l'école (« rien gardé sans accord »)
+    if (layout.reviewVersion === undefined) refuse("NETTOYAGE", REANALYSE_MESSAGE);
+    const review = layout.textReview;
+    if (review && review.items.length > 0 && !review.validated) refuse("NETTOYAGE", "Les textes et images du modèle n'ont pas encore été validés (garder / effacer).");
 
     // Texte réellement imprimable dans la police du bulletin
     const checkChars = (text: string, target: string) => {

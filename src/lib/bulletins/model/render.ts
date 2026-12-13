@@ -18,6 +18,7 @@ import { PDFDocument, PDFName, PDFStream, rgb, type PDFFont, type PDFPage } from
 import { DecodeBudget, UnsafePdfError, decodeStreamSafely } from "./safe-decode";
 import sharp from "sharp";
 import { removeTextFromPage, type PdfBox } from "./content-stream";
+import { ImageScanError, findPageImages, removeImagesFromPage } from "./images";
 import { cleanBoxesFor, planBulletin, type Placement, type Refusal } from "./plan";
 import type { PrintableBulletin } from "./printable";
 import { readPdf } from "./read-pdf";
@@ -156,6 +157,11 @@ function drawPlacement(page: PDFPage, font: PDFFont, space: PageSpace, p: Placem
     page.drawText(p.text, { x: space.left + x, y: space.top - baseline, size: p.size, font, color: rgb(0, 0, 0) });
 }
 
+/** Clés des images que l'école a choisi d'effacer. */
+export function erasedImageKeys(layout: TemplateLayout): string[] {
+    return (layout.textReview?.items ?? []).filter((i) => i.kind === "image" && i.choice === "erase" && i.imageKey).map((i) => i.imageKey as string);
+}
+
 export const NOT_ERASABLE = "Ce fichier ne permet pas d'effacer proprement les anciennes valeurs : déposez un bulletin vierge ou un PDF exporté depuis Word ou Excel";
 
 /**
@@ -175,9 +181,10 @@ export async function checkCleanable(bytes: Uint8Array, layout: TemplateLayout):
     const space = pageSpace(page);
     const boxes = cleanBoxesFor(layout);
     try {
+        removeImagesFromPage(doc, page, erasedImageKeys(layout));
         removeTextFromPage(doc, page, boxes.map(space.toPdf));
     } catch (error) {
-        if (error instanceof UnsafePdfError) return { ok: false, error: error.message };
+        if (error instanceof UnsafePdfError || error instanceof ImageScanError) return { ok: false, error: error.message };
         throw error;
     }
     const [before, read] = [await readPdf(bytes), await readPdf(await doc.save())];
@@ -320,6 +327,22 @@ async function verifyOutput(pdf: Uint8Array, placements: Placement[], cleanBoxes
     return problems;
 }
 
+/** Relit le PDF produit : aucune image effacée ne doit y être encore peinte (même zone, au point près). */
+async function verifyErasedImages(pdf: Uint8Array, layout: TemplateLayout): Promise<Refusal[]> {
+    const erased = (layout.textReview?.items ?? []).filter((i) => i.kind === "image" && i.choice === "erase");
+    if (erased.length === 0) return [];
+    const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+    let images: Array<{ box: Box }>;
+    try {
+        images = findPageImages(doc, doc.getPage(0));
+    } catch (error) {
+        return [{ code: "NETTOYAGE", message: error instanceof Error ? error.message : "Contrôle des images impossible." }];
+    }
+    const same = (a: Box, b: Box) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.w - b.w) <= 1 && Math.abs(a.h - b.h) <= 1;
+    const left = erased.filter((e) => images.some((i) => same(i.box, e.box)));
+    return left.length > 0 ? [{ code: "NETTOYAGE", message: `Une image à effacer est encore dans le bulletin produit (${left.map((l) => l.text).join(" ; ")}) : le modèle est refusé, déposez-le de nouveau.` }] : [];
+}
+
 /** Lecture du fichier d'origine : une seule fois pour tous les bulletins d'une classe (mêmes octets). */
 const originalReads = new WeakMap<Uint8Array, Promise<Awaited<ReturnType<typeof readPdf>>>>();
 function readOriginal(bytes: Uint8Array) {
@@ -353,9 +376,11 @@ export async function renderBulletin(template: TemplateSource, data: PrintableBu
         for (const key of ["Annots", "AA", "Metadata", "B", "Thumb", "PieceInfo", "StructParents", "LastModified"]) sourcePage.node.delete(PDFName.of(key));
         sourcePage.node.normalize();
         try {
+            // Images effacées : retirées du flux ET des ressources (l'objet n'est pas recopié dans le bulletin)
+            removeImagesFromPage(source, sourcePage, erasedImageKeys(template.layout));
             removeTextFromPage(source, sourcePage, plan.cleanBoxes.map(pageSpace(sourcePage).toPdf));
         } catch (error) {
-            if (error instanceof UnsafePdfError) return { ok: false, refusals: [{ code: "NETTOYAGE", message: error.message }] };
+            if (error instanceof UnsafePdfError || error instanceof ImageScanError) return { ok: false, refusals: [{ code: "NETTOYAGE", message: error.message }] };
             throw error;
         }
         doc = await PDFDocument.create();
@@ -394,6 +419,7 @@ export async function renderBulletin(template: TemplateSource, data: PrintableBu
 
     if (template.kind === "PDF") {
         const problems = await verifyOutput(pdf, plan.placements, plan.cleanBoxes, await readOriginal(template.bytes));
+        problems.push(...(await verifyErasedImages(pdf, template.layout)));
         if (problems.length > 0) return { ok: false, refusals: problems };
     }
     return { ok: true, pdf, warnings: plan.warnings, placements: plan.placements };

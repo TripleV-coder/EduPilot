@@ -18,9 +18,11 @@ export interface PdfBox {
     y1: number;
 }
 
-interface Operation {
+export interface Operation {
     op: string;
     nums: number[];
+    /** Noms (/Nom) parmi les opérandes, dans l'ordre (ex. l'objet d'un « Do »). */
+    names: string[];
     start: number;
     end: number;
 }
@@ -37,6 +39,7 @@ export function parseOperations(bytes: Uint8Array): Operation[] {
     const ops: Operation[] = [];
     let i = 0;
     let nums: number[] = [];
+    let names: string[] = [];
     let opStart = -1;
     const n = bytes.length;
 
@@ -119,7 +122,9 @@ export function parseOperations(bytes: Uint8Array): Operation[] {
             nums = [];
         } else if (c === 0x2f) {
             i++;
+            const nameStart = i;
             while (i < n && isRegular(bytes[i])) i++;
+            if (i - nameStart <= 127) names.push(String.fromCharCode.apply(null, bytes.subarray(nameStart, i) as unknown as number[]));
             nums = [];
         } else if (DELIMITERS.has(c)) {
             i++;
@@ -136,11 +141,12 @@ export function parseOperations(bytes: Uint8Array): Operation[] {
                     // image en ligne : on saute jusqu'à « EI » entouré d'espaces
                     while (i < n && !(WHITESPACE.has(bytes[i - 1] ?? 0) && bytes[i] === 0x45 && bytes[i + 1] === 0x49 && (i + 2 >= n || WHITESPACE.has(bytes[i + 2])))) i++;
                     i += 2;
-                    ops.push({ op: "BI", nums: [], start: opStart, end: i });
+                    ops.push({ op: "BI", nums: [], names: [], start: opStart, end: i });
                 } else {
-                    ops.push({ op: token, nums, start: opStart, end: i });
+                    ops.push({ op: token, nums, names, start: opStart, end: i });
                 }
                 nums = [];
+                names = [];
                 opStart = -1;
             }
         }
@@ -148,10 +154,10 @@ export function parseOperations(bytes: Uint8Array): Operation[] {
     return ops;
 }
 
-type M = [number, number, number, number, number, number];
-const ID: M = [1, 0, 0, 1, 0, 0];
+export type M = [number, number, number, number, number, number];
+export const ID: M = [1, 0, 0, 1, 0, 0];
 /** Produit « a puis b » pour des matrices PDF. */
-const mul = (a: M, b: M): M => [
+export const mul = (a: M, b: M): M => [
     a[0] * b[0] + a[1] * b[2],
     a[0] * b[1] + a[1] * b[3],
     a[2] * b[0] + a[3] * b[2],

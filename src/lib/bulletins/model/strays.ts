@@ -1,13 +1,15 @@
 /**
- * Étape « Textes du bulletin d'exemple » : tout texte d'un modèle REMPLI qui n'est pas dans une case de valeur
- * ni reconnu avec certitude comme texte du modèle est présenté à l'école, qui choisit « garder » ou « effacer ».
+ * Étape « Textes et images du modèle » (« rien gardé sans accord », DECISIONS §9quinquies, 2026-12-08) : pour
+ * TOUT modèle, vierge ou rempli, chaque texte qui n'est pas dans une case de valeur ni reconnu avec certitude,
+ * et CHAQUE image (logo, photo, tampon, signature scannée), est présenté à l'école, qui choisit « garder » ou
+ * « effacer ».
  *
- * Reconnus avec certitude (jamais présentés) : intitulés reconnus (colonnes, cases d'identité, signature),
- * noms des matières imprimés, et texte institutionnel AU-DESSUS du tableau (République, ministère, nom, devise,
- * adresse de l'école) pourvu qu'il ne contienne ni chiffre, ni date, ni mot de l'identité de l'élève d'exemple,
- * ni intitulé non retenu. Tout le reste est présenté ; le texte à chiffre, à date, à identité ou qui suit un
- * intitulé non retenu (naissance, parent, téléphone, mention, absences, appréciation, rang, effectif…) est
- * PRÉ-COCHÉ « effacer ». Les textes « effacer » deviennent des zones nettoyées.
+ * Reconnus avec certitude (jamais présentés) : intitulés reconnus (colonnes, cases d'identité, signature) et noms
+ * des matières imprimés. Tout le reste est présenté. Pré-coché « effacer » : le texte à chiffre, à date, à
+ * identité ou qui suit un intitulé non retenu (naissance, parent, téléphone, mention, absences, appréciation,
+ * rang, effectif…) ; l'image qui ressemble à une photo d'identité (petite, à peu près carrée ou en portrait,
+ * à hauteur des cases d'identité) ou qui est dans la zone de signature. Un texte « effacer » devient une zone
+ * nettoyée ; une image « effacer » est retirée du fichier (images.ts).
  * Dans le corps du tableau, hors colonne des matières, les mots sont simplement ajoutés aux zones nettoyées.
  * Fonction pure.
  */
@@ -70,6 +72,48 @@ function chunksOf(words: ReadWord[]): ReadWord[][] {
     return out;
 }
 
+const IDENTITY_FIELDS = new Set(["studentName", "lastName", "firstName", "matricule", "className"]);
+
+function overlaps(a: Box, b: Box): boolean {
+    return a.x < boxRight(b) && b.x < boxRight(a) && a.y < boxBottom(b) && b.y < boxBottom(a);
+}
+
+/** Images du modèle : toutes présentées ; photo d'identité ou signature / cachet scannés pré-cochés « effacer ». */
+export function reviewImages(page: ReadPage, layout: TemplateLayout): ReviewText[] {
+    const identity = layout.fields.filter((f) => IDENTITY_FIELDS.has(f.kind)).map((f) => f.box);
+    const signature = layout.fields.find((f) => f.kind === "signature")?.box;
+    const band = identity.length
+        ? { y0: Math.min(...identity.map((b) => b.y)) - 40, y1: Math.max(...identity.map((b) => boxBottom(b))) + 40 }
+        : null;
+    const pageArea = page.width * page.height;
+    const where = (b: Box) => {
+        const v = centerY(b) < page.height / 3 ? "en haut" : centerY(b) > (2 * page.height) / 3 ? "en bas" : "au milieu";
+        const h = centerX(b) < page.width / 3 ? "à gauche" : centerX(b) > (2 * page.width) / 3 ? "à droite" : "au centre";
+        return `${v} ${h}`;
+    };
+    return (page.images ?? []).map((image, index) => {
+        const b = image.box;
+        const ratio = b.w > 0 ? b.h / b.w : 0;
+        const small = b.w * b.h <= pageArea * 0.06;
+        const portrait = ratio >= 0.9 && ratio <= 1.7;
+        const nearIdentity = band !== null && centerY(b) >= band.y0 && centerY(b) <= band.y1;
+        const reasons: string[] = [];
+        if (small && portrait && nearIdentity) reasons.push("ressemble à une photo d'identité (petite, à hauteur des cases de l'élève)");
+        if (signature && overlaps(b, signature)) reasons.push("dans la zone de signature : l'application y pose la signature, le cachet et le code de l'école");
+        const suggested = reasons.length > 0 ? "erase" : "keep";
+        return {
+            id: `i${index + 1}`,
+            kind: "image" as const,
+            imageKey: image.key,
+            text: `Image de ${Math.round(b.w)} × ${Math.round(b.h)} points, ${where(b)}`,
+            box: { x: b.x, y: b.y, w: b.w, h: b.h },
+            suggested,
+            choice: suggested,
+            reason: reasons.length > 0 ? reasons.join(" ; ") : "image du modèle (logo, décor…) : à vérifier",
+        };
+    });
+}
+
 export function reviewTexts(input: { page: ReadPage; layout: TemplateLayout; sample: Sample; recognized: Box[] }): TextReviewResult {
     const { page, layout, sample, recognized } = input;
     const cleaned = cleanBoxesFor(layout);
@@ -117,9 +161,6 @@ export function reviewTexts(input: { page: ReadPage; layout: TemplateLayout; sam
         // Tous les mots sont des intitulés ou des matières reconnus : texte du modèle certain
         if (chunk.every((w) => recognized.some((b) => inside(b, centerX(w.box), centerY(w.box))))) continue;
         const box = unionOf(chunk);
-        const aboveTable = tableTop !== null && boxBottom(box) <= tableTop + 1;
-        // Texte institutionnel certain : au-dessus du tableau, sans aucune des marques ci-dessus
-        if (aboveTable && reasons.length === 0) continue;
         const suggested = reasons.length > 0 ? "erase" : "keep";
         items.push({
             id: `t${items.length + 1}`,
@@ -127,7 +168,7 @@ export function reviewTexts(input: { page: ReadPage; layout: TemplateLayout; sam
             box: { x: box.x - 0.5, y: box.y - 0.5, w: box.w + 1, h: box.h + 1 },
             suggested,
             choice: suggested,
-            reason: reasons.length > 0 ? reasons.join(" ; ") : "texte du modèle non reconnu : à vérifier",
+            reason: reasons.length > 0 ? reasons.join(" ; ") : tableTop !== null && boxBottom(box) <= tableTop + 1 ? "texte de l'en-tête (école, ministère…) : à vérifier" : "texte du modèle non reconnu : à vérifier",
         });
     }
     return { extraClean, items, sampleValueBoxes };
