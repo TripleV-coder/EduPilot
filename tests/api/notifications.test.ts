@@ -157,7 +157,7 @@ describe("POST /api/notifications", () => {
     );
   });
 
-  it("permet à un SUPER_ADMIN d'écrire dans n'importe quelle école", async () => {
+  it("refuse au SUPER_ADMIN d'écrire à un compte d'école (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       id: USER_ID,
@@ -165,8 +165,10 @@ describe("POST /api/notifications", () => {
     } as unknown as User);
     vi.mocked(prisma.notification.create).mockResolvedValue(notification() as never);
 
+    // Route de ses propres notifications : ouverte, mais aucune écriture vers un compte d'école
     const res = await postBody({ userId: USER_ID, type: "PAYMENT", title: "T", message: "M" });
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(403);
+    expect(prisma.notification.create).not.toHaveBeenCalled();
   });
 
   it("retourne 500 si la création échoue", async () => {

@@ -49,29 +49,6 @@ export const GET = createApiHandler(async (_request, context) => {
   const primarySchoolId = session.user.primarySchoolId ?? null;
   const currentSchoolId = getActiveSchoolId(session) ?? null;
 
-  if (role === "SUPER_ADMIN") {
-    const schools = await prisma.school.findMany({
-      select: {
-        id: true,
-        name: true,
-        code: true,
-        city: true,
-        isActive: true,
-      },
-      orderBy: { name: "asc" },
-    });
-
-    return NextResponse.json({
-      activeSchoolId: currentSchoolId,
-      primarySchoolId,
-      primaryOrganizationId: session.user.primaryOrganizationId ?? null,
-      organizationIds: session.user.organizationIds || [],
-      isOrganizationManager: session.user.isOrganizationManager || false,
-      schools,
-      accessibleSchoolIds: schools.map((school) => school.id),
-      ...(await activeSchoolSettings(currentSchoolId)),
-    });
-  }
 
   let accessibleSchoolIds = session.user.accessibleSchoolIds || [];
 

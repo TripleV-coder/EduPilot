@@ -94,7 +94,6 @@ export const GET = createApiHandler(
             );
         }
         if (
-            session.user.role !== "SUPER_ADMIN" &&
             klass.schoolId !== getActiveSchoolId(session)
         ) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });

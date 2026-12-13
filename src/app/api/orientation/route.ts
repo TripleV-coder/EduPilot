@@ -26,7 +26,7 @@ export const GET = createApiHandler(async (request, context) => {
         }
 
         // Limiter aux écoles de l'utilisateur
-        if (session.user.role !== "SUPER_ADMIN" && getActiveSchoolId(session)) {
+        if (getActiveSchoolId(session)) {
             where.student = {
                 enrollments: {
                     some: {

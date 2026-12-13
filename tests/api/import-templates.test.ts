@@ -52,11 +52,11 @@ describe("GET /api/import/templates", () => {
     expect(res.status).toBe(403);
   });
 
-  it("should return 400 when schoolId is missing", async () => {
+  it("should return 400 when schoolId is missing — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/import/templates"));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("Identifiant d'établissement requis");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should list templates scoped to the school", async () => {
@@ -115,13 +115,14 @@ describe("POST /api/import/templates", () => {
     expect(body.details).toBeDefined();
   });
 
-  it("should return 400 when schoolId is missing", async () => {
+  it("refuses the platform operator on create (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST(makeRequest("http://localhost/api/import/templates", {
       method: "POST",
       body: { name: "Modèle", type: "STUDENTS", mappings: {} },
     }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 500 on unexpected database failure", async () => {

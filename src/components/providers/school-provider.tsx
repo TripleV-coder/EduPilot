@@ -90,7 +90,8 @@ export function SchoolProvider({
     const [isSwitchingSchool, setIsSwitchingSchool] = useState(false);
     const previousSchoolIdRef = useRef<string | null | undefined>(undefined);
 
-    const isGlobalMode = session?.user?.role === "SUPER_ADMIN" && !session.user.schoolId;
+    // Opérateur de la plateforme : jamais d'école (SEC-04 tranche B)
+    const isGlobalMode = session?.user?.role === "SUPER_ADMIN";
 
     // L'école active fait partie de la clé : après un changement d'école, le
     // contexte (nom, modules, années) est rechargé au lieu de rester en cache.
@@ -208,7 +209,8 @@ export function SchoolProvider({
 
     const setActiveSchoolId = async (id: string | null) => {
         if (!session?.user) return;
-        if (session.user.role !== "SUPER_ADMIN" && !id) return;
+        // Opérateur de la plateforme : pas de changement d'école (SEC-04 tranche B)
+        if (session.user.role === "SUPER_ADMIN" || !id) return;
         if ((session.user.schoolId || null) === id) return;
 
         setIsSwitchingSchool(true);

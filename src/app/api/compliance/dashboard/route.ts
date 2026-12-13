@@ -14,8 +14,8 @@ export const GET = createApiHandler(async (request, context) => {
     try {
         const session = context.session;
 
-    // SUPER_ADMIN can see all data (no schoolId filter)
-    const schoolId = session.user.role === "SUPER_ADMIN" ? null : getActiveSchoolId(session);
+    // École active seulement (le SUPER_ADMIN est refusé en amont, SEC-04 tranche B)
+    const schoolId = getActiveSchoolId(session);
 
     // Audit logs carry a relation to their author; scope them to the admin's
     // school so a SCHOOL_ADMIN never sees cross-tenant activity counts.

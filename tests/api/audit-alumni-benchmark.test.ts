@@ -35,7 +35,8 @@ describe("GET /api/audit-logs/export", () => {
   });
 
   it("should export a CSV with CSV-injection protection", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
+    vi.mocked(prisma.user.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.auditLog.findMany).mockResolvedValue([
       {
         id: "l1",

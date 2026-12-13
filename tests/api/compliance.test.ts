@@ -384,7 +384,7 @@ describe("PATCH /api/compliance/data-requests/[id]", () => {
     });
   });
 
-  it("un SUPER_ADMIN traite sans vérification d'école", async () => {
+  it("un SUPER_ADMIN traite sans vérification d'école — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(
       makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" })
     );
@@ -402,9 +402,8 @@ describe("PATCH /api/compliance/data-requests/[id]", () => {
       }),
       params()
     );
-
-    expect(res.status).toBe(200);
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("retourne 500 sur erreur de base de données", async () => {
@@ -516,7 +515,7 @@ describe("POST /api/compliance/data-requests/[id]/fulfill", () => {
 
   it("exporte les données et complète la demande (EXPORT)", async () => {
     vi.mocked(auth).mockResolvedValue(
-      makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" })
+      makeSession("SCHOOL_ADMIN", { id: "root1", email: "root@edupilot.app" })
     );
     vi.mocked(prisma.dataAccessRequest.findUnique).mockResolvedValue(requestRecord());
     vi.mocked(exportUserData).mockResolvedValue({

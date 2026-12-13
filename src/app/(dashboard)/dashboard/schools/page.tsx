@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import useSWR from "swr";
-import { useSession } from "next-auth/react";
 
 import { PageGuard } from "@/components/guard/page-guard";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageEmpty, PageError, PageLoading } from "@/components/layout/page-states";
-import { Badge, Button, Card, Icon } from "@/components/edu";
+import { Badge, Card, Icon } from "@/components/edu";
 import { Permission } from "@/lib/rbac/permissions";
 import { fetcher } from "@/lib/fetcher";
 
@@ -25,8 +23,6 @@ type SchoolItem = {
 };
 
 export default function SchoolsPage() {
-    const { data: session } = useSession();
-    const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";
 
     const { data, error, isLoading, mutate } = useSWR<SchoolItem[] | { data?: SchoolItem[]; schools?: SchoolItem[] }>(
         "/api/schools",
@@ -49,15 +45,6 @@ export default function SchoolsPage() {
                         { label: "Tableau de bord", href: "/dashboard" },
                         { label: "Établissements" },
                     ]}
-                    actions={
-                        isSuperAdmin ? (
-                            <Link href="/dashboard/root-control/schools">
-                                <Button variant="primary" size="sm" icon="plus">
-                                    Créer un établissement
-                                </Button>
-                            </Link>
-                        ) : undefined
-                    }
                 />
 
                 {isLoading ? <PageLoading label="Chargement des établissements…" /> : null}
@@ -73,11 +60,6 @@ export default function SchoolsPage() {
                         icon="school"
                         title="Aucun établissement"
                         description="Les établissements apparaîtront ici une fois créés."
-                        actions={
-                            isSuperAdmin
-                                ? [{ label: "Créer un établissement", href: "/dashboard/root-control/schools" }]
-                                : undefined
-                        }
                     />
                 ) : null}
 

@@ -51,12 +51,12 @@ describe("GET /api/finance/dashboard", () => {
     expect(prisma.payment.aggregate).not.toHaveBeenCalled();
   });
 
-  it("retourne 400 sans école active (SUPER_ADMIN sans schoolId)", async () => {
+  it("retourne 400 sans école active (SUPER_ADMIN sans schoolId) — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/finance/dashboard"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     // S6 : sélection d'école exigée du super-admin
-    expect((await res.json()).code).toBe("SCHOOL_REQUIRED");
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("bloque un schoolId hors périmètre (403)", async () => {

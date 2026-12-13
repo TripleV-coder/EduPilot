@@ -79,11 +79,11 @@ describe("POST /api/import/classes", () => {
     expect(res.status).toBe(400);
   });
 
-  it("should return 400 when no school context", async () => {
+  it("should return 400 when no school context — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST(makeRequest("http://localhost/api/import/classes", { method: "POST", body: makeBody([]) }));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("Établissement actif requis");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should create classes on existing levels (by code or name)", async () => {

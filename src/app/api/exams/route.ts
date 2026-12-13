@@ -97,7 +97,7 @@ export const POST = createApiHandler(
         }
 
         // Verify same school if user has a school
-        if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, classSubject.class.schoolId)) {
+        if (!canAccessSchool(session, classSubject.class.schoolId)) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
 

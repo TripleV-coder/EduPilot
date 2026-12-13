@@ -62,12 +62,12 @@ describe("GET /api/finance/export", () => {
     expect(prisma.payment.findMany).not.toHaveBeenCalled();
   });
 
-  it("retourne 400 sans école (SUPER_ADMIN sans schoolId)", async () => {
+  it("retourne 400 sans école (SUPER_ADMIN sans schoolId) — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(NO_SCHOOL_ROOT);
     const res = await GET(makeRequest("http://localhost/api/finance/export"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     // S6 : sélection d'école exigée du super-admin
-    expect((await res.json()).code).toBe("SCHOOL_REQUIRED");
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("rejette une plage de dates invalide (400)", async () => {

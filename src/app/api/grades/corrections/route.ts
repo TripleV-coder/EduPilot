@@ -39,7 +39,7 @@ const proposalSchema = z
 export const GET = createApiHandler(
     async (request, { session }) => {
         const schoolId = getActiveSchoolId(session);
-        if (!schoolId && session.user.role !== "SUPER_ADMIN") {
+        if (!schoolId) {
             return NextResponse.json({ error: "Aucun établissement actif" }, { status: 400 });
         }
         const status = new URL(request.url).searchParams.get("status");

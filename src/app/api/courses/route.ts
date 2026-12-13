@@ -73,7 +73,7 @@ const { searchParams } = new URL(request.url);
       });
       where.classSubject = { classId: { in: childClassIds } };
       where.isPublished = true;
-    } else if (session.user.role !== "SUPER_ADMIN" && activeSchoolId) {
+    } else if (activeSchoolId) {
       where.classSubject = { class: { schoolId: activeSchoolId } };
     }
 
@@ -148,7 +148,7 @@ export const POST = createApiHandler(
       return NextResponse.json({ error: "Matière non trouvée", code: "NOT_FOUND" }, { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, classSubject.class.schoolId)) {
+    if (!canAccessSchool(session, classSubject.class.schoolId)) {
       return NextResponse.json({ error: "Accès refusé", code: "FORBIDDEN" }, { status: 403 });
     }
 

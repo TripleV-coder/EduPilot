@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
     getAdminDashboardData,
-    getGlobalDashboardData,
     getTeacherDashboardData,
     getStudentDashboardData,
     getParentDashboardData,
@@ -11,6 +10,7 @@ import {
 import prisma from "@/lib/prisma";
 import { normalizeEnabledModules } from "@/lib/modules/catalog";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
+import { PLATFORM_HOME } from "@/lib/security/platform-scope";
 import { runWithDbContext } from "@/lib/db/db-context";
 import { dbContextForSession } from "@/lib/db/session-db-context";
 import type { Session } from "next-auth";
@@ -19,7 +19,6 @@ import {
     TeacherHome,
     ParentHome,
     StudentHome,
-    SuperAdminHome,
 } from "@/components/edu-homes";
 import { PageShell } from "@/components/layout/page-shell";
 
@@ -43,16 +42,8 @@ async function renderDashboard(session: Session) {
     const schoolId = getActiveSchoolId(session) ?? null;
     const requestedYearId = cookieStore.get("edupilot_year_id")?.value;
 
-    const isSuperAdminGlobal = role === "SUPER_ADMIN" && !schoolId;
-
-    if (isSuperAdminGlobal) {
-        const data = await getGlobalDashboardData();
-        return (
-            <PageShell>
-                <SuperAdminHome userName={userName} data={data} />
-            </PageShell>
-        );
-    }
+    // Opérateur de la plateforme : sa console, jamais l'accueil d'une école (SEC-04 tranche B)
+    if (role === "SUPER_ADMIN") redirect(PLATFORM_HOME);
 
     if (!schoolId) {
         return (
@@ -108,7 +99,7 @@ async function renderDashboard(session: Session) {
         | null = null;
 
     try {
-        if (role === "SUPER_ADMIN" || role === "SCHOOL_ADMIN" || role === "DIRECTOR") {
+        if (role === "SCHOOL_ADMIN" || role === "DIRECTOR") {
             payload = { kind: "director", data: await getAdminDashboardData(schoolId, yearId) };
         } else if (role === "TEACHER") {
             payload = {

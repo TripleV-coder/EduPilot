@@ -39,8 +39,7 @@ export const GET = createApiHandler(
     }
 
     // Verify school access
-    if (session.user.role !== "SUPER_ADMIN" &&
-        !canAccessSchool(session, period.academicYear.schoolId)) {
+    if (!canAccessSchool(session, period.academicYear.schoolId)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
@@ -71,8 +70,7 @@ export const PUT = createApiHandler(
       }
 
       // Verify school access
-      if (session.user.role !== "SUPER_ADMIN" &&
-          !canAccessSchool(session, existingPeriod.academicYear.schoolId)) {
+      if (!canAccessSchool(session, existingPeriod.academicYear.schoolId)) {
         return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
       }
 
@@ -157,8 +155,7 @@ export const DELETE = createApiHandler(
     }
 
     // Verify school access
-    if (session.user.role !== "SUPER_ADMIN" &&
-        !canAccessSchool(session, period.academicYear.schoolId)) {
+    if (!canAccessSchool(session, period.academicYear.schoolId)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 

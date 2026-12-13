@@ -35,17 +35,16 @@ export const POST = createApiHandler(
       return NextResponse.json({ error: "Élève introuvable" }, { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN") {
-      if (!canAccessSchool(session, student.schoolId)) {
-        return NextResponse.json({ error: "Cet élève ne relève pas de votre établissement." }, { status: 403 });
-      }
-      if (!canAccessSchool(session, parsed.data.targetSchoolId)) {
-        return NextResponse.json(
-          { error: "Vous n'avez pas accès à l'établissement de destination." },
-          { status: 403 },
-        );
-      }
+    if (!canAccessSchool(session, student.schoolId)) {
+      return NextResponse.json({ error: "Cet élève ne relève pas de votre établissement." }, { status: 403 });
     }
+    if (!canAccessSchool(session, parsed.data.targetSchoolId)) {
+      return NextResponse.json(
+        { error: "Vous n'avez pas accès à l'établissement de destination." },
+        { status: 403 },
+      );
+    }
+  
 
     try {
       const result = await transferStudent({

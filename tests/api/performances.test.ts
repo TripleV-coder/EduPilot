@@ -141,18 +141,11 @@ describe("GET /api/performances", () => {
     expect(prisma.grade.groupBy).not.toHaveBeenCalled();
   });
 
-  it("should not scope SUPER_ADMIN to a school", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.academicYear.findFirst).mockResolvedValue(makeYear());
-    vi.mocked(prisma.period.findMany).mockResolvedValue([makePeriod("p1", "Trimestre 1")] as never);
-    vi.mocked(prisma.evaluation.findMany).mockResolvedValue([]);
-    await GET(makeRequest("http://localhost/api/performances?periodId=p1"), { session: makeSession("SUPER_ADMIN") });
-    expect(prisma.academicYear.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { isCurrent: true } })
-    );
-    expect(prisma.evaluation.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { periodId: "p1" } })
-    );
+  it("refuses the platform operator (SUPER_ADMIN)", async () => {
+      vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+      const res = await GET(makeRequest("http://localhost/api/performances?periodId=p1"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
+      expect(res.status).toBe(403);
+      expect(prisma.evaluation.findMany).not.toHaveBeenCalled();
   });
 
   it("should return 500 on prisma error", async () => {

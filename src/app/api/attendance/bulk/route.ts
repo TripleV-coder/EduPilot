@@ -61,7 +61,7 @@ const parsed = bulkAttendanceSchema.safeParse(await request.json().catch(() => n
       return NextResponse.json({ error: "Classe non trouvée" }, { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, classRecord.schoolId)) {
+    if (!canAccessSchool(session, classRecord.schoolId)) {
       return NextResponse.json(
         { error: "Accès non autorisé à cette classe" },
         { status: 403 }
@@ -226,7 +226,7 @@ const { searchParams } = new URL(request.url);
       return NextResponse.json({ error: "Classe non trouvée" }, { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, targetClass.schoolId)) {
+    if (!canAccessSchool(session, targetClass.schoolId)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 

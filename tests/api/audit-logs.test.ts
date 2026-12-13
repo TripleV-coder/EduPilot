@@ -15,6 +15,7 @@ import prisma from "@/lib/prisma";
 import { GET } from "@/app/api/audit-logs/route";
 
 beforeEach(() => {
+  vi.mocked(prisma.user.findMany).mockResolvedValue([] as never);
   vi.clearAllMocks();
 });
 
@@ -34,7 +35,7 @@ describe("GET /api/audit-logs", () => {
   });
 
   it("rejette une plage de dates invalide (400) sans toucher la DB", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
 
     const response = await GET(
       makeRequest("http://localhost:3000/api/audit-logs?startDate=garbage")
@@ -47,7 +48,7 @@ describe("GET /api/audit-logs", () => {
   });
 
   it("rejette startDate postérieure à endDate (400)", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
 
     const response = await GET(
       makeRequest(
@@ -58,7 +59,7 @@ describe("GET /api/audit-logs", () => {
   });
 
   it("filtre par plage de dates valide et pagine", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
     vi.mocked(prisma.auditLog.findMany).mockResolvedValue([
       { id: cuid("log1"), action: "CREATE", entity: "Payment" },
     ] as unknown as AuditLog[]);

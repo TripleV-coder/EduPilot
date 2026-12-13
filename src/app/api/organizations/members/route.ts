@@ -52,7 +52,6 @@ export const POST = createApiHandler(async (request, context) => {
   try {
     const body = await request.json();
     const data = addMemberSchema.parse(body);
-    const isRoot = session.user.role === "SUPER_ADMIN";
 
     const { membership, targetUser, organization } = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`organization-membership:${data.organizationId}`}))::text`;
@@ -64,16 +63,15 @@ export const POST = createApiHandler(async (request, context) => {
       if (!organization || !organization.isActive) refuse(404, "Organisation introuvable ou inactive.");
 
       // Droits de l'auteur, relus sous verrou
-      const caller = isRoot
-        ? null
-        : await tx.organizationMembership.findUnique({
-            where: { organizationId_userId: { organizationId: data.organizationId, userId: session.user.id } },
-            select: { isOwner: true, canManageSites: true },
-          });
-      if (!isRoot && (!caller || (!caller.isOwner && !caller.canManageSites))) {
+      // Opérateur de la plateforme compris : seuls les gestionnaires de l'organisation (SEC-04 tranche B)
+      const caller = await tx.organizationMembership.findUnique({
+        where: { organizationId_userId: { organizationId: data.organizationId, userId: session.user.id } },
+        select: { isOwner: true, canManageSites: true },
+      });
+      if (!caller || (!caller.isOwner && !caller.canManageSites)) {
         refuse(403, "Vous n'avez pas les droits de gestion sur cette organisation.");
       }
-      const callerIsOwner = isRoot || caller!.isOwner;
+      const callerIsOwner = caller!.isOwner;
       if ((data.isOwner || data.canManageSites) && !callerIsOwner) {
         refuse(403, "Seul un propriétaire peut accorder des droits de gestion ou de propriété.");
       }
@@ -85,9 +83,8 @@ export const POST = createApiHandler(async (request, context) => {
       });
       const schoolIds = new Set(organization!.schools.map((school) => school.id));
       const inOrganization = targetUser?.schoolId ? schoolIds.has(targetUser.schoolId) : false;
-      const rootAddingNetworkAdmin = isRoot && targetUser?.role === "NETWORK_ADMIN" && !targetUser.schoolId;
       // Hors de l'organisation : même réponse qu'un compte inexistant (pas de sondage des autres écoles)
-      if (!targetUser || !targetUser.isActive || (!inOrganization && !rootAddingNetworkAdmin)) {
+      if (!targetUser || !targetUser.isActive || !inOrganization) {
         refuse(404, "Utilisateur introuvable ou inactif.");
       }
       if (!ELIGIBLE_ROLES.has(targetUser!.role)) {

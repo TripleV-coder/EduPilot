@@ -58,7 +58,6 @@ export const POST = createApiHandler(
       }
 
       if (
-        session.user.role !== "SUPER_ADMIN" &&
         (!canAccessSchool(session, student.schoolId) || !canAccessSchool(session, fee.schoolId))
       ) {
         return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });

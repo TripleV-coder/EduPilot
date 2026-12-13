@@ -105,7 +105,6 @@ export const POST = createApiHandler(
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       !canAccessSchool(session, academicYear.schoolId)
     ) {
       return NextResponse.json(translateError(API_ERRORS.FORBIDDEN, t), { status: 403 });

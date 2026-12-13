@@ -19,7 +19,7 @@ export const POST = createApiHandler(async (request, context) => {
         const orientation = await prisma.studentOrientation.findFirst({
             where: {
                 id,
-                ...(session.user.role === "SUPER_ADMIN" ? {} : { student: { schoolId: getActiveSchoolId(session) } }),
+                ...({ student: { schoolId: getActiveSchoolId(session) } }),
             },
             select: { id: true, status: true },
         });

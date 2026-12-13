@@ -70,13 +70,11 @@ describe("GET /api/orientation", () => {
     );
   });
 
-  it("should not apply school scope for SUPER_ADMIN", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.studentOrientation.findMany).mockResolvedValue([]);
-    await GET(makeRequest("http://localhost/api/orientation"), { session: makeSession("SUPER_ADMIN") });
-    expect(prisma.studentOrientation.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: {} })
-    );
+  it("refuses the platform operator (SUPER_ADMIN): no orientation read", async () => {
+      vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+      const res = await GET(makeRequest("http://localhost/api/orientation"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
+      expect(res.status).toBe(403);
+      expect(prisma.studentOrientation.findMany).not.toHaveBeenCalled();
   });
 
   it("should return 500 on prisma error", async () => {

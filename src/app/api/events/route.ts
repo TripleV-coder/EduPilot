@@ -37,7 +37,7 @@ export const GET = createApiHandler(async (request, context) => {
       isPublished: true,
     };
 
-    if (session.user.role !== "SUPER_ADMIN" && getActiveSchoolId(session)) {
+    if (getActiveSchoolId(session)) {
       where.schoolId = getActiveSchoolId(session);
     }
 
@@ -92,9 +92,7 @@ export const POST = createApiHandler(async (request, context) => {
     const validatedData = createEventSchema.parse(body);
 
     const targetSchoolId =
-      session.user.role === "SUPER_ADMIN"
-        ? (body.schoolId || getActiveSchoolId(session) || null)
-        : (getActiveSchoolId(session) || null);
+      (getActiveSchoolId(session) || null);
 
     if (!targetSchoolId) {
       return NextResponse.json({ error: "Établissement requis" }, { status: 400 });

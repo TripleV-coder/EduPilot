@@ -165,7 +165,7 @@ export const GET = createApiHandler(
         }
         vaccinationWhere.medicalRecord = { studentId: ownStudentProfile.id };
         medicalRecordWhere.studentId = ownStudentProfile.id;
-      } else if (session.user.role !== "SUPER_ADMIN") {
+      } else {
         vaccinationWhere.medicalRecord = { student: { schoolId: session.user.schoolId! } };
         medicalRecordWhere.student = { schoolId: session.user.schoolId! };
       }

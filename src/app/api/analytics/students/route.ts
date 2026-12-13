@@ -140,7 +140,7 @@ export const GET = createApiHandler(async (request, context) => {
       });
 
       allowedStudentIds = enrollments.map((e) => e.studentId);
-    } else if (session.user.role !== "SUPER_ADMIN") {
+    } else {
       // Pour les admins d'école
       const activeSchoolId = getActiveSchoolId(session);
       if (!activeSchoolId) {
@@ -315,16 +315,15 @@ export const POST = createApiHandler(async (request, context) => {
     }
 
     // Vérifier l'accès
-    if (session.user.role !== "SUPER_ADMIN") {
-      const student = await prisma.studentProfile.findUnique({
-        where: { id: studentId },
-        include: { user: true },
-      });
+    const student = await prisma.studentProfile.findUnique({
+      where: { id: studentId },
+      include: { user: true },
+    });
 
-      if (!student || !canAccessSchool(session, student.user.schoolId)) {
-        return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-      }
+    if (!student || !canAccessSchool(session, student.user.schoolId)) {
+      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
+  
 
     const fullAnalytics = await persistStudentAnalyticsSnapshot(
       studentId,

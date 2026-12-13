@@ -24,10 +24,11 @@ vi.mock("@/lib/prisma", () => ({
 describe("GET /api/admin/subjects", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("should return 401 when user has no school", async () => {
+  it("should return 401 when user has no school — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/admin/subjects"));
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should list school subjects", async () => {
@@ -118,10 +119,11 @@ describe("PUT /api/admin/subjects (import)", () => {
 describe("PUT /api/admin/subjects/[id]", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("should return 401 when user has no school", async () => {
+  it("refuses the platform operator on update (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await PUT(makeRequest("http://localhost/api/admin/subjects/s1", { method: "PUT", body: { name: "Mathématiques" } }), { params: Promise.resolve({ id: "s1" }) });
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should update the subject", async () => {

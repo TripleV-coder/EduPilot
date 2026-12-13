@@ -62,7 +62,6 @@ const { searchParams } = new URL(request.url);
       return NextResponse.json({ error: "Classe non trouvée" }, { status: 404 });
     }
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       klass.schoolId !== getActiveSchoolId(session)
     ) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
@@ -310,7 +309,7 @@ export const POST = createApiHandler(
       select: { id: true, schoolId: true, classSubjects: { select: { id: true, coefficient: true, averageFormula: true } } },
     });
     if (!klass) return NextResponse.json({ error: "Classe non trouvée" }, { status: 404 });
-    if (session.user.role !== "SUPER_ADMIN" && klass.schoolId !== getActiveSchoolId(session)) {
+    if (klass.schoolId !== getActiveSchoolId(session)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
     const period = await prisma.period.findUnique({ where: { id: periodId }, select: { id: true } });

@@ -249,7 +249,7 @@ async function resolveBulkRecipients(
 export const POST = createApiHandler(async (request, { session }) => {
     try {
         const schoolId = getActiveSchoolId(session);
-        if (!schoolId && session.user.role !== "SUPER_ADMIN") {
+        if (!schoolId) {
             return NextResponse.json({ error: "Contexte école requis" }, { status: 400 });
         }
 

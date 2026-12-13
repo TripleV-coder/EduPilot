@@ -40,7 +40,6 @@ export const POST = createApiHandler(async (request, context) => {
 
     // Vérifier l'accès (même école)
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       recommendation.orientation.student.user.schoolId !== getActiveSchoolId(session)
     ) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });

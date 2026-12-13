@@ -39,7 +39,7 @@ async function resolveCategory(
     if (!category) return { response: NextResponse.json(NOT_FOUND, { status: 404 }) };
 
     if (category.schoolId === null) {
-        if (intent === "write" && session.user.role !== "SUPER_ADMIN") {
+        if (intent === "write") {
             return {
                 response: NextResponse.json(
                     { error: "Seul le super-administrateur peut modifier une catégorie commune" },

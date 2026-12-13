@@ -290,11 +290,11 @@ describe("POST /api/notifications/sms?bulk=true — envoi groupé", () => {
 });
 
 describe("POST /api/notifications/sms — SUPER_ADMIN sans école", () => {
-  it("envoie avec le contexte super_admin", async () => {
+  it("envoie avec le contexte super_admin — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await smsRequest({ type: "CUSTOM", phoneNumber: PHONE, message: "Global" });
-    expect(res.status).toBe(200);
-    expect(queueSMS).toHaveBeenCalledWith(expect.objectContaining({ schoolId: "super_admin" }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 });
 

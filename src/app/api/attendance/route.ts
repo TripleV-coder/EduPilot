@@ -36,15 +36,14 @@ export const GET = createApiHandler(
             if (to) where.date.lte = new Date(to);
         }
 
-        // School isolation for non-super admins
-        if (session.user.role !== "SUPER_ADMIN") {
-            if (!activeSchoolId) {
-                return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-            }
-            where.student = {
-                user: { schoolId: activeSchoolId },
-            };
+        // Isolation par école, pour tous (SEC-04 tranche B)
+        if (!activeSchoolId) {
+            return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
+        where.student = {
+            user: { schoolId: activeSchoolId },
+        };
+    
 
         // For parents, restrict to their children only
         if (session.user.role === "PARENT" && studentId) {

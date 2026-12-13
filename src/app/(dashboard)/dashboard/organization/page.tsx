@@ -1,7 +1,6 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
@@ -24,7 +23,6 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageError } from "@/components/layout/page-states";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetcher } from "@/lib/fetcher";
 import type {
@@ -239,7 +237,7 @@ export default function OrganizationDashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const canAccess = session?.user?.role === "SUPER_ADMIN" || session?.user?.isOrganizationManager === true;
+  const canAccess = session?.user?.isOrganizationManager === true;
 
   const {
     data: organizationsData,
@@ -257,7 +255,7 @@ export default function OrganizationDashboardPage() {
   // réseau par l'API (S5, ca8b27c). Le propriétaire d'organisation gère
   // l'organisation sans voir les données des écoles voisines : pas d'appel
   // voué au refus, une explication à la place (recette du 2026-10-25).
-  const canSeeConsolidated = session?.user?.role === "SUPER_ADMIN" || session?.user?.role === "NETWORK_ADMIN";
+  const canSeeConsolidated = session?.user?.role === "NETWORK_ADMIN";
   const organizationOverviewKey = selectedOrganization && canSeeConsolidated
     ? `/api/analytics/organization/overview?organizationId=${encodeURIComponent(selectedOrganization.id)}`
     : null;
@@ -336,11 +334,7 @@ export default function OrganizationDashboardPage() {
         ]}
         actions={
           <div className="flex items-center gap-3">
-            {session?.user?.role === "SUPER_ADMIN" ? (
-              <Button asChild variant="outline" className="h-11">
-                <Link href="/dashboard/root-control/system-map">Voir cartographie root</Link>
-              </Button>
-            ) : null}
+            
             <div className="w-[280px]">
               <Select value={selectedOrganization.id} onValueChange={handleOrganizationChange}>
                 <SelectTrigger className="h-11 bg-card" aria-label="Choisir une organisation">

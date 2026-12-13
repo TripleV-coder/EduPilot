@@ -363,7 +363,7 @@ describe("GET /api/exams/prep", () => {
     expect(examPrepService.analyzeStudentReadiness).toHaveBeenCalledWith(studentProfileId, "CEP");
   });
 
-  it("contourne le guard tenant pour un SUPER_ADMIN", async () => {
+  it("contourne le guard tenant pour un SUPER_ADMIN — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     vi.mocked(examPrepService.analyzeStudentReadiness).mockResolvedValue({
       studentId: studentProfileId,
@@ -374,8 +374,8 @@ describe("GET /api/exams/prep", () => {
       strongAreas: [],
     } as never);
     const res = await GET_PREP(makeRequest(`${examRoute}/prep?studentId=${studentProfileId}`));
-    expect(res.status).toBe(200);
-    expect(prisma.studentProfile.findUnique).not.toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("retourne 404 si l'analyse ne trouve pas l'élève", async () => {

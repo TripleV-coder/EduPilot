@@ -34,10 +34,11 @@ describe("GET /api/subject-categories", () => {
     expect(res.status).toBe(401);
   });
 
-  it("should return 400 when the account has no active school", async () => {
+  it("refuses the platform operator, who has no school (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/subject-categories"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should list active categories by default", async () => {
@@ -78,10 +79,11 @@ describe("POST /api/subject-categories", () => {
     expect(res.status).toBe(403);
   });
 
-  it("should return 400 when the account has no active school", async () => {
+  it("refuses the platform operator, who has no school (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST(makeRequest("http://localhost/api/subject-categories", { method: "POST", body: CATEGORY_BODY }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   // Audit M3 : exigeait 500 — l'erreur de validation remontait en erreur
@@ -167,10 +169,11 @@ describe("PATCH /api/subject-categories/[id]", () => {
     expect(res.status).toBe(400);
   });
 
-  it("should return 400 when the account has no active school", async () => {
+  it("refuses the platform operator, who has no school (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await PATCH(makeRequest("http://localhost/api/subject-categories/c1", { method: "PATCH", body: { name: "Sciences" } }), { params: Promise.resolve({ id: cuid("cat1") }) });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 404 when the category does not exist", async () => {
@@ -220,10 +223,11 @@ describe("DELETE /api/subject-categories/[id]", () => {
     expect(res.status).toBe(400);
   });
 
-  it("should return 400 when the account has no active school", async () => {
+  it("refuses the platform operator, who has no school (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await DELETE(makeRequest("http://localhost/api/subject-categories/c1", { method: "DELETE" }), { params: Promise.resolve({ id: cuid("cat1") }) });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 404 when the category does not exist", async () => {

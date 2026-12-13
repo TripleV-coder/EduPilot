@@ -621,6 +621,7 @@ export function actingRoleAtSchool(
 ): string | null {
   if (!user?.role) return null;
   const byRole = user.schoolIdsByRole;
+  // Type b (SEC-04 tranche B) : le SUPER_ADMIN n'a pas de rôle par école
   if (!byRole || user.role === "SUPER_ADMIN") return user.role;
   const here = effectiveSessionRoles(user).filter((role) => roleAppliesAtSchool(role, activeSchoolId, byRole));
   const opening = here.filter(

@@ -52,7 +52,7 @@ export const POST = createApiHandler(async (request, context) => {
         if (!student) {
             return NextResponse.json({ error: "Étudiant non trouvé" }, { status: 404 });
         }
-        if (session.user.role !== "SUPER_ADMIN" && student.schoolId !== getActiveSchoolId(session)) {
+        if (student.schoolId !== getActiveSchoolId(session)) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
 

@@ -4,7 +4,6 @@ import { buildCursorPage, getCursorParams, keysetOrderBy, keysetWhere } from "@/
 import { PaymentStatus } from "@prisma/client";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { ensureRequestedSchoolAccess, getActiveSchoolId } from "@/lib/api/tenant-isolation";
-import { resolveFinanceSchool } from "@/lib/finance/finance-scope";
 import { logger } from "@/lib/utils/logger";
 import { appendNote } from "@/lib/finance/helpers";
 
@@ -47,15 +46,10 @@ export const POST = createApiHandler(
       const body = await request.json();
       const { paymentIds, notes, reconcileAllVerified } = body;
       const customNote = typeof notes === "string" && notes.trim() ? notes.trim().slice(0, 500) : null;
-      let activeSchoolId = getActiveSchoolId(session);
+      const activeSchoolId = getActiveSchoolId(session);
       const schoolAccess = ensureRequestedSchoolAccess(session, body.schoolId);
       if (schoolAccess) return schoolAccess;
-      // S6 : le super-admin rapproche dans l'école sélectionnée, et seulement elle
-      if (session.user.role === "SUPER_ADMIN") {
-        const scope = await resolveFinanceSchool(session, body.schoolId, "payments:reconcile");
-        if (!scope.ok) return scope.response;
-        activeSchoolId = scope.schoolId;
-      }
+      // Rapprochement dans l'école active seulement (SEC-04 tranche B)
 
       if (reconcileAllVerified) {
         const schoolId = activeSchoolId;
@@ -177,7 +171,7 @@ export const GET = createApiHandler(async (request, context) => {
     const schoolAccess = ensureRequestedSchoolAccess(session, schoolId);
     if (schoolAccess) return schoolAccess;
 
-    if (!schoolId && session.user.role !== "SUPER_ADMIN") {
+    if (!schoolId) {
       return NextResponse.json(
         { error: "ID d'établissement requis" },
         { status: 400 }
@@ -185,12 +179,7 @@ export const GET = createApiHandler(async (request, context) => {
     }
 
     // S6 : sans école, le super-admin voyait les paiements de tous les établissements
-    let targetSchoolId = schoolId || activeSchoolId;
-    if (session.user.role === "SUPER_ADMIN") {
-      const scope = await resolveFinanceSchool(session, schoolId, "payments:reconcile-list");
-      if (!scope.ok) return scope.response;
-      targetSchoolId = scope.schoolId;
-    }
+    const targetSchoolId = schoolId || activeSchoolId;
 
     const where = {
       status,

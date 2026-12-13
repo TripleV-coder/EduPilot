@@ -16,7 +16,7 @@ export const GET = createApiHandler(async (request, context) => {
     try {
         const session = context.session;
 const schoolId = getActiveSchoolId(session);
-        if (!schoolId && session.user.role !== "SUPER_ADMIN") {
+        if (!schoolId) {
             return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
         }
 

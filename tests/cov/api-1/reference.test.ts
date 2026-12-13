@@ -213,11 +213,11 @@ describe("/api/reference/config-options", () => {
     });
   });
 
-  it("GET : super-admin peut cibler une école précise", async () => {
+  it("GET : le super-admin ne peut pas cibler une école (403, SEC-04 tranche B)", async () => {
     asRole("SUPER_ADMIN", null);
-    vi.mocked(prisma.configOption.findMany).mockResolvedValueOnce([] as never);
-    await get(`?category=X&schoolId=${FIXTURES.schoolB}`);
-    expect(vi.mocked(prisma.configOption.findMany).mock.calls[0][0]?.where?.OR).toEqual([{ schoolId: null }, { schoolId: FIXTURES.schoolB }]);
+    const res = await get(`?category=X&schoolId=${FIXTURES.schoolB}`);
+    expect(res.status).toBe(403);
+    expect(prisma.configOption.findMany).not.toHaveBeenCalled();
   });
 
   it("GET : 500 générique en cas d'erreur", async () => {

@@ -42,7 +42,6 @@ export const GET = createApiHandler(async (request, context) => {
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       !canAccessSchool(session, evaluationType.schoolId)
     ) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
@@ -73,7 +72,6 @@ export const PATCH = createApiHandler(
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       !canAccessSchool(session, existingType.schoolId)
     ) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
@@ -163,7 +161,6 @@ export const DELETE = createApiHandler(
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       !canAccessSchool(session, existingType.schoolId)
     ) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });

@@ -49,7 +49,7 @@ export const POST = createApiHandler(async (request, context) => {
       return NextResponse.json({ error: "Élève hors établissement" }, { status: 403 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && event.schoolId !== getActiveSchoolId(session)) {
+    if (event.schoolId !== getActiveSchoolId(session)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
@@ -160,7 +160,7 @@ export const DELETE = createApiHandler(async (request, context) => {
     const session = context.session;
     // L'évènement d'une autre école répond 404 avant tout contrôle de saisie.
     const event = await prisma.schoolEvent.findUnique({ where: { id }, select: { id: true, schoolId: true, startDate: true } });
-    if (!event || (session.user.role !== "SUPER_ADMIN" && event.schoolId !== getActiveSchoolId(session))) {
+    if (!event || (event.schoolId !== getActiveSchoolId(session))) {
       return NextResponse.json({ error: "Événement non trouvé" }, { status: 404 });
     }
     const studentId = new URL(request.url).searchParams.get("studentId");

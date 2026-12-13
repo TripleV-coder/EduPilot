@@ -519,13 +519,8 @@ export const authConfig: NextAuthConfig = {
           // Les droits relus plus bas doivent refléter l'état en base, pas le cache
           invalidateUserStatusCache(userId);
           if (token.role === "SUPER_ADMIN") {
-            // S6 : l'école choisie doit exister ; sinon, retour à la vue globale
-            // (sans école active) plutôt qu'un identifiant arbitraire en session.
-            const requestedSchoolId = typeof session.schoolId === "string" && session.schoolId ? session.schoolId : null;
-            const school = requestedSchoolId
-              ? await prisma.school.findUnique({ where: { id: requestedSchoolId }, select: { id: true } })
-              : null;
-            token.schoolId = school?.id ?? null;
+            // Opérateur de la plateforme (SEC-04 tranche B) : jamais d'école active
+            token.schoolId = null;
           } else {
             const dbUser = await prisma.user.findUnique({
               where: { id: userId },
@@ -619,8 +614,12 @@ export const authConfig: NextAuthConfig = {
 
         // Droits d'établissement relus en base : un rattachement retiré ne
         // survit pas dans le jeton, et l'école active retirée est remplacée.
-        // SUPER_ADMIN choisit librement son école (aucune liste à appliquer).
-        if (userStatus.role !== "SUPER_ADMIN") {
+        // SUPER_ADMIN : aucune école (SEC-04 tranche B) ; son jeton n'a ni école ni liste.
+        if (userStatus.role === "SUPER_ADMIN") {
+          token.schoolId = null;
+          token.primarySchoolId = null;
+          token.accessibleSchoolIds = [];
+        } else {
           const { access } = userStatus;
           token.primarySchoolId = access.primarySchoolId;
           token.accessibleSchoolIds = access.accessibleSchoolIds;

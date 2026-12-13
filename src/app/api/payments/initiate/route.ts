@@ -98,7 +98,6 @@ export const POST = createApiHandler(
             }
 
             if (
-                session.user.role !== "SUPER_ADMIN" &&
                 (
                     !canAccessSchool(session, studentProfile.schoolId) ||
                     !canAccessSchool(session, fee.schoolId)

@@ -46,13 +46,9 @@ const patchSchema = z.object({
 
 const NO_SCHOOL = { error: "Aucun établissement associé à ce compte", code: "NO_SCHOOL" } as const;
 
-/** Établissement réglé : celui de la session ; le super-administrateur peut en désigner un. */
-async function targetSchoolId(session: { user: { role: string } }, requested?: string): Promise<string | null> {
-    if (session.user.role === "SUPER_ADMIN") {
-        if (!requested) return null;
-        const school = await prisma.school.findUnique({ where: { id: requested }, select: { id: true } });
-        return school?.id ?? null;
-    }
+/** Établissement réglé : celui de la session (type b : le SUPER_ADMIN n'en a aucun, SEC-04 tranche B). */
+async function targetSchoolId(session: { user: { role: string } }, _requested?: string): Promise<string | null> {
+    if (session.user.role === "SUPER_ADMIN") return null;
     return getActiveSchoolId(session as never) ?? null;
 }
 

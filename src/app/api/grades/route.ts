@@ -51,16 +51,15 @@ export const GET = createApiHandler(async (request, { session }) => {
             };
         }
 
-        // School isolation for non-super admins
-        if (session.user.role !== "SUPER_ADMIN") {
-            if (!activeSchoolId) {
-                return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-            }
-            where.student = {
-                ...(where.student as Prisma.StudentProfileWhereInput),
-                schoolId: activeSchoolId,
-            };
+        // Isolation par école, pour tous (SEC-04 tranche B)
+        if (!activeSchoolId) {
+            return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
+        where.student = {
+            ...(where.student as Prisma.StudentProfileWhereInput),
+            schoolId: activeSchoolId,
+        };
+    
 
         // Enseignant (MS-02) : seulement les classes où il enseigne ou dont il
         // est professeur principal — l'école seule ne suffit pas

@@ -72,7 +72,7 @@ export const GET = createApiHandler(
         } else {
           return NextResponse.json({ error: "Parent non trouvé" }, { status: 404 });
         }
-      } else if (session.user.role !== "SUPER_ADMIN" && getActiveSchoolId(session)) {
+      } else if (getActiveSchoolId(session)) {
         // School filter for other staff
         studentFilter = {
           enrollments: {

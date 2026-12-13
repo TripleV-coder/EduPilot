@@ -72,10 +72,10 @@ describe("POST /api/wellbeing/reports", () => {
     );
   });
 
-  it("super-admin sans école active : 400, pas une erreur 500", async () => {
+  it("super-admin sans école active : 400, pas une erreur 500 — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST(makeRequest(url, { method: "POST", body: report() }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     expect(prisma.wellbeingReport.create).not.toHaveBeenCalled();
   });
 

@@ -115,20 +115,4 @@ export const PATCH = createApiHandler(
   }
 );
 
-export const DELETE = createApiHandler(
-  async (_request, { params }) => {
-    const { id } = await params;
-    await prisma.school.delete({
-      where: { id },
-    });
 
-    await invalidateByPath(CACHE_PATHS.schools);
-
-    return new NextResponse(null, { status: 204 });
-  },
-  {
-    requireAuth: true,
-    allowedRoles: ["SUPER_ADMIN"],
-    requiredPermissions: [Permission.SCHOOL_DELETE],
-  }
-);

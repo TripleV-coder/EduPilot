@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fcfaAmountSchema } from "@/lib/finance/money";
 import { logger } from "@/lib/utils/logger";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
-import { resolveFinanceSchool, superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
+import { superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
 import { roleSatisfies } from "@/lib/rbac/permissions";
 import { invalidScholarshipFeeIds, overpaymentMessage, syncScholarshipPlans } from "@/lib/finance/scholarships";
 import { alertFinanceStaff } from "@/lib/finance/online-payments";
@@ -62,14 +62,6 @@ export const GET = createApiHandler(async (request, context) => {
         return NextResponse.json({ error: "Profil non trouvé" }, { status: 404 });
       }
       where.studentId = { in: parentProfile.parentStudents.map(c => c.student.id) };
-    } else if (session.user.role === "SUPER_ADMIN") {
-      // S6 : les bourses d'une école sélectionnée, jamais de toutes
-      const scope = await resolveFinanceSchool(session, searchParams.get("schoolId"), "scholarships:list");
-      if (!scope.ok) return scope.response;
-      where.student = { schoolId: scope.schoolId };
-      if (studentId) {
-        where.studentId = studentId;
-      }
     } else if (roleSatisfies(session.user.role, ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"])) {
       // Admins see all scholarships for their school
       if (!getActiveSchoolId(session)) {
@@ -158,7 +150,7 @@ export const POST = createApiHandler(
       if (!student) {
         return NextResponse.json({ error: "Étudiant non trouvé" }, { status: 404 });
       }
-      if (session.user.role !== "SUPER_ADMIN" && student.schoolId !== getActiveSchoolId(session)) {
+      if (student.schoolId !== getActiveSchoolId(session)) {
         return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
       }
       const outOfScope = await superAdminTargetOutOfScope(session, student.schoolId, "scholarships:create");

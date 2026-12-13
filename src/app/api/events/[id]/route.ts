@@ -43,7 +43,6 @@ export const GET = createApiHandler(async (request, context) => {
       );
     }
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       owner.schoolId !== getActiveSchoolId(session)
     ) {
       return NextResponse.json(
@@ -78,7 +77,6 @@ export const GET = createApiHandler(async (request, context) => {
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       event.schoolId !== getActiveSchoolId(session)
     ) {
       return NextResponse.json(
@@ -124,7 +122,6 @@ export const PATCH = createApiHandler(async (request, context) => {
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       existingEvent.schoolId !== getActiveSchoolId(session)
     ) {
       return NextResponse.json(
@@ -191,7 +188,6 @@ export const DELETE = createApiHandler(async (request, context) => {
     }
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       existingEvent.schoolId !== getActiveSchoolId(session)
     ) {
       return NextResponse.json(

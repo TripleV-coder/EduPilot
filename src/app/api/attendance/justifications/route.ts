@@ -59,7 +59,7 @@ export const GET = createApiHandler(
       if (classId) where.classId = classId;
       if (studentId) where.studentId = studentId;
       const activeSchoolId = getActiveSchoolId(session);
-      if (session.user.role !== "SUPER_ADMIN" && activeSchoolId) {
+      if (activeSchoolId) {
         where.student = { schoolId: activeSchoolId };
       }
       // Enseignant (MS-02) : absences et justificatifs de ses classes seulement

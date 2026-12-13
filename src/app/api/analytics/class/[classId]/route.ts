@@ -33,12 +33,9 @@ export const GET = createApiHandler(async (request, context) => {
       return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
     }
 
-    let schoolId = getActiveSchoolId(session);
-    if (!schoolId && session.user.role === "SUPER_ADMIN") {
-      schoolId = classData.schoolId;
-    }
+    const schoolId = getActiveSchoolId(session);
 
-    if (session.user.role !== "SUPER_ADMIN" && classData.schoolId !== schoolId) {
+    if (classData.schoolId !== schoolId) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
     }
     // Enseignant (MS-02) : statistiques de ses classes seulement

@@ -54,6 +54,7 @@ function SystemBackupPageContent() {
 
     const { data: session } = useSession();
     // Réservé au super-admin : pas d'appel (403) pour les autres rôles, que la garde refuse.
+    // Type b (SEC-04 tranche B) : page de la plateforme
     const canView = session?.user?.role === "SUPER_ADMIN";
     const { data, error, isLoading, mutate: reloadBackups } = useSWR<BackupData>(canView ? "/api/system/backup" : null, fetcher);
     const backups = data?.backups || [];

@@ -86,7 +86,7 @@ describe("H5 — isolation inter-établissement de subjects/categories/[id]", ()
     expect(res.status).toBe(200);
   });
 
-  it("réserve la modification d'une catégorie globale au super-administrateur", async () => {
+  it("catégorie globale (référentiel commun) : ni une école ni le super-administrateur ne la modifient par cette route", async () => {
     actAs(sessionFor("SCHOOL_ADMIN", schoolA.id));
     const refused = await callRoute(PATCH, {
       method: "PATCH",
@@ -103,7 +103,7 @@ describe("H5 — isolation inter-établissement de subjects/categories/[id]", ()
       params: { id: globalCategory.id },
       body: { description: "Référentiel commun" },
     });
-    expect(allowed.status).toBe(200);
+    expect(allowed.status).toBe(403);
     const stored = await prisma.subjectCategory.findUniqueOrThrow({ where: { id: globalCategory.id } });
     expect(stored.name).toBe(globalCategory.name);
   });

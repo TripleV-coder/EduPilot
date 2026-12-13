@@ -54,13 +54,12 @@ describe("GET /api/subjects", () => {
     expect(prisma.subject.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: FIXTURES.schoolA }) }));
   });
 
-  it("should list all subjects for a SUPER_ADMIN without school", async () => {
+  it("should list all subjects for a SUPER_ADMIN without school — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     vi.mocked(prisma.subject.findMany).mockResolvedValue([makeSubject()]);
     const res = await GET(makeRequest("http://localhost/api/subjects"));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body).toHaveLength(1);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 });
 
@@ -138,11 +137,12 @@ describe("GET /api/subjects/categories", () => {
     );
   });
 
-  it("should list global categories for a SUPER_ADMIN without school", async () => {
+  it("should list global categories for a SUPER_ADMIN without school — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     vi.mocked(prisma.subjectCategory.findMany).mockResolvedValue([] as never);
     const res = await GET_CATS(makeRequest("http://localhost/api/subjects/categories"));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 });
 

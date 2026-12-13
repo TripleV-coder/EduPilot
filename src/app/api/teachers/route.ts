@@ -11,7 +11,6 @@ import { checkTeacherQuota } from "@/lib/saas/quotas";
 import {
   buildTeacherSchoolAssignments,
   buildTeacherSchoolScope,
-  normalizeTeacherSchoolIds,
 } from "@/lib/teachers/school-assignments";
 import {
   CACHE_TTL_MEDIUM,
@@ -50,9 +49,7 @@ export const GET = createApiHandler(
     const activeSchoolId = getActiveSchoolId(session);
 
     const schoolId =
-      session.user.role === "SUPER_ADMIN"
-        ? (searchParams.get("schoolId") ?? undefined)
-        : (activeSchoolId ?? undefined);
+      (activeSchoolId ?? undefined);
 
     const where: Prisma.TeacherProfileWhereInput = schoolId
       ? { ...buildTeacherSchoolScope(schoolId), deletedAt: null } as Prisma.TeacherProfileWhereInput
@@ -150,20 +147,14 @@ export const POST = createApiHandler(
 
     try {
       const actorSchoolId = getActiveSchoolId(session) ?? session.user.primarySchoolId ?? getActiveSchoolId(session);
-      if (!actorSchoolId && session.user.role !== "SUPER_ADMIN") {
+      if (!actorSchoolId) {
         return NextResponse.json({ error: "Aucun établissement associé" }, { status: 400 });
       }
 
       const body = await request.json();
       const validatedData = teacherCreateSchema.parse(body);
-      const normalizedSchools = normalizeTeacherSchoolIds({
-        primarySchoolId: validatedData.primarySchoolId,
-        schoolId: validatedData.schoolId,
-        additionalSchoolIds: validatedData.additionalSchoolIds,
-      });
 
       if (
-        session.user.role !== "SUPER_ADMIN" &&
         (
           (validatedData.additionalSchoolIds?.length || 0) > 0 ||
           (!!validatedData.primarySchoolId && validatedData.primarySchoolId !== actorSchoolId) ||
@@ -174,21 +165,14 @@ export const POST = createApiHandler(
       }
 
       const targetSchoolId =
-        session.user.role === "SUPER_ADMIN"
-          ? normalizedSchools.primarySchoolId
-          : actorSchoolId;
+        actorSchoolId;
 
       if (!targetSchoolId) {
         return NextResponse.json({ error: "School ID is required" }, { status: 400 });
       }
 
       const assignedSchoolIds =
-        session.user.role === "SUPER_ADMIN"
-          ? normalizeTeacherSchoolIds({
-              primarySchoolId: targetSchoolId,
-              additionalSchoolIds: normalizedSchools.additionalSchoolIds,
-            }).schoolIds
-          : [targetSchoolId];
+        [targetSchoolId];
 
       const existingSchools = await prisma.school.findMany({
         where: { id: { in: assignedSchoolIds } },

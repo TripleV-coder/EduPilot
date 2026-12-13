@@ -12,9 +12,8 @@ import { useSearchParams } from "next/navigation";
 import { t } from "@/lib/i18n";
 import { Permission } from "@/lib/rbac/permissions";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { useRBAC } from "@/lib/hooks/use-rbac";
 import {
     Form,
     FormControl,
@@ -26,10 +25,7 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateAccount } from "@/hooks/use-create-account";
-import useSWR from "swr";
-import { fetcher } from "@/lib/fetcher";
 import { getErrorMessage } from "@/lib/utils/error-message";
-import { PageError } from "@/components/layout/page-states";
 
 const formSchema = z.object({
     firstName: z.string().min(2, "Le prénom doit contenir au moins 2 caractères").trim(),
@@ -53,15 +49,7 @@ const formSchema = z.object({
 
 type UserFormValues = z.infer<typeof formSchema>;
 
-type SchoolOption = {
-    id: string;
-    name: string;
-};
 
-type SchoolsResponse = {
-    data?: SchoolOption[];
-    schools?: SchoolOption[];
-};
 
 type CreateUserPayload = {
     firstName: string;
@@ -89,16 +77,10 @@ export default function NewUserPage() {
         endpoint: "/api/users",
         revalidatePrefix: "/api/users",
     });
-    const { user } = useRBAC();
-    const isSuperAdmin = user?.role === "SUPER_ADMIN";
     // Rôle présélectionné par le lien d'appel (ex. « Ajouter un parent » → ?role=PARENT)
     const requestedRole = formSchema.shape.role.safeParse(useSearchParams().get("role"));
     const initialRole: UserFormValues["role"] = requestedRole.success ? requestedRole.data : "TEACHER";
 
-    const { data: schoolsData, error: loadError, mutate: reloadOptions } = useSWR<SchoolOption[] | SchoolsResponse>(isSuperAdmin ? "/api/schools?limit=200" : null, fetcher);
-    const schools: SchoolOption[] = Array.isArray(schoolsData)
-        ? schoolsData
-        : schoolsData?.data || schoolsData?.schools || [];
 
     const form = useForm<UserFormValues>({
         resolver: zodResolver(formSchema),
@@ -120,17 +102,10 @@ export default function NewUserPage() {
         },
     });
 
-    const watchedRole = useWatch({ control: form.control, name: "role" });
 
     const onSubmit = async (values: UserFormValues) => {
         try {
-            if (values.role === "SCHOOL_ADMIN" && isSuperAdmin && !values.schoolName) {
-                throw new Error("Le nom de l'établissement est requis pour créer un Admin. École.");
-            }
 
-            if (values.role !== "SCHOOL_ADMIN" && isSuperAdmin && !values.schoolId) {
-                throw new Error("Veuillez sélectionner un établissement.");
-            }
 
             const payload: CreateUserPayload = {
                 firstName: values.firstName,
@@ -141,19 +116,6 @@ export default function NewUserPage() {
                 schoolId: values.schoolId,
             };
 
-            if (values.role === "SCHOOL_ADMIN" && isSuperAdmin && values.schoolName) {
-                payload.school = {
-                    name: values.schoolName,
-                    address: values.schoolAddress || undefined,
-                    city: values.schoolCity || undefined,
-                    phone: values.schoolPhone || undefined,
-                    email: values.schoolEmail || undefined,
-                    type: values.schoolType || undefined,
-                    level: values.schoolLevel || undefined,
-                    parentSchoolId: values.parentSchoolId || undefined,
-                };
-                delete payload.schoolId;
-            }
 
             const outcome = await submit(payload);
             if (!outcome.ok) throw new Error(outcome.error);
@@ -253,9 +215,6 @@ export default function NewUserPage() {
                         ) : (
                             <Form {...form}>
                                 {/* Sans ce cas, la liste déroulante restait vide sans explication. */}
-                                {loadError ? (
-                                    <PageError error={loadError} message="Impossible de charger la liste des établissements." onRetry={() => void reloadOptions()} />
-                                ) : null}
                                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <FormField
@@ -326,9 +285,6 @@ export default function NewUserPage() {
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                            {isSuperAdmin && (
-                                                                <SelectItem value="SCHOOL_ADMIN">Admin. École</SelectItem>
-                                                            )}
                                                             <SelectItem value="DIRECTOR">Directeur</SelectItem>
                                                             <SelectItem value="ACCOUNTANT">Comptable</SelectItem>
                                                             <SelectItem value="STAFF">Personnel administratif (secrétariat, vie scolaire)</SelectItem>
@@ -343,176 +299,8 @@ export default function NewUserPage() {
                                                 </FormItem>
                                             )}
                                         />
-                                        {isSuperAdmin && watchedRole !== "SCHOOL_ADMIN" && (
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolId"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Établissement <span className="text-destructive">*</span></FormLabel>
-                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                            <FormControl>
-                                                                <SelectTrigger aria-label="Sélectionner l'établissement">
-                                                                    <SelectValue placeholder="Choisir un établissement" />
-                                                                </SelectTrigger>
-                                                            </FormControl>
-                                                            <SelectContent>
-                                                                {schools.map((school) => (
-                                                                    <SelectItem key={school.id} value={school.id}>
-                                                                        {school.name}
-                                                                    </SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
-                                                        <FormDescription className="text-xs">
-                                                            Établissement dans lequel cet utilisateur exercera ses fonctions.
-                                                        </FormDescription>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        )}
                                     </div>
 
-                                    {isSuperAdmin && watchedRole === "SCHOOL_ADMIN" && (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolName"
-                                                render={({ field }) => (
-                                                    <FormItem className="md:col-span-2">
-                                                        <FormLabel>Nom de l'établissement <span className="text-destructive">*</span></FormLabel>
-                                                        <FormControl>
-                                                            <Input {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolAddress"
-                                                render={({ field }) => (
-                                                    <FormItem className="md:col-span-2">
-                                                        <FormLabel>Adresse</FormLabel>
-                                                        <FormControl>
-                                                            <Input {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolCity"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Ville</FormLabel>
-                                                        <FormControl>
-                                                            <Input {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolPhone"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Téléphone</FormLabel>
-                                                        <FormControl>
-                                                            <Input {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolEmail"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Email</FormLabel>
-                                                        <FormControl>
-                                                            <Input type="email" {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolType"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Type</FormLabel>
-                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                            <FormControl>
-                                                                <SelectTrigger>
-                                                                    <SelectValue />
-                                                                </SelectTrigger>
-                                                            </FormControl>
-                                                            <SelectContent>
-                                                                <SelectItem value="PRIVATE">Privé</SelectItem>
-                                                                <SelectItem value="PUBLIC">Public</SelectItem>
-                                                                <SelectItem value="RELIGIOUS">Religieux</SelectItem>
-                                                                <SelectItem value="INTERNATIONAL">International</SelectItem>
-                                                            </SelectContent>
-                                                        </Select>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="schoolLevel"
-                                                render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Niveau</FormLabel>
-                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                            <FormControl>
-                                                                <SelectTrigger>
-                                                                    <SelectValue />
-                                                                </SelectTrigger>
-                                                            </FormControl>
-                                                            <SelectContent>
-                                                                <SelectItem value="PRIMARY">Primaire</SelectItem>
-                                                                <SelectItem value="SECONDARY_COLLEGE">Secondaire Collège</SelectItem>
-                                                                <SelectItem value="SECONDARY_LYCEE">Secondaire Lycée</SelectItem>
-                                                                <SelectItem value="MIXED">Mixte</SelectItem>
-                                                            </SelectContent>
-                                                        </Select>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="parentSchoolId"
-                                                render={({ field }) => (
-                                                    <FormItem className="md:col-span-2">
-                                                        <FormLabel>Établissement parent (optionnel)</FormLabel>
-                                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                            <FormControl>
-                                                                <SelectTrigger>
-                                                                    <SelectValue />
-                                                                </SelectTrigger>
-                                                            </FormControl>
-                                                            <SelectContent>
-                                                                {schools.map((school) => (
-                                                                    <SelectItem key={school.id} value={school.id}>
-                                                                        {school.name}
-                                                                    </SelectItem>
-                                                                ))}
-                                                            </SelectContent>
-                                                        </Select>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        </div>
-                                    )}
 
                                     <div className="pt-4 flex justify-end gap-3 border-t border-border">
                                         <Button variant="outline" type="button" asChild>

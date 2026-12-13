@@ -26,7 +26,7 @@ export const POST = createApiHandler(async (request, context) => {
         const beneficiary = await prisma.user.findFirst({
             where: {
                 id: userId,
-                ...(session.user.role === "SUPER_ADMIN" ? {} : { schoolId: { in: getAccessibleSchoolIds(session) } }),
+                ...({ schoolId: { in: getAccessibleSchoolIds(session) } }),
             },
             select: { id: true, schoolId: true },
         });

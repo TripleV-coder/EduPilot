@@ -65,7 +65,7 @@ export const POST = createApiHandler(
     if (!payment) {
       return NextResponse.json({ error: "Paiement non trouvé" }, { status: 404 });
     }
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, payment.student.schoolId)) {
+    if (!canAccessSchool(session, payment.student.schoolId)) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
     }
     const outOfScope = await superAdminTargetOutOfScope(session, payment.student.schoolId, "payments:refund");

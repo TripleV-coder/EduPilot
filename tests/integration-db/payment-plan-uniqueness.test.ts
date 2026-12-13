@@ -188,13 +188,13 @@ describe("Création d'un plan", () => {
         const f = await newFee(schoolB);
         actAs(superAdminInA);
         expect((await create(s, f)).status).toBe(403);
-        // Sans école sélectionnée : refus d'emblée (S6)
+        // Sans école : refus d'emblée (SEC-04 tranche B)
         actAs(superAdmin);
-        expect((await create(s, f)).status).toBe(400);
+        expect((await create(s, f)).status).toBe(403);
         expect(await livePlans(s, f)).toHaveLength(0);
     });
 
-    it("SUPER_ADMIN : plan accepté quand élève et frais sont de l'école sélectionnée", async () => {
+    it("SUPER_ADMIN : aucun plan, même quand élève et frais sont de l'école de sa session (SEC-04 tranche B)", async () => {
         const s = await newStudent(schoolB);
         const f = await newFee(schoolB);
         // École A sélectionnée : l'élève de B est hors sélection (S6)
@@ -202,8 +202,8 @@ describe("Création d'un plan", () => {
         expect((await create(s, f)).status).toBe(403);
         expect(await livePlans(s, f)).toHaveLength(0);
         actAs(superAdminInB);
-        expect((await create(s, f)).status).toBe(201);
-        expect(await livePlans(s, f)).toHaveLength(1);
+        expect((await create(s, f)).status).toBe(403);
+        expect(await livePlans(s, f)).toHaveLength(0);
     });
 });
 

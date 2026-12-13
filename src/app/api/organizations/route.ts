@@ -20,24 +20,23 @@ export const GET = createApiHandler(async (request, context) => {
     canManageSites: boolean;
   }> = [];
 
-  if (session.user.role !== "SUPER_ADMIN") {
-    const organizationAccess = await getOrganizationAccessForUser(session.user.id);
-    manageableMemberships = organizationAccess.memberships
-      .filter((membership) => membership.isOwner || membership.canManageSites)
-      .map((membership) => ({
-        organizationId: membership.organizationId,
-        isOwner: membership.isOwner,
-        canManageSites: membership.canManageSites,
-      }));
+  const organizationAccess = await getOrganizationAccessForUser(session.user.id);
+  manageableMemberships = organizationAccess.memberships
+    .filter((membership) => membership.isOwner || membership.canManageSites)
+    .map((membership) => ({
+      organizationId: membership.organizationId,
+      isOwner: membership.isOwner,
+      canManageSites: membership.canManageSites,
+    }));
 
-    if (manageableMemberships.length === 0) {
-      return NextResponse.json({ error: "Accès organisation refusé" }, { status: 403 });
-    }
+  if (manageableMemberships.length === 0) {
+    return NextResponse.json({ error: "Accès organisation refusé" }, { status: 403 });
   }
+
 
   const manageableOrganizationIds = manageableMemberships.map((membership) => membership.organizationId);
   const where: Prisma.OrganizationWhereInput = {
-    ...(session.user.role === "SUPER_ADMIN" ? {} : { id: { in: manageableOrganizationIds } }),
+    ...({ id: { in: manageableOrganizationIds } }),
     ...(search
       ? {
           OR: [
@@ -78,9 +77,7 @@ export const GET = createApiHandler(async (request, context) => {
   const rows = organizations.map((organization) => ({
     ...organization,
     membership:
-      session.user.role === "SUPER_ADMIN"
-        ? null
-        : membershipByOrganizationId.get(organization.id) || null,
+      membershipByOrganizationId.get(organization.id) || null,
   }));
   return NextResponse.json(list.page(rows, (organization) => organization.name, total));
 

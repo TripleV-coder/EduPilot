@@ -45,7 +45,7 @@ export const GET = createApiHandler(async (request, { session }) => {
     if (payment) {
         const allowed = ownIds
             ? ownIds.includes(payment.studentId)
-            : role === "SUPER_ADMIN" || (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, payment.student.schoolId));
+            : (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, payment.student.schoolId));
         if (!allowed) return notFound();
         return NextResponse.json({
             reference,
@@ -76,7 +76,7 @@ export const GET = createApiHandler(async (request, { session }) => {
     const schoolId = [...schoolIds][0];
     const allowed = ownIds
         ? lines.every((line) => ownIds.includes(line.studentId))
-        : role === "SUPER_ADMIN" || (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, schoolId));
+        : (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, schoolId));
     if (!allowed) return notFound();
     const status = aggregatePublicStatuses(lines.map((line) => publicPaymentStatus(line.status, line.notes)));
     const children = new Set(lines.map((line) => line.studentId)).size;

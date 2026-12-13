@@ -105,7 +105,6 @@ export const SERVICE_CATALOG: readonly ServiceEntry[] = [
     // ── Plateforme (super-admin)
     { href: "/dashboard/root-control/analytics", label: "Analyses de la plateforme", description: "Usage et activité globale.", icon: "chart", group: "Plateforme", roles: ROOT },
     { href: "/dashboard/root-control/finance", label: "Finance de la plateforme", description: "Abonnements et facturation.", icon: "money", group: "Plateforme", roles: ROOT },
-    { href: "/dashboard/root-control/curriculum", label: "Référentiel des programmes", description: "Programmes nationaux.", icon: "book", group: "Plateforme", roles: ROOT },
     { href: "/dashboard/root-control/reforms", label: "Réformes", description: "Règles nationales en vigueur.", icon: "settings", group: "Plateforme", roles: ROOT },
     { href: "/dashboard/system/backup", label: "Sauvegardes", description: "Sauvegardes chiffrées et restauration.", icon: "download", group: "Plateforme", roles: ROOT, permission: [Permission.SYSTEM_BACKUP_CREATE, Permission.SYSTEM_BACKUP_VIEW] },
     { href: "/dashboard/system/retention", label: "Conservation des données", description: "Durées de conservation appliquées.", icon: "clock", group: "Plateforme", roles: ROOT },

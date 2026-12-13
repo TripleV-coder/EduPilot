@@ -77,13 +77,8 @@ export const POST = createApiHandler(
         const validatedData = paymentSchema.parse(body);
 
         const receivedByUserId = authSession.user.id;
-        let actorSchoolId = getActiveSchoolId(authSession);
-        // S6 : le super-admin n'encaisse que dans l'école sélectionnée
-        if (authSession.user.role === "SUPER_ADMIN") {
-            const scope = await resolveFinanceSchool(authSession, null, "finance-payments:create");
-            if (!scope.ok) return scope.response;
-            actorSchoolId = scope.schoolId;
-        }
+        const actorSchoolId = getActiveSchoolId(authSession);
+        // Encaissement dans l'école active seulement (SEC-04 tranche B)
 
         // Vérification multi-tenant : l'élève (école de sa FICHE, pas de son
         // compte) ET le frais doivent appartenir à l'école active de

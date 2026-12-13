@@ -36,22 +36,19 @@ export const GET = createApiHandler(
     }
     if (dayOfWeek) where.dayOfWeek = parseInt(dayOfWeek);
     if (teacherId) {
-      if (session.user.role !== "SUPER_ADMIN") {
-        const teacher = await prisma.teacherProfile.findUnique({
-          where: { id: teacherId },
-          select: { schoolId: true },
-        });
-        if (!teacher) {
-          return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
-        }
-        if (!scopedSchoolId || !(await isTeacherAssignedToSchool(teacherId, scopedSchoolId))) {
-          return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
-        }
+      const teacher = await prisma.teacherProfile.findUnique({
+        where: { id: teacherId },
+        select: { schoolId: true },
+      });
+      if (!teacher) {
+        return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
       }
+      if (!scopedSchoolId || !(await isTeacherAssignedToSchool(teacherId, scopedSchoolId))) {
+        return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
+      }
+    
       const teacherSubjects = await prisma.classSubject.findMany({
-        where: session.user.role === "SUPER_ADMIN"
-          ? { teacherId }
-          : { teacherId, class: { schoolId: scopedSchoolId || undefined } },
+        where: { teacherId, class: { schoolId: scopedSchoolId || undefined } },
         select: { id: true },
       });
       where.classSubjectId = {
@@ -59,9 +56,8 @@ export const GET = createApiHandler(
       };
     }
 
-    if (session.user.role !== "SUPER_ADMIN") {
-      where.class = { schoolId: scopedSchoolId || undefined };
-    }
+    where.class = { schoolId: scopedSchoolId || undefined };
+  
 
     // Chacun son emploi du temps : l'élève et le parent, celui des classes où
     // l'enfant est inscrit ; l'enseignant, ses propres cours. Sans ce filtre,
@@ -133,11 +129,10 @@ export const POST = createApiHandler(
       if (classSubject.classId !== validatedData.classId) {
         return NextResponse.json({ error: "Cette matière n'appartient pas à la classe sélectionnée" }, { status: 400 });
       }
-      if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, classSubject.class.schoolId)) {
+      if (!canAccessSchool(session, classSubject.class.schoolId)) {
         return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
       }
       if (
-        session.user.role !== "SUPER_ADMIN" &&
         classSubject.teacherId &&
         !(await isTeacherAssignedToSchool(classSubject.teacherId, classSubject.class.schoolId))
       ) {

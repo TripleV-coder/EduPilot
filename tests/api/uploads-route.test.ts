@@ -137,11 +137,12 @@ describe("GET /api/uploads/[type]/[filename]", () => {
     expect(res.status).toBe(403);
   });
 
-  it("should allow SUPER_ADMIN to read any file", async () => {
+  it("should allow SUPER_ADMIN to read any file — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" }));
     stored({ schoolId: null, uploaderId: cuid("other") });
     const res = await GET(makeUploadRequest("http://localhost/api/uploads/avatar/abc123.png"), { params: Promise.resolve({ type: "avatar", filename: "abc123.png" }) });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 500 when reading the file fails", async () => {

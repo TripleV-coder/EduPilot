@@ -26,11 +26,11 @@ describe("explorer/overview : comptages limités au périmètre", () => {
         expect(res.body).toMatchObject({ schools: 1, classes: 0 });
     });
 
-    it("SUPER_ADMIN : vue globale (au moins les deux écoles et les classes de B)", async () => {
+    it("SUPER_ADMIN : aucune école dans son périmètre, comptages vides — la vue globale est dans la console root (SEC-04 tranche B)", async () => {
         actAs(sessionFor("SUPER_ADMIN", null));
         const res = await callRoute(overview, { method: "GET", path: "/api/explorer/overview" });
         const body = res.body as { schools: number; classes: number };
-        expect(body.schools).toBeGreaterThanOrEqual(2);
-        expect(body.classes).toBeGreaterThanOrEqual(3);
+        expect(body.schools).toBe(0);
+        expect(body.classes).toBe(0);
     });
 });

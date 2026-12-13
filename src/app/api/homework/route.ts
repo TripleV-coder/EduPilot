@@ -47,8 +47,8 @@ export const GET = createApiHandler(
 
     const where: HomeworkWhereFilter = { isPublished: true };
 
-    // Non-SUPER_ADMIN must only see homework from their school
-    if (session.user.role !== "SUPER_ADMIN" && activeSchoolId) {
+    // Devoirs de l'école seulement, pour tous (SEC-04 tranche B)
+    if (activeSchoolId) {
       where.classSubject = {
         class: {
           schoolId: activeSchoolId,
@@ -248,7 +248,7 @@ const body = await request.json();
           { status: 403 }
         );
       }
-    } else if (session.user.role !== "SUPER_ADMIN") {
+    } else {
       // SCHOOL_ADMIN or DIRECTOR: Ensure classSubject belongs to their school
       const classSubject = await prisma.classSubject.findUnique({
         where: { id: validatedData.classSubjectId },

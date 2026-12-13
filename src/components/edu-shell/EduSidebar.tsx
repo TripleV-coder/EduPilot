@@ -49,6 +49,7 @@ export function EduSidebar() {
     // enseignant multi-écoles, direction avec annexes). Il n'existait que dans
     // Analyses ; les familles naviguent par enfant, sans école active à choisir.
     const switchableSchools =
+        // Type b (SEC-04 tranche B) : pas de sélecteur d'école pour l'opérateur, qui n'en a aucune
         role !== "PARENT" && role !== "STUDENT" && role !== "SUPER_ADMIN" ? schoolCtx.accessibleSchools.filter((s) => s.isActive) : [];
     const canSwitchSchool = switchableSchools.length > 1;
 

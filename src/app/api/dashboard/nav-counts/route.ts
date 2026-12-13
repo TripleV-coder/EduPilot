@@ -114,15 +114,6 @@ const role = session.user.role;
                     })
                     .catch(() => 0);
             }
-        } else if (role === "SUPER_ADMIN") {
-            const [schools, users, alerts] = await Promise.all([
-                prisma.school.count({ where: { isActive: true } }),
-                prisma.user.count({ where: { isActive: true } }),
-                unreadNotifications(),
-            ]);
-            counts.networkSchools = schools;
-            counts.networkUsers = users;
-            counts.networkAlerts = alerts;
         }
     } catch (err) {
         logger.error("nav-counts error", err as Error, { module: "api/dashboard/nav-counts" });

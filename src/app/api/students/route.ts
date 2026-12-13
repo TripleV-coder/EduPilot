@@ -245,7 +245,7 @@ export const GET = createApiHandler(
 
 export const POST = createApiHandler(
   async (request, { session }, t) => {
-    if (session.user.role !== "SUPER_ADMIN" && !getActiveSchoolId(session)) {
+    if (!getActiveSchoolId(session)) {
       return NextResponse.json(translateError({ error: "Aucun établissement associé", key: "api.issues.no_school_associated" }, t), { status: 403 });
     }
 

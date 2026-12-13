@@ -56,7 +56,7 @@ export const GET = createApiHandler(
       if (schoolId) where.schoolId = schoolId;
       if (role) where.role = role as UserRole;
     } else {
-      // Non-super admins can only see users from their school
+      // Utilisateurs de l'école seulement (SEC-04 tranche B)
       where.schoolId = getActiveSchoolId(session);
       if (role) where.role = role as UserRole;
     }
@@ -150,12 +150,6 @@ export const POST = createApiHandler(
 
     const validatedData = createUserSchema.parse(sanitizedBody);
 
-    if (validatedData.role === "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "La création d'un Super Admin est réservée à la configuration initiale." },
-        { status: 403 }
-      );
-    }
 
     if (!canCreateRole(session.user.role, validatedData.role)) {
       return NextResponse.json(
@@ -188,11 +182,11 @@ export const POST = createApiHandler(
       );
     }
 
-    // Non-super admins can only create users for their school
+    // Création dans l'école active seulement (SEC-04 tranche B)
     const targetSchoolId =
-      session.user.role === "SUPER_ADMIN" ? validatedData.schoolId : getActiveSchoolId(session);
+      getActiveSchoolId(session);
 
-    if (session.user.role !== "SUPER_ADMIN" && !targetSchoolId) {
+    if (!targetSchoolId) {
       return NextResponse.json(
         { error: "Aucun établissement associé à ce compte" },
         { status: 403 }
@@ -213,9 +207,9 @@ export const POST = createApiHandler(
       );
     }
 
-    if (validatedData.school && session.user.role !== "SUPER_ADMIN") {
+    if (validatedData.school) {
       return NextResponse.json(
-        { error: "Seul le Super Admin peut créer un établissement lors de la création d'un compte." },
+        { error: "La création d'un établissement se fait depuis la console de la plateforme, pas avec un compte." },
         { status: 403 }
       );
     }

@@ -30,15 +30,15 @@ describe("GET /api/analytics", () => {
     expect((await res.json()).error).toBe("Accès refusé");
   });
 
-  it("should return 400 when no school is available", async () => {
+  it("refuses the platform operator (SUPER_ADMIN): 403 PLATFORM_OPERATOR", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/analytics"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("École introuvable");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return overview stats with user stats", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "u_an_overview" }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: "u_an_overview" }));
     vi.mocked(analyticsService.getSchoolStats).mockResolvedValue({
       studentsCount: 120,
       teachersCount: 15,
@@ -51,7 +51,7 @@ describe("GET /api/analytics", () => {
       lastActivityAction: null,
       lastActivityEntity: null,
     });
-    const res = await GET(makeRequest("http://localhost/api/analytics"), { session: makeSession("SUPER_ADMIN", { id: "u_an_overview" }) });
+    const res = await GET(makeRequest("http://localhost/api/analytics"), { session: makeSession("SCHOOL_ADMIN", { id: "u_an_overview" }) });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.studentsCount).toBe(120);
@@ -61,13 +61,13 @@ describe("GET /api/analytics", () => {
   });
 
   it("should return grade distribution when type=grades", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "u_an_grades" }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: "u_an_grades" }));
     vi.mocked(analyticsService.getGradeDistribution).mockResolvedValue({
       labels: ["16-20", "14-15.99", "12-13.99", "10-11.99", "<10"],
       datasets: [{ data: [1, 2, 3, 4, 5] }],
     });
     const classId = "cclass1";
-    const res = await GET(makeRequest(`http://localhost/api/analytics?type=grades&classId=${classId}`), { session: makeSession("SUPER_ADMIN", { id: "u_an_grades" }) });
+    const res = await GET(makeRequest(`http://localhost/api/analytics?type=grades&classId=${classId}`), { session: makeSession("SCHOOL_ADMIN", { id: "u_an_grades" }) });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.datasets[0].data).toEqual([1, 2, 3, 4, 5]);
@@ -75,9 +75,9 @@ describe("GET /api/analytics", () => {
   });
 
   it("should return recent activity when type=activity", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "u_an_activity" }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: "u_an_activity" }));
     vi.mocked(analyticsService.getRecentActivity).mockResolvedValue([{ id: "a1", action: "CREATE" }] as never);
-    const res = await GET(makeRequest("http://localhost/api/analytics?type=activity"), { session: makeSession("SUPER_ADMIN", { id: "u_an_activity" }) });
+    const res = await GET(makeRequest("http://localhost/api/analytics?type=activity"), { session: makeSession("SCHOOL_ADMIN", { id: "u_an_activity" }) });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toHaveLength(1);
@@ -86,16 +86,16 @@ describe("GET /api/analytics", () => {
   });
 
   it("should return 400 for an unknown type", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "u_an_unknown" }));
-    const res = await GET(makeRequest("http://localhost/api/analytics?type=bogus"), { session: makeSession("SUPER_ADMIN", { id: "u_an_unknown" }) });
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: "u_an_unknown" }));
+    const res = await GET(makeRequest("http://localhost/api/analytics?type=bogus"), { session: makeSession("SCHOOL_ADMIN", { id: "u_an_unknown" }) });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("Unknown type");
   });
 
   it("should return 500 when the service fails", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "u_an_err" }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: "u_an_err" }));
     vi.mocked(analyticsService.getSchoolStats).mockRejectedValue(new Error("boom"));
-    const res = await GET(makeRequest("http://localhost/api/analytics"), { session: makeSession("SUPER_ADMIN", { id: "u_an_err" }) });
+    const res = await GET(makeRequest("http://localhost/api/analytics"), { session: makeSession("SCHOOL_ADMIN", { id: "u_an_err" }) });
     expect(res.status).toBe(500);
     expect((await res.json()).error).toBe("Analytics failed");
   });

@@ -15,7 +15,7 @@ export const GET = createApiHandler(
             by: ["role"],
             where: {
                 isActive: true,
-                ...(session.user.role === "SUPER_ADMIN" || !schoolId
+                ...(!schoolId
                     ? {}
                     : { schoolId }),
             },

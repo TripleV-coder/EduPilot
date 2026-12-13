@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PLATFORM_REFUSAL } from "@/lib/security/platform-scope";
 import prisma from "@/lib/prisma";
 import type { Session } from "next-auth";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
@@ -15,7 +16,8 @@ function notFound(message: string) {
 }
 
 export function requireSchoolContext(session: Session): TenantGuardResult {
-  if (session.user.role === "SUPER_ADMIN") return null;
+  // Opérateur de la plateforme : jamais dans les données d'une école (SEC-04 tranche B)
+  if (session.user.role === "SUPER_ADMIN") return forbidden(PLATFORM_REFUSAL);
   if (!getActiveSchoolId(session)) {
     return forbidden("Aucun établissement associé à ce compte");
   }
@@ -231,7 +233,7 @@ export async function assertModelAccess(
   id: string,
   notFoundMsg = "Ressource introuvable"
 ): Promise<TenantGuardResult> {
-  if (session.user.role === "SUPER_ADMIN") return null;
+  if (session.user.role === "SUPER_ADMIN") return forbidden(PLATFORM_REFUSAL);
   if (!getActiveSchoolId(session)) return forbidden("Aucun établissement associé à ce compte");
 
   const resolver = modelSchoolResolvers[model];

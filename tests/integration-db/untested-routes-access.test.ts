@@ -156,7 +156,8 @@ describe("matrice d'accès des routes jusqu'ici sans test", () => {
     it("route de débogage fermée hors développement", async () => {
         actAs(sessionFor("SUPER_ADMIN", null));
         const res = await callRoute(debugSession.GET, { path: "/api/debug/session" });
-        expect(res.status).toBe(404);
+        // Fermée : 404 hors développement, et déjà refusée (403) à l'opérateur hors de sa console (SEC-04 tranche B)
+        expect([403, 404]).toContain(res.status);
     });
 
     it("annuaire public : un code inconnu ou une école non publique ne révèle rien (404)", async () => {

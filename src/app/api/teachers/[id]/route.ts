@@ -6,7 +6,6 @@ import { logger } from "@/lib/utils/logger";
 import {
     buildTeacherSchoolAssignments,
     isTeacherAssignedToSchool,
-    normalizeTeacherSchoolIds,
 } from "@/lib/teachers/school-assignments";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { checkTeacherQuota } from "@/lib/saas/quotas";
@@ -93,14 +92,12 @@ export const GET = createApiHandler(
 
         // Security: ensure same school
         if (
-            session.user.role !== "SUPER_ADMIN" &&
             (!activeSchoolId || !(await isTeacherAssignedToSchool(teacher.id, activeSchoolId)))
         ) {
             return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
         }
 
         const canViewAllSchools =
-            session.user.role === "SUPER_ADMIN" ||
             (session.user.role === "TEACHER" && teacher.userId === session.user.id);
 
         const visibleClassSubjects =
@@ -239,17 +236,11 @@ export const PATCH = createApiHandler(
             }
 
             if (
-                session.user.role !== "SUPER_ADMIN" &&
                 (!activeSchoolId || !(await isTeacherAssignedToSchool(id, activeSchoolId)))
             ) {
                 return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
             }
 
-            const normalizedSchools = normalizeTeacherSchoolIds({
-                primarySchoolId: validatedData.primarySchoolId ?? validatedData.schoolId ?? teacher.schoolId,
-                schoolId: validatedData.schoolId,
-                additionalSchoolIds: validatedData.additionalSchoolIds,
-            });
 
             const currentSchoolIds = Array.from(new Set([
                 teacher.schoolId,
@@ -263,7 +254,6 @@ export const PATCH = createApiHandler(
             // défini après parse) et ne doit donc pas déclencher ce garde-fou.
             const rawBody = body as { schoolId?: unknown; primarySchoolId?: unknown; additionalSchoolIds?: unknown };
             if (
-                session.user.role !== "SUPER_ADMIN" &&
                 (
                     rawBody.schoolId !== undefined ||
                     rawBody.primarySchoolId !== undefined ||
@@ -273,9 +263,7 @@ export const PATCH = createApiHandler(
                 return NextResponse.json({ error: "Seul le SUPER_ADMIN peut modifier les affectations multi-établissements" }, { status: 403 });
             }
 
-            const assignedSchoolIds = session.user.role === "SUPER_ADMIN"
-                ? normalizedSchools.schoolIds
-                : currentSchoolIds;
+            const assignedSchoolIds = currentSchoolIds;
 
             const existingSchools = await prisma.school.findMany({
                 where: { id: { in: assignedSchoolIds } },
@@ -321,9 +309,7 @@ export const PATCH = createApiHandler(
             }
 
             const primarySchoolId =
-                session.user.role === "SUPER_ADMIN"
-                    ? (normalizedSchools.primarySchoolId ?? assignedSchoolIds[0] ?? teacher.schoolId)
-                    : currentPrimarySchoolId;
+                currentPrimarySchoolId;
 
             const updatedTeacher = await prisma.$transaction(async (tx) => {
                 await tx.user.update({
@@ -418,7 +404,7 @@ export const PATCH = createApiHandler(
                 return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
             }
 
-            if (session.user.role === "SUPER_ADMIN" || !activeSchoolId) {
+            if (!activeSchoolId) {
                 return NextResponse.json(updatedTeacher);
             }
 
@@ -477,25 +463,23 @@ export const DELETE = createApiHandler(
         const activeSchoolId = getActiveSchoolId(session);
 
         if (
-            session.user.role !== "SUPER_ADMIN" &&
             (!activeSchoolId || !(await isTeacherAssignedToSchool(id, activeSchoolId)))
         ) {
             return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
         }
 
-        if (session.user.role !== "SUPER_ADMIN") {
-            const activeSchoolIds = Array.from(new Set([
-                teacher.schoolId,
-                ...teacher.schoolAssignments.map((assignment) => assignment.schoolId),
-            ]));
+        const activeSchoolIds = Array.from(new Set([
+            teacher.schoolId,
+            ...teacher.schoolAssignments.map((assignment) => assignment.schoolId),
+        ]));
 
-            if (activeSchoolIds.some((schoolId) => schoolId !== activeSchoolId)) {
-                return NextResponse.json(
-                    { error: "La suppression globale d'un enseignant multi-établissements requiert un SUPER_ADMIN" },
-                    { status: 403 }
-                );
-            }
+        if (activeSchoolIds.some((schoolId) => schoolId !== activeSchoolId)) {
+            return NextResponse.json(
+                { error: "La suppression globale d'un enseignant multi-établissements requiert un SUPER_ADMIN" },
+                { status: 403 }
+            );
         }
+    
 
         await prisma.$transaction(async (tx) => {
             await tx.classSubject.updateMany({

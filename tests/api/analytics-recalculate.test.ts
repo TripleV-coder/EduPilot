@@ -32,10 +32,10 @@ describe("POST /api/analytics/recalculate", () => {
     expect(director.status).toBe(403);
   });
 
-  it("exige un établissement (400)", async () => {
+  it("exige un établissement (400) — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST_RECALCULATE(makeRequest("http://localhost/api/analytics/recalculate", { method: "POST", body: {} }), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
   });
 
   it("refuse de recalculer un AUTRE établissement (403)", async () => {
@@ -97,11 +97,11 @@ describe("POST /api/analytics/sync-all", () => {
     expect((await res.json()).error).toBe("Année académique requise");
   });
 
-  it("should return 400 when no school is available", async () => {
+  it("should return 400 when no school is available — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST_SYNC_ALL(makeRequest("http://localhost/api/analytics/sync-all", { method: "POST", body: { academicYearId: AY } }), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("Établissement requis");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should sync using the provided academic year", async () => {

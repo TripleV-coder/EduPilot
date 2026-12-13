@@ -67,5 +67,6 @@ export function invalidateMaintenanceCache(): void {
  * SUPER_ADMIN conserve toujours l'accès pour piloter la sortie de maintenance.
  */
 export function maintenanceBlocksRole(role: string | undefined | null): boolean {
+    // Type b (SEC-04 tranche B) : l'opérateur garde la console pendant la maintenance
     return role !== "SUPER_ADMIN";
 }

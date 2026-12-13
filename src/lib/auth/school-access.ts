@@ -74,11 +74,9 @@ export async function getSchoolAccessForAssignedRoles(input: {
 async function computeAccessibleSchoolIds(input: SchoolAccessInput) {
   const { userId, role, primarySchoolId } = input;
 
-  // P2: SUPER_ADMIN intentionally gets an empty array here.
-  // SUPER_ADMIN bypasses school-level filtering via getSchoolFilter() returning {} (no schoolId filter).
-  // The empty array signals "no per-school restriction" — front-end code should use role checks, not this array.
+  // Opérateur de la plateforme (SEC-04 tranche B) : aucune école, même s'il reste rattaché à une.
   if (role === "SUPER_ADMIN") {
-    return primarySchoolId ? [primarySchoolId] : [];
+    return [];
   }
 
   // Souveraineté des écoles (S5) : l'adhésion à une organisation n'ouvre les

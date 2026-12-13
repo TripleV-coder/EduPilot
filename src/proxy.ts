@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { PLATFORM_HOME, PLATFORM_REFUSAL, isPlatformPath } from "@/lib/security/platform-scope";
 import type { Session } from "next-auth";
 import { edgeAuth as auth } from "@/lib/auth/edge";
 import { checkRateLimit, authLimiter, strictLimiter } from "@/lib/rate-limit";
@@ -362,6 +363,16 @@ export default async function proxy(request: NextRequest) {
   }
 
   const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+
+  // ── OPÉRATEUR DE LA PLATEFORME (SEC-04 tranche B) ──
+  // Le SUPER_ADMIN n'ouvre aucune donnée d'une école : seules la console de la
+  // plateforme et son propre compte lui sont ouverts (liste blanche, toutes routes).
+  if (isSuperAdmin && !isPlatformPath(pathname)) {
+    if (isApi) {
+      return NextResponse.json({ error: PLATFORM_REFUSAL, code: "PLATFORM_OPERATOR" }, { status: 403 });
+    }
+    return NextResponse.redirect(new URL(PLATFORM_HOME, request.url));
+  }
 
   if (
     (pathname.startsWith("/dashboard/root-control") ||

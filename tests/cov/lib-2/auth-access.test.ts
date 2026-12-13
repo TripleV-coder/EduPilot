@@ -85,8 +85,8 @@ describe("getOrganizationAccessForUser", () => {
 });
 
 describe("getAccessibleSchoolIdsForUser", () => {
-  it("SUPER_ADMIN : uniquement son école principale, ou aucune restriction", async () => {
-    expect(await getAccessibleSchoolIdsForUser({ userId: "sa", role: "SUPER_ADMIN", primarySchoolId: "s1" })).toEqual(["s1"]);
+  it("SUPER_ADMIN : aucune école, même rattaché en base (SEC-04 tranche B)", async () => {
+    expect(await getAccessibleSchoolIdsForUser({ userId: "sa", role: "SUPER_ADMIN", primarySchoolId: "s1" })).toEqual([]);
     expect(await getAccessibleSchoolIdsForUser({ userId: "sa", role: "SUPER_ADMIN", primarySchoolId: null })).toEqual([]);
   });
 

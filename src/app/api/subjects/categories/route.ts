@@ -48,7 +48,7 @@ export const POST = createApiHandler(
             const category = await prisma.subjectCategory.create({
                 data: {
                     ...validated,
-                    schoolId: session.user.role === "SUPER_ADMIN" && !schoolId ? null : schoolId,
+                    schoolId,
                 },
             });
 

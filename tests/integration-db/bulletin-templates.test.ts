@@ -321,7 +321,7 @@ describe("essai de production, accès et plafonds", () => {
         await callRoute(oneDelete as never, { method: "DELETE", path: `/api/bulletins/templates/${id}`, params: { id } });
     }, 180_000);
 
-    it("aucune exemption pour SUPER_ADMIN : seule l'école qu'il a sélectionnée est visible", async () => {
+    it("aucune exemption pour SUPER_ADMIN : aucun bulletin, quelle que soit l'école de sa session (SEC-04 tranche B)", async () => {
         actAs(sessionFor("SUPER_ADMIN", B.schoolId));
         const json = await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${A.ids.student}&periodId=${A.ids.period}` });
         expect([403, 404]).toContain(json.status);
@@ -329,9 +329,9 @@ describe("essai de production, accès et plafonds", () => {
         expect([403, 404]).toContain(file.status);
         const klass = await callRoute(pdfGet as never, { path: `/api/bulletins/pdf?classId=${A.ids.class}&periodId=${A.ids.period}` });
         expect([403, 404]).toContain(klass.status);
-        // Son école sélectionnée reste servie
+        // Même « rattaché » à l'école de l'élève : refusé
         actAs(sessionFor("SUPER_ADMIN", A.schoolId));
-        expect((await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${A.ids.student}&periodId=${A.ids.period}` })).status).toBe(200);
+        expect((await callRoute(bulletinGet as never, { path: `/api/bulletins?studentId=${A.ids.student}&periodId=${A.ids.period}` })).status).toBe(403);
     });
 
     it("l'école visée est celle de la période : un élève d'une école avec la période d'une autre ne donne rien", async () => {

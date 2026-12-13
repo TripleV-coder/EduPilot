@@ -41,7 +41,7 @@ export const POST = createApiHandler(
     if (!classData) {
       return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
     }
-    if (session.user.role !== "SUPER_ADMIN" && classData.schoolId !== getActiveSchoolId(session)) {
+    if (classData.schoolId !== getActiveSchoolId(session)) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
     }
 

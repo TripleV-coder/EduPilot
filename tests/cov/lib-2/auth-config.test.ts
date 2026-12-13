@@ -407,17 +407,15 @@ describe("callback jwt — vérification MFA (trigger update)", () => {
 });
 
 describe("callback jwt — changement d'école active", () => {
-  it("un SUPER_ADMIN choisit n'importe quelle école existante (ou aucune) ; une école inconnue le ramène à la vue globale (S6)", async () => {
+  it("un SUPER_ADMIN ne choisit aucune école : le jeton reste sans école active (SEC-04 tranche B)", async () => {
     findUnique.mockResolvedValue(null);
     const schoolFind = vi.mocked(prisma.school.findUnique);
-    schoolFind.mockResolvedValueOnce({ id: "any" } as never);
-    let token = await jwt({ token: { id: "sa-1", role: "SUPER_ADMIN" }, trigger: "update", session: { schoolId: "any" } });
-    expect(token.schoolId).toBe("any");
-    schoolFind.mockResolvedValueOnce(null);
-    token = await jwt({ token: { id: "sa-1", role: "SUPER_ADMIN", schoolId: "x" }, trigger: "update", session: { schoolId: "inconnue" } });
-    expect(token.schoolId).toBeNull();
-    token = await jwt({ token: { id: "sa-1", role: "SUPER_ADMIN", schoolId: "x" }, trigger: "update", session: { schoolId: undefined } });
-    expect(token.schoolId).toBeNull();
+    schoolFind.mockResolvedValue({ id: "any" } as never);
+    for (const schoolId of ["any", "inconnue", undefined]) {
+      const token = await jwt({ token: { id: "sa-1", role: "SUPER_ADMIN", schoolId: "x" }, trigger: "update", session: { schoolId } });
+      expect(token.schoolId).toBeNull();
+    }
+    expect(schoolFind).not.toHaveBeenCalled();
     expect(getAccessibleSchoolIdsForUser).not.toHaveBeenCalled();
     findUnique.mockReset();
     schoolFind.mockReset();
