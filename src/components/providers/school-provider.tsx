@@ -101,7 +101,7 @@ export function SchoolProvider({
         session?.user?.mustChangePassword === true ||
         (session?.user?.isTwoFactorEnabled === true && session.user.isTwoFactorAuthenticated !== true);
     const { data: schoolContextData, error: contextError } = useSWR<SchoolContextData>(
-        session?.user && !sessionConfined ? `/api/schools/context?schoolId=${session.user.schoolId ?? ""}` : null,
+        session?.user && !sessionConfined && !isGlobalMode ? `/api/schools/context?schoolId=${session.user.schoolId ?? ""}` : null,
         fetcher,
         {
             revalidateOnFocus: false,
@@ -140,13 +140,9 @@ export function SchoolProvider({
         }
     }, [session?.user?.schoolId]);
 
-    // Années : la vue réseau du super-admin lit toutes les années ; les autres
-    // rôles lisent celles de leur école dans le contexte (les routes
-    // d'administration leur répondaient 403 : aucune année, aucune période).
-    const { error: yearsError } = useSWR<AcademicYear[]>(
-        isGlobalMode ? `/api/academic-years` : null,
-        fetcher
-    );
+    // Les années viennent du contexte de l'école active (lisible par tous les
+    // rôles). L'opérateur de la plateforme n'en charge aucune : SEC-04 tranche B
+    // lui refuse les données d'une école, et sa console n'en a pas besoin.
     // Uniquement les années de l'école ACTIVE (audit R-CA-05) : pendant un
     // changement d'école, les données encore en cache sont celles de l'école
     // précédente ; les lire réimposait son année courante à la nouvelle école.
@@ -245,7 +241,7 @@ export function SchoolProvider({
         enabledModules: schoolContextData?.enabledModules ?? [],
         isLoading: status === "loading",
         isSwitchingSchool,
-        error: contextError || yearsError || periodsError,
+        error: contextError || periodsError,
         isOffline,
     };
 

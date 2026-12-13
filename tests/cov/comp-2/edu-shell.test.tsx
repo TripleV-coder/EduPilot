@@ -449,7 +449,7 @@ describe("Navigation mobile (EduMobileNav)", () => {
 
 // ─────────────────────────────────────────────────────────────────────────
 describe("Barre latérale (EduSidebar)", () => {
-    it("déployée : titres de groupes, rôle, école, période et compteurs abrégés", async () => {
+    it("déployée : titres de groupes, rôle, école, période et pas de compteurs d'école pour la plateforme", async () => {
         asRole("SUPER_ADMIN");
         navigation.pathname = "/dashboard/users/42";
         const api = mockApi({ "GET /api/dashboard/nav-counts": { networkSchools: 12, networkUsers: 1534, networkAlerts: 0 } });
@@ -459,9 +459,21 @@ describe("Barre latérale (EduSidebar)", () => {
         expect(screen.getByText("Collège Saint-Michel")).toBeInTheDocument();
         expect(screen.getByText("1er Trimestre")).toBeInTheDocument();
         expect(within(nav).getByRole("link", { name: /Utilisateurs/ })).toHaveAttribute("aria-current", "page");
+        // Le SUPER_ADMIN est hors périmètre école (SEC-04) : la route des
+        // compteurs lui répond 403, la barre ne doit donc pas l'appeler.
+        expect(within(nav).queryByText("1.5k")).not.toBeInTheDocument();
+        expect(api.calls("GET /api/dashboard/nav-counts")).toHaveLength(0);
+    });
+
+    it("déployée : compteurs abrégés pour un rôle d'établissement", async () => {
+        asRole("SCHOOL_ADMIN");
+        navigation.pathname = "/dashboard/students";
+        const api = mockApi({ "GET /api/dashboard/nav-counts": { students: 1534, finance: 12 } });
+        renderPage(<EduSidebar />);
+        const nav = screen.getByRole("navigation", { name: "Navigation principale" });
         expect(await within(nav).findByText("1.5k")).toBeInTheDocument();
         expect(within(nav).getByText("12")).toBeInTheDocument();
-        expect(api.calls("GET /api/dashboard/nav-counts")[0].url).toBe("/api/dashboard/nav-counts?role=SUPER_ADMIN");
+        expect(api.calls("GET /api/dashboard/nav-counts")[0].url).toBe("/api/dashboard/nav-counts?role=SCHOOL_ADMIN");
     });
 
     it("repliée : pas de libellés, infobulle title sur les liens, valeurs par défaut de l'école", () => {

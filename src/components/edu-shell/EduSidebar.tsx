@@ -37,8 +37,10 @@ export function EduSidebar() {
         [role, assigned, offeredLevels, enabledModules, schoolCtx.schoolId, session?.user?.schoolIdsByRole]
     );
 
+    // La console de la plateforme n'a pas de compteurs d'école : la route est
+    // refusée au SUPER_ADMIN par le périmètre SEC-04.
     const { data: counts } = useSWR<NavCounts>(
-        session?.user ? `/api/dashboard/nav-counts?role=${role}` : null,
+        session?.user && role !== "SUPER_ADMIN" ? `/api/dashboard/nav-counts?role=${role}` : null,
         fetcher,
         { revalidateOnFocus: false, dedupingInterval: 60000, shouldRetryOnError: false }
     );

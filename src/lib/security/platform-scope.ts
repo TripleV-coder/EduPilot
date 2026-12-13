@@ -31,7 +31,12 @@ const PLATFORM_API_PREFIXES = [
 ];
 
 /** API exactes (sans sous-chemins) : ses propres notifications et ses propres consentements. */
-const PLATFORM_API_EXACT = new Set(["/api/notifications", "/api/notifications/feed", "/api/compliance/consents"]);
+const PLATFORM_API_EXACT = new Set([
+    "/api/notifications",
+    "/api/notifications/feed",
+    "/api/notifications/stream",
+    "/api/compliance/consents",
+]);
 
 /** Pages de la plateforme et du compte. */
 const PLATFORM_PAGE_PREFIXES = [
