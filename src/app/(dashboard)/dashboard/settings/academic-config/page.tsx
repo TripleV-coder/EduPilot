@@ -17,7 +17,7 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageLoading } from "@/components/layout/page-states";
 import { CouncilRulesCard } from "@/components/settings/council-rules-card";
 
-type PeriodType = "TRIMESTER" | "SEMESTER" | "HYBRID";
+type PeriodType = "TRIMESTER" | "SEMESTER";
 
 type Period = {
     id: string;

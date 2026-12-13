@@ -8,24 +8,19 @@ import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { roleSatisfies } from "@/lib/rbac/permissions";
 import { createApiHandler } from "@/lib/api/api-helpers";
 
+/** Mêmes champs et mêmes types que la création (POST /api/events) ; tous facultatifs en modification. */
 const eventSchema = z.object({
-  title: z.string().min(1, "Le titre est requis"),
+  title: z.string().min(3, "Le titre doit contenir au moins 3 caractères"),
   description: z.string().optional(),
+  type: z.enum(["GENERAL", "SPORTS", "CULTURAL", "ACADEMIC", "FIELD_TRIP", "ASSEMBLY", "PARENT_MEETING", "GRADUATION", "COMPETITION", "WORKSHOP"]),
   startDate: z.string().datetime(),
-  endDate: z.string().datetime(),
+  endDate: z.string().datetime().nullable(),
   location: z.string().optional(),
-  type: z.enum([
-    "CEREMONY",
-    "CONFERENCE",
-    "COMPETITION",
-    "CULTURAL",
-    "SPORTS",
-    "PARENT_MEETING",
-    "TRAINING",
-    "OTHER",
-  ]),
-  isPublic: z.boolean().optional(),
-});
+  maxParticipants: z.number().int().positive().nullable(),
+  fee: z.number().nonnegative().nullable(),
+  requiresPermission: z.boolean(),
+  isPublished: z.boolean(),
+}).strict();
 
 export const GET = createApiHandler(async (request, context) => {
     try {
@@ -132,6 +127,11 @@ export const PATCH = createApiHandler(async (request, context) => {
 
     const body = await request.json();
     const validatedData = eventSchema.partial().parse(body);
+    const start = validatedData.startDate ? new Date(validatedData.startDate) : existingEvent.startDate;
+    const end = validatedData.endDate !== undefined ? (validatedData.endDate ? new Date(validatedData.endDate) : null) : existingEvent.endDate;
+    if (end && end < start) {
+      return NextResponse.json({ error: "La fin de l'événement précède son début." }, { status: 400 });
+    }
 
     const updatedEvent = await prisma.schoolEvent.update({
       where: { id },
@@ -139,9 +139,13 @@ export const PATCH = createApiHandler(async (request, context) => {
         ...(validatedData.title !== undefined ? { title: validatedData.title } : {}),
         ...(validatedData.description !== undefined ? { description: validatedData.description } : {}),
         ...(validatedData.startDate !== undefined ? { startDate: new Date(validatedData.startDate) } : {}),
-        ...(validatedData.endDate !== undefined ? { endDate: new Date(validatedData.endDate) } : {}),
+        ...(validatedData.endDate !== undefined ? { endDate: validatedData.endDate ? new Date(validatedData.endDate) : null } : {}),
         ...(validatedData.location !== undefined ? { location: validatedData.location } : {}),
         ...(validatedData.type !== undefined ? { type: validatedData.type as EventType } : {}),
+        ...(validatedData.maxParticipants !== undefined ? { maxParticipants: validatedData.maxParticipants } : {}),
+        ...(validatedData.fee !== undefined ? { fee: validatedData.fee } : {}),
+        ...(validatedData.requiresPermission !== undefined ? { requiresPermission: validatedData.requiresPermission } : {}),
+        ...(validatedData.isPublished !== undefined ? { isPublished: validatedData.isPublished } : {}),
       },
     });
 

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
     Upload, CheckCircle2, AlertTriangle, ArrowRight, Loader2, Database,
-    UserPlus, GraduationCap, BookOpen, FileText, ChevronRight, FileSpreadsheet,
+    UserPlus, GraduationCap, BookOpen, FileText, ChevronRight, FileSpreadsheet, CalendarDays,
 } from "lucide-react";
 import { readSpreadsheetRows } from "@/lib/import/read-spreadsheet";
 import { toast } from "@/hooks/use-toast";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { fetcher } from "@/lib/fetcher";
 import {
     applyMapping, suggestMapping, ignoredColumnNotices,
-    STUDENT_FIELDS, TEACHER_FIELDS, CLASS_FIELDS, PARENT_FIELDS,
+    STUDENT_FIELDS, TEACHER_FIELDS, CLASS_FIELDS, PARENT_FIELDS, SCHEDULE_FIELDS,
     type FieldDefinition,
 } from "@/lib/import/mapping-utils";
 import { runValidations, readyCount, type ValidationCheck } from "@/lib/import/validators";
@@ -36,7 +36,6 @@ type ImportErrorEntry = { row?: number; field?: string; message?: string; error?
 
 const IMPORT_TYPES: Array<{
     id: SupportedImportType;
-    previewType: "students" | "teachers" | "classes" | "parents";
     endpoint: string;
     label: string;
     description: string;
@@ -44,7 +43,6 @@ const IMPORT_TYPES: Array<{
 }> = [
     {
         id: "STUDENTS",
-        previewType: "students",
         endpoint: "/api/import/students",
         label: "Élèves",
         description: "Importez votre base d'élèves, leurs classes et matricules.",
@@ -52,7 +50,6 @@ const IMPORT_TYPES: Array<{
     },
     {
         id: "TEACHERS",
-        previewType: "teachers",
         endpoint: "/api/import/teachers",
         label: "Enseignants",
         description: "Annuaires des professeurs et spécialités.",
@@ -60,7 +57,6 @@ const IMPORT_TYPES: Array<{
     },
     {
         id: "CLASSES",
-        previewType: "classes",
         endpoint: "/api/import/classes",
         label: "Classes",
         description: "Créez vos classes avec niveau, capacité et professeur principal.",
@@ -68,11 +64,17 @@ const IMPORT_TYPES: Array<{
     },
     {
         id: "PARENTS",
-        previewType: "parents",
         endpoint: "/api/import/parents",
         label: "Parents",
         description: "Importez les contacts tuteurs et liez-les aux élèves existants.",
         icon: FileText,
+    },
+    {
+        id: "SCHEDULES",
+        endpoint: "/api/import/schedules",
+        label: "Emploi du temps",
+        description: "Les créneaux d'une classe : jour, heures, code de la matière, salle.",
+        icon: CalendarDays,
     },
 ];
 
@@ -81,6 +83,7 @@ const FIELDS_BY_TYPE: Record<SupportedImportType, FieldDefinition[]> = {
     TEACHERS: TEACHER_FIELDS,
     CLASSES: CLASS_FIELDS,
     PARENTS: PARENT_FIELDS,
+    SCHEDULES: SCHEDULE_FIELDS,
 };
 
 const SEVERITY_COLORS = {
@@ -124,11 +127,14 @@ function ImportWizardPage() {
     const targetFieldsByKey = useMemo(() => new Map(targetFields.map((f) => [f.key, f])), [targetFields]);
 
     const { data: classesData, error: loadError, mutate: reloadPage } = useSWR<unknown>(
-        selectedType === "STUDENTS" || selectedType === "CLASSES" ? "/api/classes" : null,
+        selectedType === "STUDENTS" || selectedType === "CLASSES" || selectedType === "SCHEDULES" ? "/api/classes" : null,
         fetcher,
     );
     // N25 : la route renvoie { data, pagination } (la clé `classes` n'existait pas :
     // les noms de classe importés n'étaient jamais vérifiés).
+    // Emploi du temps : l'import vise UNE classe, choisie ici
+    const [scheduleClassId, setScheduleClassId] = useState("");
+    const classOptions = useMemo(() => listFrom<{ id: string; name: string }>(classesData), [classesData]);
     const knownClassNames = useMemo(
         () => listFrom<{ name: string }>(classesData).map((c) => c.name),
         [classesData],
@@ -220,7 +226,7 @@ function ImportWizardPage() {
             const res = await fetch(selectedConfig.endpoint, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ data: mappedRows }),
+                body: JSON.stringify(selectedType === "SCHEDULES" ? { classId: scheduleClassId, data: mappedRows } : { data: mappedRows }),
             });
             const result = await res.json();
             // Import refusé en entier (N46) : rien n'a été écrit, rapport ligne par ligne.
@@ -241,7 +247,7 @@ function ImportWizardPage() {
             }
             if (!res.ok) throw new Error(result?.error || "Erreur lors de l'injection");
             setProgress(100);
-            setImportedCount(Number(result?.created ?? result?.count ?? 0));
+            setImportedCount(Number(result?.created ?? result?.count ?? result?.imported ?? 0));
             setImportErrors(Array.isArray(result?.errors) ? result.errors : []);
             setCredentials(readImportCredentials(result));
             const serverWarnings: string[] = Array.isArray(result?.warnings)
@@ -533,9 +539,23 @@ function ImportWizardPage() {
                                 {IMPORT_TYPE_LABELS[selectedType]} prêts
                                 {toReview > 0 && ` · ${fmtInt(toReview)} nécessitent une vérification manuelle`}
                             </div>
+                            {selectedType === "SCHEDULES" ? (
+                                <label style={{ display: "grid", gap: 4, marginTop: 10, fontSize: 12, color: "var(--eduflow-brand-800)" }}>
+                                    Classe dont c&apos;est l&apos;emploi du temps
+                                    <select
+                                        aria-label="Classe de l'emploi du temps"
+                                        value={scheduleClassId}
+                                        onChange={(e) => setScheduleClassId(e.target.value)}
+                                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                    >
+                                        <option value="">Choisir la classe…</option>
+                                        {classOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                    </select>
+                                </label>
+                            ) : null}
                             <Button
                                 onClick={startImport}
-                                disabled={isProcessing || ready === 0}
+                                disabled={isProcessing || ready === 0 || (selectedType === "SCHEDULES" && !scheduleClassId)}
                                 className="w-full mt-3.5 h-12 gap-3 font-bold tracking-tighter shadow-md"
                                 style={{ background: "var(--gradient-cta)", color: "#fff", border: 0 }}
                             >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { HIGHER_EDUCATION_TRACKS, higherEducationLabel } from "@/lib/benin/higher-education";
 import { OFFICIAL_SERIES, seriesFullLabel } from "@/lib/benin/series";
 import { PageGuard } from "@/components/guard/page-guard";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
@@ -44,7 +45,8 @@ type Orientation = {
     academicYear: { name: string; };
     recommendations: {
         id: string;
-        recommendedSeries: string;
+        recommendedSeries: string | null;
+        higherEducationTrack?: string | null;
         rank: number;
         justification: string;
         isValidated: boolean;
@@ -72,19 +74,7 @@ type BatchResult = {
 // Séries officielles (référentiel unique : src/lib/benin/series.ts)
 const POST_BEPC_SERIES = OFFICIAL_SERIES.map((s) => ({ value: s.code as string, label: seriesFullLabel(s.code) }));
 
-const POST_BAC_OPTIONS = [
-    { value: "UNIV_SCIENCES", label: "FAST: Sciences et Techniques" },
-    { value: "UNIV_MEDECINE", label: "CUMM: Sciences de la Santé" },
-    { value: "UNIV_LETTRES", label: "FLLAC: Lettres et Arts" },
-    { value: "UNIV_FLASH", label: "FLASH: Sciences Humaines" },
-    { value: "UNIV_DROIT", label: "FADESP: Droit et Sciences Politiques" },
-    { value: "UNIV_ECONOMIE", label: "FASEG: Économie et Gestion" },
-    { value: "UNIV_AGRO", label: "FSA: Sciences Agronomiques" },
-    { value: "EPAC", label: "EPAC: École Polytechnique" },
-    { value: "ENS", label: "ENS: École Normale Supérieure" },
-    { value: "ENAM", label: "ENAM: Administration et Magistrature" },
-    { value: "ENEAM", label: "ENEAM: Économie Appliquée et Management" },
-];
+const POST_BAC_OPTIONS = HIGHER_EDUCATION_TRACKS;
 
 export default function OrientationPage() {
     // Garde avant chargement (TD-024) : aucune requête tant que le rôle n'est pas admis.
@@ -297,7 +287,8 @@ function OrientationPageContent() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    recommendedSeries: selectedSeries,
+                    // Post-BAC : filière d'études supérieures, jamais mélangée aux séries du lycée
+                    ...(orientationType === "BAC" ? { higherEducationTrack: selectedSeries } : { recommendedSeries: selectedSeries }),
                     rank: 1,
                     score: 0,
                     justification: justification || "Avis favorable suite aux résultats annuels."
@@ -609,7 +600,7 @@ function OrientationPageContent() {
                                         filteredOrientations.map((item) => {
                                             const st = getStatusDetails(item.status);
                                             const topRec = item.recommendations?.[0];
-                                            const seriesLabel = topRec ? POST_BEPC_SERIES.find(s => s.value === topRec.recommendedSeries)?.label || topRec.recommendedSeries : "";
+                                            const seriesLabel = !topRec ? "" : topRec.higherEducationTrack ? higherEducationLabel(topRec.higherEducationTrack) ?? "" : POST_BEPC_SERIES.find(s => s.value === topRec.recommendedSeries)?.label || topRec.recommendedSeries || "";
 
                                             return (
                                                 <tr key={item.id} className="hover:bg-muted/30 transition-colors group">

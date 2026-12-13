@@ -43,6 +43,16 @@ describe("validations/orientation", () => {
       }
     });
 
+    it("post-BAC : une filière du supérieur s'enregistre seule, jamais avec une série", () => {
+      const { recommendedSeries: _omit, ...noSeries } = base;
+      void _omit;
+      expect(recommendationSchema.safeParse({ ...noSeries, higherEducationTrack: "EPAC" }).success).toBe(true);
+      expect(recommendationSchema.safeParse({ ...noSeries, higherEducationTrack: "UNIV_SCIENCES" }).success).toBe(true);
+      expect(recommendationSchema.safeParse({ ...base, higherEducationTrack: "EPAC" }).success).toBe(false);
+      expect(recommendationSchema.safeParse(noSeries).success).toBe(false);
+      expect(recommendationSchema.safeParse({ ...noSeries, higherEducationTrack: "SERIE_D" as never }).success).toBe(false);
+    });
+
     it("rejects unknown series", () => {
       const r = recommendationSchema.safeParse({ ...base, recommendedSeries: "SERIE_X" as never });
       expect(r.success).toBe(false);

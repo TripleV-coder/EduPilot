@@ -236,3 +236,35 @@ describe("POST /api/orientation/[id]/validate", () => {
     expect((await res.json()).error).toBe("Erreur serveur");
   });
 });
+describe("POST /api/orientation/[id]/recommendations — post-BAC (phase 05)", () => {
+  beforeEach(() => vi.clearAllMocks());
+  const { recommendedSeries: _series, ...COMMON } = VALID_REC_BODY;
+  void _series;
+  const call = (body: unknown) =>
+    POST_RECS(makeRequest("http://localhost/api/orientation/o1/recommendations", { method: "POST", body }), { session: null, params: Promise.resolve({ id: ORIENTATION_ID }) });
+
+  it("Terminale : une filière d'études supérieures est enregistrée, sans série", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.studentOrientation.findFirst).mockResolvedValue(makeOrientation({ classLevel: { code: "TLE" } }));
+    vi.mocked(prisma.orientationRecommendation.create).mockResolvedValue({ id: RECOMMENDATION_ID } as never);
+    const res = await call({ ...COMMON, higherEducationTrack: "EPAC" });
+    expect(res.status).toBe(201);
+    expect(vi.mocked(prisma.orientationRecommendation.create).mock.calls[0][0].data).toMatchObject({ higherEducationTrack: "EPAC", recommendedSeries: null });
+  });
+
+  it("filière du supérieur hors Terminale, ou série du lycée en Terminale : refus 400, rien d'écrit", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.studentOrientation.findFirst).mockResolvedValue(makeOrientation({ classLevel: { code: "3EME" } }));
+    expect((await call({ ...COMMON, higherEducationTrack: "EPAC" })).status).toBe(400);
+    vi.mocked(prisma.studentOrientation.findFirst).mockResolvedValue(makeOrientation({ classLevel: { code: "TLE" } }));
+    expect((await call(VALID_REC_BODY)).status).toBe(400);
+    expect(prisma.orientationRecommendation.create).not.toHaveBeenCalled();
+  });
+
+  it("série ET filière ensemble : refus 400 (jamais de mélange)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.studentOrientation.findFirst).mockResolvedValue(makeOrientation({ classLevel: { code: "TLE" } }));
+    expect((await call({ ...VALID_REC_BODY, higherEducationTrack: "EPAC" })).status).toBe(400);
+    expect(prisma.orientationRecommendation.create).not.toHaveBeenCalled();
+  });
+});

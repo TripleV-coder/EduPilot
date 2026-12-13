@@ -9,7 +9,7 @@ import { checkPeriodPlan } from "@/lib/academic/period-rules";
 
 const periodSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
-  type: z.enum(["TRIMESTER", "SEMESTER", "HYBRID"]),
+  type: z.enum(["TRIMESTER", "SEMESTER"]),
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
   sequence: z.number().int().positive(),

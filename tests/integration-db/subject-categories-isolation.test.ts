@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import prisma from "./owner-db";
-import { DELETE, GET, PATCH } from "@/app/api/subjects/categories/[id]/route";
+import { DELETE, GET, PATCH } from "@/app/api/subject-categories/[id]/route";
 import { actAs, callRoute, createSchool, sessionFor, uniqueCode } from "./helpers";
 
 /**
- * H5 / N3 — `subjects/categories/[id]` ne filtrait que sur `id` : l'admin
- * d'une école lisait (200), modifiait (200, persisté) et désactivait (200)
- * les catégories d'une autre école. Vérifié ici contre une vraie base.
+ * Isolation inter-établissement de `subject-categories/[id]` (route unique après
+ * le retrait du doublon `subjects/categories` en phase 05) : une catégorie
+ * d'école n'est visible et modifiable que par cette école.
  */
 const REFUSED = [403, 404];
 
@@ -27,10 +27,10 @@ beforeAll(async () => {
 });
 
 function pathOf(id: string) {
-  return `/api/subjects/categories/${id}`;
+  return `/api/subject-categories/${id}`;
 }
 
-describe("H5 — isolation inter-établissement de subjects/categories/[id]", () => {
+describe("isolation inter-établissement de subject-categories/[id]", () => {
   it("refuse la lecture d'une catégorie d'une autre école", async () => {
     actAs(sessionFor("SCHOOL_ADMIN", schoolA.id));
     const res = await callRoute(GET, { path: pathOf(categoryOfB.id), params: { id: categoryOfB.id } });
@@ -52,7 +52,7 @@ describe("H5 — isolation inter-établissement de subjects/categories/[id]", ()
     expect(stored.name).toBe(categoryOfB.name);
   });
 
-  it("N3 — refuse la désactivation d'une catégorie d'une autre école", async () => {
+  it("refuse la suppression d'une catégorie d'une autre école", async () => {
     actAs(sessionFor("SCHOOL_ADMIN", schoolA.id));
     const res = await callRoute(DELETE, {
       method: "DELETE",
@@ -62,7 +62,7 @@ describe("H5 — isolation inter-établissement de subjects/categories/[id]", ()
 
     expect(REFUSED).toContain(res.status);
     const stored = await prisma.subjectCategory.findUniqueOrThrow({ where: { id: categoryOfB.id } });
-    expect(stored.isActive).toBe(true);
+    expect(stored).not.toBeNull();
   });
 
   it("laisse l'admin de l'école propriétaire modifier sa catégorie", async () => {
@@ -79,33 +79,25 @@ describe("H5 — isolation inter-établissement de subjects/categories/[id]", ()
     expect(stored.description).toBe("Mise à jour légitime");
   });
 
-  it("laisse un admin d'école lire une catégorie globale", async () => {
+  it("une école ne voit pas une catégorie commune (référentiel global) par cette route", async () => {
     actAs(sessionFor("SCHOOL_ADMIN", schoolA.id));
     const res = await callRoute(GET, { path: pathOf(globalCategory.id), params: { id: globalCategory.id } });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(404);
   });
 
-  it("catégorie globale (référentiel commun) : ni une école ni le super-administrateur ne la modifient par cette route", async () => {
-    actAs(sessionFor("SCHOOL_ADMIN", schoolA.id));
-    const refused = await callRoute(PATCH, {
-      method: "PATCH",
-      path: pathOf(globalCategory.id),
-      params: { id: globalCategory.id },
-      body: { name: "Modifiée par une école" },
-    });
-    expect(REFUSED).toContain(refused.status);
-
+  it("le super-administrateur n'entre pas dans les catégories d'une école", async () => {
     actAs(sessionFor("SUPER_ADMIN", null));
-    const allowed = await callRoute(PATCH, {
+    const res = await callRoute(PATCH, {
       method: "PATCH",
-      path: pathOf(globalCategory.id),
-      params: { id: globalCategory.id },
-      body: { description: "Référentiel commun" },
+      path: pathOf(categoryOfB.id),
+      params: { id: categoryOfB.id },
+      body: { name: "Modifiée par la plateforme" },
     });
-    expect(allowed.status).toBe(403);
-    const stored = await prisma.subjectCategory.findUniqueOrThrow({ where: { id: globalCategory.id } });
-    expect(stored.name).toBe(globalCategory.name);
+
+    expect(res.status).toBe(403);
+    const stored = await prisma.subjectCategory.findUniqueOrThrow({ where: { id: categoryOfB.id } });
+    expect(stored.name).toBe(categoryOfB.name);
   });
 
   it("répond 404 pour une catégorie inexistante", async () => {

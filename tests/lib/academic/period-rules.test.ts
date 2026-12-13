@@ -17,7 +17,6 @@ describe("découpage de l'année", () => {
     expect(checkPeriodsCount("SEMESTER", 2)).toBeNull();
     expect(checkPeriodsCount("SEMESTER", 3)).toMatch(/2 périodes/);
     expect(checkPeriodsCount("TRIMESTER", 4)).toMatch(/3 périodes/);
-    expect(checkPeriodsCount("HYBRID", 4)).toBeNull();
   });
 
   it("accepte un 3e trimestre cohérent", () => {
@@ -43,9 +42,8 @@ describe("découpage de l'année", () => {
 });
 
 describe("defaultPeriodName — même nom chaque année, partout", () => {
-    it("trimestres, semestres, système libre", () => {
+    it("trimestres et semestres (le découpage « hybride » est retiré)", () => {
         expect([1, 2, 3].map((n) => defaultPeriodName("TRIMESTER", n))).toEqual(["Trimestre 1", "Trimestre 2", "Trimestre 3"]);
         expect([1, 2].map((n) => defaultPeriodName("SEMESTER", n))).toEqual(["Semestre 1", "Semestre 2"]);
-        expect(defaultPeriodName("HYBRID", 4)).toBe("Période 4");
     });
 });

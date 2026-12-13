@@ -492,7 +492,7 @@ export function computeStudentAverages(
     };
 }
 
-export type PeriodSystem = "TRIMESTER" | "SEMESTER" | "HYBRID";
+export type PeriodSystem = "TRIMESTER" | "SEMESTER";
 
 export interface AnnualAverages {
     /** Moyennes annuelles par matière (null si une période manque). */

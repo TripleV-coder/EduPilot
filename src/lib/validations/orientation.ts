@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HIGHER_EDUCATION_TRACK_VALUES } from "@/lib/benin/higher-education";
 
 // ============================================
 // STUDENT ORIENTATION
@@ -18,6 +19,7 @@ export type StudentOrientationInput = z.infer<typeof studentOrientationSchema>;
 
 export const recommendationSchema = z.object({
   orientationId: z.string().min(1, "L'orientation est requise"),
+  /** Série du lycée (après le BEPC). Exclusif de `higherEducationTrack`. */
   recommendedSeries: z.enum([
     "SERIE_A1",
     "SERIE_A2",
@@ -42,12 +44,17 @@ export const recommendationSchema = z.object({
     "MIA",
     "FORMATION_PRO",
     "APPRENTISSAGE",
-  ]),
+  ]).optional(),
+  /** Filière d'études supérieures (après le BAC). Exclusif de `recommendedSeries`. */
+  higherEducationTrack: z.enum(HIGHER_EDUCATION_TRACK_VALUES).optional(),
   rank: z.number().int().min(1).default(1),
   score: z.number().min(0).max(100),
   justification: z.string().min(1, "La justification est requise"),
   strengths: z.array(z.string()).default([]),
   warnings: z.array(z.string()).default([]),
+}).refine((d) => Boolean(d.recommendedSeries) !== Boolean(d.higherEducationTrack), {
+  message: "Choisissez soit une série du lycée, soit une filière d'études supérieures (pas les deux).",
+  path: ["recommendedSeries"],
 });
 
 export type RecommendationInput = z.infer<typeof recommendationSchema>;

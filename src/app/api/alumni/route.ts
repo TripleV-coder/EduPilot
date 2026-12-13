@@ -36,8 +36,10 @@ export const GET = createApiHandler(
         const url = new URL(request.url);
         const field = url.searchParams.get("field");
 
+        // Les anciens élèves archivés (« supprimés ») ne figurent plus dans l'annuaire ni dans les comptes
         const where = {
             schoolId,
+            archivedAt: null,
             ...(field && field !== "all" ? { field } : {}),
         };
 
@@ -45,12 +47,12 @@ export const GET = createApiHandler(
             prisma.alumni.findMany({ where, orderBy: [{ graduationYear: "desc" }, { lastName: "asc" }] }),
             prisma.alumni.groupBy({
                 by: ["graduationYear"],
-                where: { schoolId },
+                where: { schoolId, archivedAt: null },
                 _count: { _all: true },
                 orderBy: { graduationYear: "desc" },
             }),
-            prisma.alumni.count({ where: { schoolId, isMentor: true } }),
-            prisma.alumni.count({ where: { schoolId } }),
+            prisma.alumni.count({ where: { schoolId, isMentor: true, archivedAt: null } }),
+            prisma.alumni.count({ where: { schoolId, archivedAt: null } }),
         ]);
 
         const promotions = byPromo.map((p) => ({

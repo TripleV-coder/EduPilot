@@ -18,6 +18,7 @@ import type { Prisma } from "@prisma/client";
 import { enqueueJobs } from "@/lib/jobs/queue";
 import type { NewJob } from "@/lib/jobs/types";
 import { isSmsProviderConfigured, type SMSType } from "@/lib/notifications/sms-service";
+import { isMuted, mutedTopicsByUser, topicForFamilyKind } from "@/lib/notifications/preferences";
 import { whatsAppConfig } from "@/lib/notifications/whatsapp-service";
 import { toInternationalDigits } from "@/lib/notifications/phone";
 import { logger } from "@/lib/utils/logger";
@@ -86,6 +87,14 @@ function smsJob(item: { phone: string; message: string; kind: SMSType; schoolId:
 export async function queueFamilyMessages(items: FamilyMessage[], type = "TRANSACTIONAL"): Promise<FamilyQueueResult> {
     const result: FamilyQueueResult = { whatsapp: 0, sms: 0, skipped: 0 };
     if (items.length === 0) return result;
+    // Thème coupé par le destinataire (compte connu) : ni WhatsApp ni SMS. Jamais pour un message à secret.
+    const muted = await mutedTopicsByUser(items.map((i) => i.userId ?? "").filter(Boolean));
+    if (muted.size > 0) {
+        const kept = items.filter((i) => i.sensitive || !isMuted(muted, i.userId, "FAMILY", topicForFamilyKind(i.kind)));
+        result.skipped += items.length - kept.length;
+        items = kept;
+        if (items.length === 0) return result;
+    }
     const smsConfigured = isSmsProviderConfigured();
 
     const jobs: NewJob[] = [];

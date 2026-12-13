@@ -96,7 +96,6 @@ export async function seedCleanup(): Promise<void> {
     await prisma.dataConsent.deleteMany();
     // Orientation
     await prisma.orientationRecommendation.deleteMany();
-    await prisma.subjectGroupAnalysis.deleteMany();
     await prisma.studentOrientation.deleteMany();
     // Core
     await prisma.auditLog.deleteMany();

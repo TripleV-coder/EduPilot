@@ -11,6 +11,8 @@ export interface PushItem {
     link: string | null;
     /** Absent pour une insertion groupée (createMany). */
     notificationId: string | null;
+    /** Type de la notification (thème coupable par la personne, lib/notifications/preferences). */
+    type?: string | null;
 }
 
 export interface PushMessage {
@@ -51,8 +53,8 @@ export function buildPushMessage(items: readonly PushItem[]): PushMessage | null
     };
 }
 
-type NotificationData = { userId?: unknown; user?: { connect?: { id?: unknown } }; title?: unknown; message?: unknown; link?: unknown };
-type NotificationRow = { id?: unknown; userId?: unknown; title?: unknown; message?: unknown; link?: unknown };
+type NotificationData = { userId?: unknown; user?: { connect?: { id?: unknown } }; title?: unknown; message?: unknown; link?: unknown; type?: unknown };
+type NotificationRow = { id?: unknown; userId?: unknown; title?: unknown; message?: unknown; link?: unknown; type?: unknown };
 
 function toItem(data: NotificationData, row?: NotificationRow): PushItem | null {
     const userId = typeof data.userId === "string" ? data.userId : typeof data.user?.connect?.id === "string" ? data.user.connect.id : row?.userId;
@@ -60,7 +62,8 @@ function toItem(data: NotificationData, row?: NotificationRow): PushItem | null 
     const body = typeof data.message === "string" ? data.message : row?.message;
     if (typeof userId !== "string" || typeof title !== "string" || typeof body !== "string") return null;
     const link = typeof data.link === "string" ? data.link : typeof row?.link === "string" ? row.link : null;
-    return { userId, title, body, link, notificationId: typeof row?.id === "string" ? row.id : null };
+    const type = typeof data.type === "string" ? data.type : typeof row?.type === "string" ? row.type : null;
+    return { userId, title, body, link, notificationId: typeof row?.id === "string" ? row.id : null, type };
 }
 
 /** Notifications créées par une opération Prisma (create, createMany, createManyAndReturn). */

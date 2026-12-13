@@ -8,6 +8,7 @@
  */
 import { useMemo, useState } from "react";
 import useSWR from "swr";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 
 import { fetcher } from "@/lib/fetcher";
@@ -86,6 +87,11 @@ export default function GradeCorrectionsPage() {
                     title="Réclamations de notes"
                     description="Après le conseil de classe, les notes sont figées. Une correction décidée en personne (copie revue avec l'enseignant et le directeur des études) s'enregistre ici, puis le directeur des études la valide."
                     breadcrumbs={[{ label: "Notes", href: "/dashboard/grades" }, { label: "Réclamations" }]}
+                    actions={
+                        <Link href="/dashboard/grades/history">
+                            <Button variant="secondary" size="sm">Historique des notes</Button>
+                        </Link>
+                    }
                 />
 
                 {isTeacher ? <ProposalForm onCreated={() => void mutate()} /> : null}

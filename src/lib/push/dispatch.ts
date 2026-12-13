@@ -4,6 +4,7 @@ import { onRecordsCreated, type RecordsCreatedEvent } from "@/lib/db/write-event
 import { enqueueJobs } from "@/lib/jobs/queue";
 import { logger } from "@/lib/utils/logger";
 import { pushConfig } from "./config";
+import { isMuted, mutedTopicsByUser, topicForNotificationType } from "@/lib/notifications/preferences";
 import { itemsFromNotificationWrite, type PushItem } from "./message";
 
 /**
@@ -36,7 +37,9 @@ export async function queuePushForItems(items: readonly PushItem[], delayed: boo
                 })
             ).map((s) => s.userId),
         );
-        const targeted = items.filter((item) => subscribed.has(item.userId));
+        // Thème coupé par la personne pour le push : la notification reste dans le centre, sans push
+        const muted = await mutedTopicsByUser([...subscribed]);
+        const targeted = items.filter((item) => subscribed.has(item.userId) && !isMuted(muted, item.userId, "PUSH", topicForNotificationType(item.type)));
         if (targeted.length === 0) return 0;
         const runAt = delayed ? new Date(Date.now() + IN_TRANSACTION_DELAY_MS) : undefined;
         const jobs = [];

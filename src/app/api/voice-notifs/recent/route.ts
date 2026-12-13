@@ -23,11 +23,6 @@ export const GET = createApiHandler(
                 where: { schoolId },
                 orderBy: { createdAt: "desc" },
                 take: 10,
-                include: {
-                    translations: {
-                        select: { lang: true, audioUrl: true },
-                    },
-                },
             }),
             prisma.voiceCampaign.count({
                 where: {
@@ -81,7 +76,7 @@ export const GET = createApiHandler(
                     listenedCount: c.listenedCount,
                     dispatchedAt: c.dispatchedAt?.toISOString() ?? null,
                     createdAt: c.createdAt.toISOString(),
-                    languages: c.translations.map((t) => t.lang),
+                    languages: [c.lang.toLowerCase()],
                 })),
             },
             {

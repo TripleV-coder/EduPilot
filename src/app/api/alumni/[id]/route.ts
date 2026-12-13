@@ -22,7 +22,8 @@ const patchSchema = z.object({
 
 async function loadScoped(id: string, schoolId: string) {
     const alumni = await prisma.alumni.findUnique({ where: { id } });
-    if (!alumni || alumni.schoolId !== schoolId) return null;
+    // Archivé : comme supprimé pour l'annuaire (ni modification, ni second archivage)
+    if (!alumni || alumni.schoolId !== schoolId || alumni.archivedAt) return null;
     return alumni;
 }
 
@@ -64,17 +65,18 @@ export const DELETE = createApiHandler(
         const existing = await loadScoped(id, schoolId);
         if (!existing) return NextResponse.json({ error: "Ancien élève introuvable" }, { status: 404 });
 
-        await prisma.alumni.delete({ where: { id } });
+        // Suppression prudente (DECISIONS §2) : archivé, jamais effacé
+        await prisma.alumni.update({ where: { id }, data: { archivedAt: new Date() } });
         await prisma.auditLog.create({
             data: {
                 userId: context.session.user.id,
                 schoolId,
-                action: "DELETE",
+                action: "ARCHIVE",
                 entity: "Alumni",
                 entityId: id,
             },
         });
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, archived: true });
     },
     {
         allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"],

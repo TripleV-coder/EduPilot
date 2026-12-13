@@ -80,7 +80,7 @@ describe("contenu des notifications push", () => {
 
     it("extrait les notifications d'une création unitaire ou groupée", () => {
         expect(itemsFromNotificationWrite("create", { data: { userId: "u1", title: "T", message: "M", link: "/x" } }, { id: "n9" })).toEqual([
-            { userId: "u1", title: "T", body: "M", link: "/x", notificationId: "n9" },
+            { userId: "u1", title: "T", body: "M", link: "/x", notificationId: "n9", type: null },
         ]);
         // relation « user: { connect } » plutôt que userId
         expect(itemsFromNotificationWrite("create", { data: { user: { connect: { id: "u2" } }, title: "T", message: "M" } }, { id: "n1" })[0].userId).toBe("u2");

@@ -169,6 +169,15 @@ export const DELETE = createApiHandler(
       }
     }
 
+    // Suppression prudente (DECISIONS §2) : jamais un module dont des élèves ont déjà suivi une leçon
+    const followed = await prisma.lessonCompletion.count({ where: { lesson: { moduleId: id } } });
+    if (followed > 0) {
+      return NextResponse.json(
+        { error: `Ce module ne peut pas être supprimé : ${followed} leçon(s) déjà suivie(s) par des élèves. Renommez-le plutôt.`, code: "MODULE_HAS_PROGRESS" },
+        { status: 409 }
+      );
+    }
+
     await prisma.courseModule.delete({
       where: { id: id },
     });
