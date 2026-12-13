@@ -6,6 +6,8 @@ import { sendVoiceCall } from "@/lib/notifications/voice-service";
 import { deliverPushItems } from "@/lib/push/deliver";
 import prisma from "@/lib/prisma";
 import { CIRCUITS, getCircuitBreaker } from "@/lib/resilience/circuit-breaker";
+import { issueEmecefInvoice } from "@/lib/finance/emecef/service";
+import { deliverLoginCode } from "@/lib/auth/phone-login-delivery";
 import { PermanentJobError } from "./queue";
 import type { JobHandlers } from "./types";
 
@@ -45,11 +47,14 @@ export const JOB_HANDLERS: JobHandlers = {
         const reason = result.error ?? "WhatsApp non envoyé";
         if (result.permanent) {
             // Refus définitif (numéro, modèle, configuration) : SMS de secours s'il est permis
-            await markFailedAndFallback(payload.logId, reason);
+            await markFailedAndFallback(payload.logId, reason, payload.text);
             return;
         }
         await prisma.communicationLog.update({ where: { id: payload.logId }, data: { status: "RETRYING", error: reason } });
         throw new Error(reason);
+    },
+    "login-code.send": async (payload) => {
+        await deliverLoginCode(payload.loginCodeId);
     },
     "voice.send": async (payload) => {
         const result = await sendVoiceCall({
@@ -70,5 +75,12 @@ export const JOB_HANDLERS: JobHandlers = {
     "push.send": async (payload) => {
         // Meilleur effort : les échecs d'appareil sont gérés abonnement par abonnement
         await deliverPushItems(payload.items);
+    },
+    "emecef.issue": async (payload) => {
+        const outcome = await issueEmecefInvoice(payload.invoiceId);
+        // DGI injoignable ou facture d'origine pas encore confirmée : nouvel essai avec attente croissante
+        if (outcome.status === "retry") throw new Error(outcome.reason);
+        // Jeton refusé ou raccordement inactif : inutile d'insister, la comptabilité le voit sur la facture
+        if (outcome.status === "blocked" && outcome.reason !== "rejected") throw new PermanentJobError(outcome.message);
     },
 };

@@ -14,7 +14,8 @@ import { randomId } from "@/lib/utils/random-id";
 import { EXPECTED_CURRENCY, getFeeBalance, lockStudentFee, startedAttemptConflict } from "@/lib/finance/online-payments";
 import { INIT_UNCERTAIN_NOTE, ProviderInitError } from "@/lib/finance/providers/init-error";
 import { appendNote } from "@/lib/finance/helpers";
-import { currentPlanInstallments, intentAmount, isFeeApplicableToStudent } from "@/lib/finance/family-finance";
+import { currentPlanInstallments, intentAmount, intentForInstallment, isFeeApplicableToStudent } from "@/lib/finance/family-finance";
+import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
 
 const initiateSchema = z.object({
     // FCFA entiers, strictement positifs (avant : NaN et centimes passaient).
@@ -26,6 +27,8 @@ const initiateSchema = z.object({
      * est recalculé par le serveur sous verrou, jamais lu dans la requête.
      */
     mode: z.enum(["AMOUNT", "NEXT_INSTALLMENT", "FULL_BALANCE"]).default("AMOUNT"),
+    /** Échéance ciblée (si l'école autorise parentMayPickInstallment, ou = prochaine). */
+    installmentId: z.string().optional(),
     // Seul le franc CFA est accepté : un autre code est refusé, jamais converti
     currency: z.literal(EXPECTED_CURRENCY).optional(),
     feeId: z.string(),
@@ -67,8 +70,8 @@ export const POST = createApiHandler(
                 return NextResponse.json({ error: "Données de requête invalides", details: parsed.error.format() }, { status: 400 });
             }
 
-            const { amount: requestedAmount, mode, feeId, studentId, provider, payerPhone } = parsed.data;
-            if (mode === "AMOUNT" && requestedAmount === undefined) {
+            const { amount: requestedAmount, mode, feeId, studentId, provider, payerPhone, installmentId } = parsed.data;
+            if (mode === "AMOUNT" && !installmentId && requestedAmount === undefined) {
                 return NextResponse.json({ error: "Montant requis", code: "AMOUNT_REQUIRED" }, { status: 400 });
             }
             const resolvedProvider = resolveProvider(provider);
@@ -161,7 +164,15 @@ export const POST = createApiHandler(
 
                 // Intention calculée : montant relu sous le verrou, au moment de l'essai
                 let amount: number;
-                if (mode === "AMOUNT") {
+                if (installmentId) {
+                    const current = await getFeeBalance(tx, studentId, feeId);
+                    if (!current) return { kind: "refused" as const, balance: null, amount: 0 };
+                    const plan = await currentPlanInstallments(tx, studentId, feeId);
+                    const allowPick = (await getSchoolParameters(fee.schoolId)).finance.parentMayPickInstallment === 1;
+                    const intent = intentForInstallment(installmentId, current, plan?.installmentPayments ?? null, allowPick);
+                    if ("error" in intent) return { kind: "intent" as const, error: intent.error, balance: current };
+                    amount = intent.amount;
+                } else if (mode === "AMOUNT") {
                     amount = requestedAmount!;
                 } else {
                     const current = await getFeeBalance(tx, studentId, feeId);

@@ -6,6 +6,7 @@ import { Banknote, Loader2 } from "lucide-react";
 
 import { fetcher } from "@/lib/fetcher";
 import { Card, CardContent } from "@/components/ui/card";
+import { PaymentPlanDialog } from "@/components/students/payment-plan-dialog";
 
 type Balance = {
   feeId: string;
@@ -26,7 +27,7 @@ const money = (n: number) => `${FCFA.format(Math.round(n))} FCFA`;
  * non disponible ». Réservé à la direction et au comptable.
  */
 export function StudentFinanceTab({ studentId }: { studentId: string }) {
-  const { data, error, isLoading } = useSWR<{ balances: Balance[] }>(
+  const { data, error, isLoading, mutate } = useSWR<{ balances: Balance[] }>(
     `/api/students/${encodeURIComponent(studentId)}/balances`,
     fetcher,
   );
@@ -82,7 +83,7 @@ export function StudentFinanceTab({ studentId }: { studentId: string }) {
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border/60">
-        <table className="w-full min-w-[520px] text-[13px]">
+        <table className="w-full min-w-[620px] text-[13px]">
           <caption className="sr-only">Situation par frais</caption>
           <thead className="bg-muted/30 text-left text-xs font-bold text-muted-foreground">
             <tr>
@@ -91,6 +92,7 @@ export function StudentFinanceTab({ studentId }: { studentId: string }) {
               <th scope="col" className="px-3 py-2 text-right">Encaissé</th>
               <th scope="col" className="px-3 py-2 text-right">En attente</th>
               <th scope="col" className="px-3 py-2 text-right">Reste</th>
+              <th scope="col" className="px-3 py-2"><span className="sr-only">Échéancier</span></th>
             </tr>
           </thead>
           <tbody>
@@ -102,6 +104,17 @@ export function StudentFinanceTab({ studentId }: { studentId: string }) {
                 <td className="px-3 py-2 text-right tabular-nums">{b.pending > 0 ? money(b.pending) : "—"}</td>
                 <td className={`px-3 py-2 text-right font-semibold tabular-nums ${b.remaining > 0 ? "text-destructive" : ""}`}>
                   {money(b.remaining)}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  {b.remaining > 0 ? (
+                    <PaymentPlanDialog
+                      studentId={studentId}
+                      feeId={b.feeId}
+                      feeName={b.feeName}
+                      billed={b.billed}
+                      onCreated={() => void mutate()}
+                    />
+                  ) : null}
                 </td>
               </tr>
             ))}

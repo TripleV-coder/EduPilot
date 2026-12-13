@@ -155,7 +155,7 @@ Chaque constat porte sa gravité, sa probabilité, sa preuve, son coût de corre
 
 - **DEF-014** : `sharp` / `source-map-js`, sans correctif amont.
 - **DEF-015** : test de seuil sous couverture.
-- **DEF-018** : version de formule non tracée sur les moyennes stockées.
+- ~~**DEF-018** : version de formule non tracée sur les moyennes stockées.~~ ✅ Corrigé le 2026-12-06 : empreinte `formulaVersion` sur student_analytics, subject_performances et grade_history.
 - **DEF-020** : taux de présence calculé sur un seul relevé.
 - **IND-002** : recalcul d'arrière-plan non durable.
 - **Escalade latente** en cumul de rôles STAFF + TEACHER.

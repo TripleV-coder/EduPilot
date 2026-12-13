@@ -10,8 +10,11 @@
  *
  * Règle : seules les ressources statiques publiques sont mises en cache.
  * API, pages, RSC, images optimisées et requêtes vers d'autres origines
- * passent toujours par le réseau. Aucune consultation hors ligne de données
- * scolaires (décision Q-PERF-02 en attente).
+ * passent toujours par le réseau. Le service worker ne garde donc aucune
+ * donnée scolaire. La consultation hors ligne étendue (emploi du temps, notes,
+ * devoirs, paiements, bulletins) n'utilise PAS ce cache : elle passe par un
+ * coffre IndexedDB chiffré, géré côté application (`src/lib/offline/`), limité
+ * à une liste blanche, par utilisateur, et effacé à la déconnexion.
  */
 import { NetworkOnly, type RuntimeCaching } from "serwist";
 

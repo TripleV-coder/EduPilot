@@ -104,7 +104,7 @@ Décisions prises entre le 1ᵉʳ et le 3 octobre 2026.
 | Coefficients officiels | La grille par matière, par niveau et par série, à saisir par l'école |
 | Intitulés des classes et séries | La liste exacte utilisée par l'établissement |
 | Seuil du CEP | À confirmer par l'établissement (10 par défaut) |
-| Paie | Taux légaux des cotisations et de l'impôt sur salaire ; congés en jours calendaires ou ouvrés |
-| Reçus | Numérotation continue des reçus (0001, 0002…) |
+| Paie | ✅ Décidée le 2026-12-03 et codée le 2026-12-06 (calcul béninois, taux réglables). Reste : **confirmation des taux par un comptable** ; congés en jours calendaires ou ouvrés |
+| Reçus | ✅ Décidée le 2026-12-03, en place le 2026-12-06 (`2026-2027/000123`, série AV pour les remboursements) |
 | Absences et distinctions (H2) | Les absences non justifiées doivent-elles peser sur les distinctions du conseil ? |
 | Orientation post-BAC | Faut-il gérer les choix d'études supérieures (FAST, EPAC…) dans l'application ? |

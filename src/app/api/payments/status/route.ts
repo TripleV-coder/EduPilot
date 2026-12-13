@@ -5,6 +5,7 @@ import { canAccessSchool } from "@/lib/api/tenant-isolation";
 import { getOwnStudentIds } from "@/lib/auth/family-scope";
 import { roleSatisfies } from "@/lib/rbac/permissions";
 import { publicPaymentStatus } from "@/lib/finance/family-finance";
+import { aggregatePublicStatuses } from "@/lib/finance/payment-batch";
 
 /**
  * GET /api/payments/status?ref=… — statut d'un paiement en ligne, lu en base
@@ -39,20 +40,55 @@ export const GET = createApiHandler(async (request, { session }) => {
             student: { select: { schoolId: true } },
         },
     });
-    if (!payment) return notFound();
-
     const role = session.user.role;
     const ownIds = await getOwnStudentIds(role, session.user.id);
-    const allowed = ownIds
-        ? ownIds.includes(payment.studentId)
-        : role === "SUPER_ADMIN" || (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, payment.student.schoolId));
-    if (!allowed) return notFound();
+    if (payment) {
+        const allowed = ownIds
+            ? ownIds.includes(payment.studentId)
+            : role === "SUPER_ADMIN" || (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, payment.student.schoolId));
+        if (!allowed) return notFound();
+        return NextResponse.json({
+            reference,
+            status: publicPaymentStatus(payment.status, payment.notes),
+            amount: Math.round(Number(payment.amount)),
+            feeName: payment.fee.name,
+            paidAt: payment.status === "VERIFIED" || payment.status === "RECONCILED" ? payment.paidAt : null,
+            children: 1,
+        });
+    }
 
+    const lines = await prisma.payment.findMany({
+        where: { batchReference: reference, deletedAt: null, refundOfId: null },
+        select: {
+            studentId: true,
+            amount: true,
+            status: true,
+            notes: true,
+            paidAt: true,
+            student: { select: { schoolId: true } },
+        },
+        orderBy: { createdAt: "asc" },
+        take: 80,
+    });
+    if (lines.length === 0) return notFound();
+    const schoolIds = new Set(lines.map((line) => line.student.schoolId));
+    if (schoolIds.size !== 1) return notFound();
+    const schoolId = [...schoolIds][0];
+    const allowed = ownIds
+        ? lines.every((line) => ownIds.includes(line.studentId))
+        : role === "SUPER_ADMIN" || (roleSatisfies(role, [...STAFF_ROLES]) && canAccessSchool(session, schoolId));
+    if (!allowed) return notFound();
+    const status = aggregatePublicStatuses(lines.map((line) => publicPaymentStatus(line.status, line.notes)));
+    const children = new Set(lines.map((line) => line.studentId)).size;
+    const paidAt = status === "CONFIRMED"
+        ? lines.reduce<Date | null>((latest, line) => (!line.paidAt || (latest && line.paidAt <= latest) ? latest : line.paidAt), null)
+        : null;
     return NextResponse.json({
         reference,
-        status: publicPaymentStatus(payment.status, payment.notes),
-        amount: Math.round(Number(payment.amount)),
-        feeName: payment.fee.name,
-        paidAt: payment.status === "VERIFIED" || payment.status === "RECONCILED" ? payment.paidAt : null,
+        status,
+        amount: lines.reduce((sum, line) => sum + Math.round(Number(line.amount)), 0),
+        feeName: `Frais scolaires (${children} enfants)`,
+        paidAt,
+        children,
     });
 });

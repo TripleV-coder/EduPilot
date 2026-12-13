@@ -3,8 +3,6 @@ name: PR Validation
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
-  pull_request_target:
-    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   pull-requests: write
@@ -35,6 +33,9 @@ jobs:
             revert
             style
           requireScope: false
+          # Les PR Dependabot (« Bump … ») portent le label dependencies.
+          ignoreLabels: |
+            dependencies
           subjectPattern: ^(?![A-Z]).+$
           subjectPatternError: |
             The subject "{subject}" must start with a lowercase character.

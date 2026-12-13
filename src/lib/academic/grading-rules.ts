@@ -108,6 +108,11 @@ export function mentionFor(average: number | null, scale: MentionScale = DEFAULT
 
 // ─────────────────────────── Ensemble des règles ───────────────────────────
 
+const exclusionThresholdsSchema = z.object({
+    college: z.number().min(0).max(20).nullable(),
+    lycee: z.number().min(0).max(20).nullable(),
+});
+
 export const gradingSettingsSchema = z.object({
     calculation: calculationRulesSchema,
     mentions: mentionScaleSchema,
@@ -129,9 +134,22 @@ export const gradingSettingsSchema = z.object({
     studentAdjustments: z.boolean(),
     /** Critères d'orientation (disciplines indispensables, d'appoint, moyenne conseillée par série). */
     orientation: seriesProfilesSchema,
+    /**
+     * Seuil bas de fin d'année par cycle (arrêté 012/MESTFP du 7 février 2020) :
+     * sous ce seuil, l'écran de passage signale « exclusion proposée » ; la
+     * décision reste au conseil. null = aucun signalement pour ce cycle.
+     */
+    exclusionThresholds: exclusionThresholdsSchema,
 });
 
 export type GradingSettings = z.infer<typeof gradingSettingsSchema>;
+
+/** Seuil d'exclusion proposé pour un cycle (collège / lycée), null sinon (primaire, réglage vide). */
+export function exclusionThresholdFor(settings: Pick<GradingSettings, "exclusionThresholds">, level: string | null | undefined): number | null {
+    if (level === "SECONDARY_COLLEGE") return settings.exclusionThresholds.college;
+    if (level === "SECONDARY_LYCEE") return settings.exclusionThresholds.lycee;
+    return null;
+}
 
 export const DEFAULT_GRADING_SETTINGS: GradingSettings = {
     calculation: DEFAULT_CALCULATION_RULES,
@@ -145,6 +163,8 @@ export const DEFAULT_GRADING_SETTINGS: GradingSettings = {
     teacherFormulas: true,
     studentAdjustments: true,
     orientation: DEFAULT_SERIES_PROFILES,
+    // Défauts relevés dans la presse (arrêté 012/MESTFP, 2020) : à confirmer par l'école.
+    exclusionThresholds: { college: 6.5, lycee: 7.5 },
 };
 
 /**
@@ -171,6 +191,7 @@ export function resolveGradingSettings(stored: unknown): GradingSettings {
         teacherFormulas: pick(z.boolean(), raw.teacherFormulas, DEFAULT_GRADING_SETTINGS.teacherFormulas),
         studentAdjustments: pick(z.boolean(), raw.studentAdjustments, DEFAULT_GRADING_SETTINGS.studentAdjustments),
         orientation: pick(seriesProfilesSchema, raw.orientation, DEFAULT_SERIES_PROFILES),
+        exclusionThresholds: pick(exclusionThresholdsSchema, raw.exclusionThresholds, DEFAULT_GRADING_SETTINGS.exclusionThresholds),
     };
 }
 

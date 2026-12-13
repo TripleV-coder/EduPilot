@@ -22,6 +22,7 @@ type PaymentStatus = {
     amount: number;
     feeName: string;
     paidAt: string | null;
+    children?: number;
 };
 
 const MESSAGES: Record<PaymentStatus["status"], { title: string; text: string }> = {
@@ -68,18 +69,24 @@ function PaymentReturn() {
     if (!data) return <p role="status">Vérification du paiement…</p>;
 
     const message = MESSAGES[data.status];
+    const several = (data.children ?? 1) > 1;
     return (
         <div role="status" aria-live="polite" className="space-y-2">
             <h2 className="text-lg font-semibold">{message.title}</h2>
-            <p>{message.text}</p>
+            <p>
+                {several && data.status === "CONFIRMED"
+                    ? "Le fournisseur a confirmé votre paiement. Chaque part est enregistrée pour l'enfant concerné. L'argent est sur le compte de l'établissement."
+                    : message.text}
+            </p>
             <p className="text-sm text-muted-foreground">
                 {data.feeName} · {formatFcfa(data.amount)} · référence {data.reference}
             </p>
             {exhausted && (data.status === "PENDING" || data.status === "UNDER_REVIEW") ? (
                 <div className="space-y-2">
                     <p className="text-sm">
-                        Toujours aucune confirmation. Vous pouvez fermer cette page : le paiement reste suivi et apparaîtra
-                        dans l&apos;historique de votre enfant dès qu&apos;il sera confirmé.
+                        {several
+                            ? "Toujours aucune confirmation. Vous pouvez fermer cette page : chaque part reste suivie et apparaîtra dans l'historique de l'enfant concerné dès qu'elle sera confirmée."
+                            : "Toujours aucune confirmation. Vous pouvez fermer cette page : le paiement reste suivi et apparaîtra dans l'historique de votre enfant dès qu'il sera confirmé."}
                     </p>
                     <button type="button" className="underline" onClick={checkAgain} disabled={isValidating}>
                         {isValidating ? "Vérification…" : "Vérifier à nouveau"}

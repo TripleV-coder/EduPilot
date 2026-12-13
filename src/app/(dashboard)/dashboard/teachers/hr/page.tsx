@@ -214,7 +214,7 @@ function TeachersHRPageContent() {
                 <div
                     style={{
                         display: "grid",
-                        gridTemplateColumns: "repeat(5, 1fr)",
+                        gridTemplateColumns: "repeat(4, 1fr)",
                         gap: 12,
                     }}
                     className="kpi-grid"
@@ -244,13 +244,6 @@ function TeachersHRPageContent() {
                         variant={
                             partitioned.inactive.length > 0 ? "warning" : "neutral"
                         }
-                    />
-                    <MetricCard
-                        label="Paie · ce mois"
-                        value="—"
-                        unit="M FCFA"
-                        icon="money"
-                        variant="neutral"
                     />
                 </div>
 
@@ -518,91 +511,31 @@ function TeachersHRPageContent() {
 
                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                             <Card>
-                                <SubLabel>Demandes de congé · à valider</SubLabel>
+                                <SubLabel>Congés et paie du personnel</SubLabel>
                                 <div
                                     style={{
                                         marginTop: 8,
                                         fontSize: 12,
-                                        color: "var(--eduflow-text-tertiary)",
+                                        color: "var(--eduflow-text-secondary)",
                                         lineHeight: 1.6,
                                     }}
                                 >
-                                    Module en préparation · le modèle <code>LeaveRequest</code>{" "}
-                                    + workflow validation seront branchés ici. Pour l'instant,
-                                    aucune demande ne peut être enregistrée.
+                                    Les demandes de congé se valident et les fiches de paie se
+                                    calculent dans les pages dédiées.
                                 </div>
-                            </Card>
-
-                            <Card>
-                                <SubLabel>Paie · ce mois</SubLabel>
-                                <div
-                                    className="eduflow-display tabular"
-                                    style={{
-                                        fontSize: 32,
-                                        fontWeight: 800,
-                                        color: "var(--brand-700)",
-                                        marginTop: 6,
-                                        fontVariantNumeric: "tabular-nums",
-                                    }}
-                                >
-                                    —{" "}
-                                    <span
-                                        style={{
-                                            fontSize: 13,
-                                            color: "var(--eduflow-text-tertiary)",
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        M FCFA
-                                    </span>
-                                </div>
-                                <div
-                                    style={{
-                                        fontSize: 12,
-                                        color: "var(--eduflow-text-secondary)",
-                                        marginTop: 4,
-                                    }}
-                                >
-                                    Calcul à brancher · grille salariale + heures contractuelles
-                                    + bonus / pénalités à modéliser.
-                                </div>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    style={{ width: "100%", marginTop: 12 }}
-                                    icon="download"
-                                    disabled
-                                >
-                                    Télécharger toutes les fiches
-                                </Button>
-                            </Card>
-
-                            <Card
-                                style={{
-                                    background: "var(--brand-50)",
-                                    border: "1px solid var(--brand-200)",
-                                }}
-                            >
-                                <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                                    <Icon
-                                        name="sparkle"
-                                        size={16}
-                                        color="var(--brand-700)"
-                                        style={{ marginTop: 2 }}
-                                    />
-                                    <div
-                                        style={{
-                                            fontSize: 12,
-                                            color: "var(--brand-800)",
-                                            lineHeight: 1.55,
-                                        }}
-                                    >
-                                        Cette vue HR consolide les profils existants. Le suivi temps réel
-                                        de présence enseignants, gestion des congés, et calcul paie
-                                        seront ajoutés lorsque les modèles correspondants
-                                        (<code>LeaveRequest</code>, <code>PayrollPeriod</code>) seront
-                                        en place.
-                                    </div>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+                                    <Link href="/dashboard/staff/leaves" style={{ textDecoration: "none" }}>
+                                        <Button variant="secondary" size="sm" style={{ width: "100%" }} icon="calendar">
+                                            Demandes de congé
+                                        </Button>
+                                    </Link>
+                                    {canOpenPayroll ? (
+                                        <Link href="/dashboard/staff/payroll" style={{ textDecoration: "none" }}>
+                                            <Button variant="secondary" size="sm" style={{ width: "100%" }} icon="money">
+                                                Paie du mois
+                                            </Button>
+                                        </Link>
+                                    ) : null}
                                 </div>
                             </Card>
                         </div>

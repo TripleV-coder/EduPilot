@@ -82,6 +82,9 @@ export const GET = createApiHandler(
           email: true,
           phone: true,
           isActive: true,
+          subscriptionStatus: true,
+          trialEndsAt: true,
+          subscriptionPeriodEndsAt: true,
           createdAt: true,
           updatedAt: true,
           _count: {

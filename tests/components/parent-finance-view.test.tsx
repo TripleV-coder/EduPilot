@@ -39,8 +39,8 @@ const detail = (id: string, online = true, fees = [fee()]) => ({
     totals: { billed: 90000, settled: 10000, reserved: 0, remaining: 80000, available: 80000 },
     fees,
     payments: [
-        { id: "p1", reference: "PAY-1", feeName: "Scolarité", amount: 10000, status: "CONFIRMED", method: "CASH", online: false, date: "2026-09-01T00:00:00.000Z", paidAt: "2026-09-01T00:00:00.000Z", receiptAvailable: true },
-        { id: "p2", reference: "PAY-2", feeName: "Scolarité", amount: 5000, status: "PENDING", method: "MOBILE_MONEY_MTN", online: true, date: "2026-09-02T00:00:00.000Z", paidAt: null, receiptAvailable: false },
+        { id: "p1", reference: "PAY-1", receiptNumber: "2026-2027/000123", feeName: "Scolarité", amount: 10000, status: "CONFIRMED", method: "CASH", online: false, date: "2026-09-01T00:00:00.000Z", paidAt: "2026-09-01T00:00:00.000Z", receiptAvailable: true },
+        { id: "p2", reference: "PAY-2", receiptNumber: null, feeName: "Scolarité", amount: 5000, status: "PENDING", method: "MOBILE_MONEY_MTN", online: true, date: "2026-09-02T00:00:00.000Z", paidAt: null, receiptAvailable: false },
     ],
     online: { available: online, message: online ? "Paiement en ligne disponible." : "Le paiement en ligne n'est pas disponible pour cet établissement." },
 });
@@ -84,6 +84,9 @@ describe("ParentFinanceView", () => {
         expect(screen.queryByRole("region", { name: "Choisissez un enfant" })).not.toBeInTheDocument();
         const history = screen.getByRole("region", { name: "Historique des paiements" });
         expect(within(history).getAllByRole("button", { name: "Reçu" })).toHaveLength(1);
+        // Numéro continu du reçu affiché pour le paiement validé, aucun pour l'attente.
+        expect(within(history).getByText(/reçu N° 2026-2027\/000123/)).toBeInTheDocument();
+        expect(within(history).getAllByText(/reçu N°/)).toHaveLength(1);
         expect(within(history).getByText("En attente de confirmation")).toBeInTheDocument();
         expect(within(history).getByRole("link", { name: "Suivre" })).toHaveAttribute("href", "/dashboard/finance/retour-paiement?ref=PAY-2");
     });

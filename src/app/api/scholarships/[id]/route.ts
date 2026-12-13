@@ -22,6 +22,17 @@ async function reportOverpayments(
   }
 }
 
+async function readReason(request: Request): Promise<string> {
+  const fromQuery = new URL(request.url).searchParams.get("reason");
+  if (fromQuery) return fromQuery;
+  try {
+    const body = (await request.json()) as { reason?: unknown };
+    return typeof body?.reason === "string" ? body.reason : "";
+  } catch {
+    return "";
+  }
+}
+
 const updateScholarshipSchema = z.object({
   name: z.string().min(3).max(200).optional(),
   type: z.enum(["MERIT", "NEED_BASED", "ATHLETIC", "PARTIAL", "FULL", "OTHER"]).optional(),
@@ -31,6 +42,8 @@ const updateScholarshipSchema = z.object({
   endDate: z.string().datetime().optional().nullable(),
   isActive: z.boolean().optional(),
   notes: z.string().optional().nullable(),
+  /** Motif de la modification, obligatoire et inscrit au journal (0f). */
+  reason: z.string().trim().min(3, "Indiquez le motif (3 caractères au moins).").max(300),
   /** Frais visés (choix de l'école) ; vide = tous les frais obligatoires. */
   feeIds: z.array(z.string().cuid()).max(50).optional(),
 }).refine((data) => !(data.amount !== undefined && data.percentage !== undefined), {
@@ -200,6 +213,8 @@ export const PATCH = createApiHandler(
           action: "UPDATE",
           entity: "Scholarship",
           entityId: id,
+          schoolId: scholarship.student.schoolId,
+          newValues: { reason: validatedData.reason, changes: Object.keys(updateData) },
         },
       });
 
@@ -244,7 +259,9 @@ export const PATCH = createApiHandler(
   { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR"] }
 );
 
-// DELETE /api/scholarships/[id] - Delete scholarship
+// DELETE /api/scholarships/[id] — DÉSACTIVE la bourse (jamais d'effacement :
+// décision « désactiver plutôt qu'effacer », 2026-11-05). La bourse reste dans
+// l'historique de l'élève ; le dû est recalculé comme pour une désactivation.
 export const DELETE = createApiHandler(
   async (request, context) => {
     try {
@@ -285,9 +302,20 @@ export const DELETE = createApiHandler(
         return NextResponse.json({ error: "Bourse non trouvée" }, { status: 404 });
       }
 
-      // Suppression et recalcul des échéanciers dans la même transaction (FIN-01)
+      // Motif obligatoire (0f) : corps JSON { reason } ou paramètre ?reason=
+      const reason = (await readReason(request)).trim();
+      if (reason.length < 3 || reason.length > 300) {
+        return NextResponse.json({ error: "Indiquez le motif de l'annulation (3 caractères au moins)." }, { status: 400 });
+      }
+
+      // Déjà désactivée : rien à refaire (appel répété sans effet).
+      if (!scholarship.isActive) {
+        return NextResponse.json({ success: true, deactivated: true, planAdjustments: [] });
+      }
+
+      // Désactivation et recalcul des échéanciers dans la même transaction (FIN-01)
       const adjustments = await prisma.$transaction(async (tx) => {
-        await tx.scholarship.delete({ where: { id: id } });
+        await tx.scholarship.update({ where: { id: id }, data: { isActive: false } });
         return syncScholarshipPlans(tx, scholarship.studentId);
       });
       await reportOverpayments(scholarship.student, adjustments);
@@ -296,9 +324,11 @@ export const DELETE = createApiHandler(
       await prisma.auditLog.create({
         data: {
           userId: session.user.id,
-          action: "DELETE",
+          action: "DEACTIVATE",
           entity: "Scholarship",
           entityId: id,
+          schoolId: scholarship.student.schoolId,
+          newValues: { reason },
         },
       });
 
@@ -307,8 +337,8 @@ export const DELETE = createApiHandler(
         data: {
           userId: scholarship.student.user.id,
           type: "WARNING",
-          title: "Bourse supprimée",
-          message: `Votre bourse "${scholarship.name}" a été supprimée`,
+          title: "Bourse désactivée",
+          message: `Votre bourse "${scholarship.name}" a été désactivée`,
         },
       });
 
@@ -318,15 +348,15 @@ export const DELETE = createApiHandler(
           data: scholarship.student.parentStudents.map(link => ({
             userId: link.parent.user.id,
             type: "WARNING",
-            title: "Bourse supprimée",
-            message: `La bourse "${scholarship.name}" de ${scholarship.student.user.firstName} a été supprimée`,
+            title: "Bourse désactivée",
+            message: `La bourse "${scholarship.name}" de ${scholarship.student.user.firstName} a été désactivée`,
           })),
         });
       }
 
-      return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true, deactivated: true, planAdjustments: adjustments });
     } catch (error) {
-      logger.error(" deleting scholarship:", error as Error);
+      logger.error(" deactivating scholarship:", error as Error);
       return NextResponse.json({ error: "Erreur" }, { status: 500 });
     }
   },

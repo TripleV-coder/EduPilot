@@ -9,6 +9,7 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageError, PageLoading } from "@/components/layout/page-states";
 import { Block, CARD_COLORS, Empty, Figures, MODULE, initials } from "@/components/edu-homes/home-kit";
 import { Badge } from "@/components/edu";
+import { NEEDS_NETWORK_MESSAGE, useKeptDataShown } from "@/components/pwa/use-kept-data-shown";
 import homeStyles from "@/components/edu-homes/home.module.css";
 import type { ChildFinance, FamilyChildSummary, FamilyFeeView, FamilyPaymentView, PaymentIntent } from "@/lib/finance/family-finance";
 
@@ -16,11 +17,11 @@ import type { ChildFinance, FamilyChildSummary, FamilyFeeView, FamilyPaymentView
  * Scolarité et paiements, vue parent.
  *
  * Chaque enfant a sa propre situation (son école, ses frais, son compte
- * marchand) : rien n'est cumulé entre enfants. Tous les montants viennent du
- * serveur ; le bouton « Payer » transmet une INTENTION (prochaine échéance,
- * solde, montant libre) que le serveur recalcule sous verrou avant d'appeler
- * le fournisseur avec le compte de l'école. Le statut d'un paiement n'est
- * jamais déduit du retour du navigateur (page de retour S4).
+ * marchand). Dans une même école, plusieurs enfants peuvent être réglés en
+ * un seul Mobile Money : le serveur recalcule chaque solde et répartit la
+ * somme. Deux écoles ne sont jamais dans le même paiement. Le bouton « Payer »
+ * transmet une intention que le serveur recalcule sous verrou. Le statut
+ * n'est jamais déduit du retour du navigateur (page de retour S4).
  */
 
 /** Dates sérialisées par l'API. */
@@ -66,7 +67,7 @@ export function ParentFinanceView() {
         <PageShell>
             <PageHeader
                 title="Scolarité et paiements"
-                description="La situation de chacun de vos enfants, dans son établissement."
+                description="La situation de chacun de vos enfants. Dans une même école, plusieurs enfants peuvent être réglés en un seul paiement."
                 breadcrumbs={[{ label: "Tableau de bord", href: "/dashboard" }, { label: "Scolarité et paiements" }]}
             />
             <React.Suspense fallback={<PageLoading label="Chargement…" />}>
@@ -137,6 +138,7 @@ function FamilyFinance() {
                     </ul>
                 </Block>
             ) : null}
+            <FamilyBatchPay family={children} onChanged={() => void mutate()} />
             {selected ? (
                 <ChildPanel key={selected.studentId} studentId={selected.studentId} onChanged={() => void mutate()} />
             ) : (
@@ -144,6 +146,138 @@ function FamilyFinance() {
                     <Empty>Choisissez un enfant pour voir ce qui reste à régler et payer ses frais.</Empty>
                 </Block>
             )}
+        </>
+    );
+}
+
+type BatchState = { kind: "idle" } | { kind: "submitting" } | { kind: "redirecting" } | { kind: "error"; message: string };
+
+function FamilyBatchPay({ family, onChanged }: { family: FamilyChildSummary[]; onChanged: () => void }) {
+    const keptShown = useKeptDataShown();
+    const groups = new Map<string, { schoolName: string; payable: FamilyChildSummary[] }>();
+    for (const child of family) {
+        if (child.remaining - child.reserved <= 0) continue;
+        const group = groups.get(child.schoolId) ?? { schoolName: child.schoolName, payable: [] };
+        group.payable.push(child);
+        groups.set(child.schoolId, group);
+    }
+    const batches = [...groups.entries()].filter(([, group]) => group.payable.length >= 2);
+    const [picked, setPicked] = React.useState<Record<string, string[]>>({});
+    const [states, setStates] = React.useState<Record<string, BatchState>>({});
+    const inFlight = React.useRef(new Set<string>());
+    if (batches.length === 0) return null;
+
+    const pay = async (schoolId: string, studentIds: string[]) => {
+        if (inFlight.current.has(schoolId) || studentIds.length < 2) return;
+        inFlight.current.add(schoolId);
+        setStates((current) => ({ ...current, [schoolId]: { kind: "submitting" } }));
+        try {
+            const res = await fetch("/api/payments/initiate-batch", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ schoolId, studentIds, provider: "FEDAPAY" }),
+            });
+            const body = (await res.json().catch(() => ({}))) as { paymentUrl?: string; error?: string };
+            if (res.ok && typeof body.paymentUrl === "string" && body.paymentUrl.startsWith("https://")) {
+                setStates((current) => ({ ...current, [schoolId]: { kind: "redirecting" } }));
+                window.location.assign(body.paymentUrl);
+                return;
+            }
+            inFlight.current.delete(schoolId);
+            setStates((current) => ({
+                ...current,
+                [schoolId]: {
+                    kind: "error",
+                    message: res.ok
+                        ? "Le lien de paiement reçu n'est pas valide. Ne relancez pas le paiement : vérifiez l'historique de chaque enfant."
+                        : body.error ?? "Le paiement n'a pas pu être préparé. Réessayez plus tard ou réglez à l'économat.",
+                },
+            }));
+            onChanged();
+        } catch {
+            inFlight.current.delete(schoolId);
+            setStates((current) => ({
+                ...current,
+                [schoolId]: { kind: "error", message: "Connexion impossible. Vérifiez votre réseau, puis l'historique avant de réessayer." },
+            }));
+            onChanged();
+        }
+    };
+
+    return (
+        <>
+            {batches.map(([schoolId, group]) => {
+                const chosen = (schoolId in picked ? picked[schoolId] : group.payable.map((child) => child.studentId)).filter((id) =>
+                    group.payable.some((child) => child.studentId === id),
+                );
+                const sum = group.payable.filter((child) => chosen.includes(child.studentId)).reduce((total, child) => total + (child.remaining - child.reserved), 0);
+                const state = states[schoolId] ?? { kind: "idle" as const };
+                const busy = state.kind === "submitting" || state.kind === "redirecting";
+                return (
+                    <Block id={`family-batch-${schoolId}`} key={schoolId} title={`Régler plusieurs enfants — ${group.schoolName}`}>
+                        <fieldset>
+                            <legend className="mb-2 text-sm">
+                                Un seul paiement Mobile Money, réparti par l&apos;application. L&apos;argent arrive sur le compte de {group.schoolName} seulement.
+                                Le montant est recalculé au moment du paiement.
+                            </legend>
+                            <ul className="grid gap-2">
+                                {group.payable.map((child) => {
+                                    const payable = child.remaining - child.reserved;
+                                    const fieldId = `batch-${schoolId}-${child.studentId}`;
+                                    return (
+                                        <li key={child.studentId}>
+                                            <label htmlFor={fieldId} className="flex items-center gap-2 text-sm">
+                                                <input
+                                                    id={fieldId}
+                                                    type="checkbox"
+                                                    checked={chosen.includes(child.studentId)}
+                                                    disabled={busy}
+                                                    onChange={() => {
+                                                        const next = chosen.includes(child.studentId)
+                                                            ? chosen.filter((id) => id !== child.studentId)
+                                                            : [...chosen, child.studentId];
+                                                        setPicked((current) => ({ ...current, [schoolId]: next }));
+                                                    }}
+                                                />
+                                                <span>
+                                                    {child.firstName} {child.lastName}
+                                                    <span className="text-muted-foreground"> · payable maintenant {formatFcfa(payable)}</span>
+                                                </span>
+                                            </label>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                            <div className="mt-3 flex flex-wrap items-center gap-3">
+                                <button
+                                    type="button"
+                                    className={`${homeStyles.pill} disabled:cursor-not-allowed disabled:opacity-50`}
+                                    disabled={busy || keptShown || chosen.length < 2 || sum <= 0}
+                                    onClick={() => void pay(schoolId, chosen)}
+                                >
+                                    {state.kind === "submitting"
+                                        ? "Préparation du paiement…"
+                                        : state.kind === "redirecting"
+                                          ? "Redirection vers FedaPay…"
+                                          : chosen.length >= 2
+                                            ? `Payer ${formatFcfa(sum)} pour ${chosen.length} enfants`
+                                            : "Payer"}
+                                </button>
+                                {keptShown ? (
+                                    <span className={homeStyles.detail}>{NEEDS_NETWORK_MESSAGE}</span>
+                                ) : chosen.length < 2 ? (
+                                    <span className={homeStyles.detail}>Choisissez au moins deux enfants.</span>
+                                ) : null}
+                            </div>
+                            {state.kind === "error" ? (
+                                <p role="alert" className="mt-2 text-sm text-[var(--eduflow-danger-800)]">
+                                    {state.message}
+                                </p>
+                            ) : null}
+                        </fieldset>
+                    </Block>
+                );
+            })}
         </>
     );
 }
@@ -231,14 +365,21 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
     const { options } = fee;
     const defaultMode: PaymentIntent = options.nextInstallment ? "NEXT_INSTALLMENT" : options.fullBalance ? "FULL_BALANCE" : "AMOUNT";
     const [mode, setMode] = React.useState<PaymentIntent>(defaultMode);
+    const [pickedInstallmentId, setPickedInstallmentId] = React.useState<string | null>(
+        options.nextInstallment?.installmentId ?? null,
+    );
     const [amountText, setAmountText] = React.useState("");
     const [state, setState] = React.useState<PayState>({ kind: "idle" });
     const inFlight = React.useRef(false);
     const fieldId = React.useId();
+    const mayPick = options.mayPickInstallment === true;
+    const openInstallments = (fee.installments ?? []).filter((row) => row.outstanding > 0 && row.payable);
 
     // Option devenue indisponible après une relecture (paiement en attente…) : retour au montant libre
     const effectiveMode: PaymentIntent =
-        (mode === "NEXT_INSTALLMENT" && !options.nextInstallment) || (mode === "FULL_BALANCE" && !options.fullBalance) ? "AMOUNT" : mode;
+        (mode === "NEXT_INSTALLMENT" && !options.nextInstallment && !mayPick) || (mode === "FULL_BALANCE" && !options.fullBalance)
+            ? "AMOUNT"
+            : mode;
 
     // Retour arrière depuis le fournisseur : le bouton redevient utilisable, le serveur refusera tout doublon
     React.useEffect(() => {
@@ -262,17 +403,25 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
               : freeAmount > options.maxAmount
                 ? `Le montant payable maintenant est au plus ${formatFcfa(options.maxAmount)}.`
                 : null;
+    const pickedRow =
+        mayPick && pickedInstallmentId
+            ? openInstallments.find((row) => row.id === pickedInstallmentId) ?? null
+            : null;
     // Montant annoncé sur le bouton : seulement s'il est payable tel quel
     const shownAmount =
         effectiveMode === "NEXT_INSTALLMENT"
-            ? options.nextInstallment?.amount ?? 0
+            ? mayPick && pickedRow
+                ? Math.min(pickedRow.outstanding, options.maxAmount)
+                : (options.nextInstallment?.amount ?? 0)
             : effectiveMode === "FULL_BALANCE"
               ? options.fullBalance ?? 0
               : freeError
                 ? NaN
                 : freeAmount;
     const busy = state.kind === "submitting" || state.kind === "redirecting";
+    const keptShown = useKeptDataShown();
     const canPay =
+        !keptShown &&
         onlineAvailable &&
         options.maxAmount > 0 &&
         !busy &&
@@ -292,6 +441,11 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                     provider: "FEDAPAY",
                     mode: effectiveMode,
                     ...(effectiveMode === "AMOUNT" ? { amount: freeAmount } : {}),
+                    // Sans choix d'échéance, l'intention seule : le serveur prend la
+                    // plus ancienne sous verrou (une échéance vue à l'écran peut avoir changé).
+                    ...(effectiveMode === "NEXT_INSTALLMENT" && mayPick && pickedInstallmentId
+                        ? { installmentId: pickedInstallmentId }
+                        : {}),
                 }),
             });
             const body = (await res.json().catch(() => ({}))) as { paymentUrl?: string; error?: string };
@@ -405,7 +559,24 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                                 </p>
                             ) : null}
                             <div className="grid gap-2 text-sm">
-                                {options.nextInstallment ? (
+                                {mayPick && openInstallments.length > 0 ? (
+                                    openInstallments.map((row) => (
+                                        <label key={row.id} className="flex items-center gap-2">
+                                            <input
+                                                type="radio"
+                                                name={radioName}
+                                                checked={
+                                                    effectiveMode === "NEXT_INSTALLMENT" && pickedInstallmentId === row.id
+                                                }
+                                                onChange={() => {
+                                                    setMode("NEXT_INSTALLMENT");
+                                                    setPickedInstallmentId(row.id);
+                                                }}
+                                            />
+                                            Échéance du {formatDate(row.dueDate)} : {formatFcfa(row.outstanding)}
+                                        </label>
+                                    ))
+                                ) : options.nextInstallment ? (
                                     <label className="flex items-center gap-2">
                                         <input
                                             type="radio"
@@ -413,7 +584,8 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                                             checked={effectiveMode === "NEXT_INSTALLMENT"}
                                             onChange={() => setMode("NEXT_INSTALLMENT")}
                                         />
-                                        Échéance du {formatDate(options.nextInstallment.dueDate)} : {formatFcfa(options.nextInstallment.amount)}
+                                        Échéance du {formatDate(options.nextInstallment.dueDate)} :{" "}
+                                        {formatFcfa(options.nextInstallment.amount)}
                                     </label>
                                 ) : null}
                                 {options.fullBalance ? (
@@ -470,7 +642,9 @@ function FeeCard({ fee, studentId, onlineAvailable, onChanged }: { fee: FeeData;
                                             ? `Payer ${formatFcfa(shownAmount)}`
                                             : "Payer"}
                                 </button>
-                                <span className={homeStyles.detail}>Mobile Money via FedaPay, sur le compte de l&apos;établissement.</span>
+                                <span className={homeStyles.detail}>
+                                    {keptShown ? NEEDS_NETWORK_MESSAGE : "Mobile Money via FedaPay, sur le compte de l'établissement."}
+                                </span>
                             </div>
                         </fieldset>
                     )}
@@ -532,6 +706,7 @@ function PaymentHistory({ payments }: { payments: ChildData["payments"] }) {
                                     </div>
                                     <div className={homeStyles.detail}>
                                         {formatDate(payment.paidAt ?? payment.date)} · {METHOD_LABELS[payment.method] ?? payment.method}
+                                        {payment.receiptNumber ? ` · reçu N° ${payment.receiptNumber}` : ""}
                                         {payment.reference ? ` · réf. ${payment.reference}` : ""}
                                     </div>
                                     <div className="mt-1">

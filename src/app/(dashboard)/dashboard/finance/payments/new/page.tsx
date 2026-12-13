@@ -41,6 +41,8 @@ const fcfa = (n: number) => `${n.toLocaleString("fr-FR")} FCFA`;
 
 type PaymentRecord = {
     id: string;
+    /** Numéro de reçu continu, présent seulement pour un paiement validé. */
+    receiptNumber?: string | null;
 };
 
 export default function NewPaymentPage() {
@@ -240,9 +242,18 @@ function NewPaymentPageContent() {
                 payment = await res.json();
             }
 
-            setLastPaymentId(payment.id);
-            const mobileNote = isMobileMoney ? " Paiement mobile initié, en attente de confirmation." : "";
-            setSuccessMsg("Paiement enregistré avec succès. Reçu N° " + payment.id.slice(-6).toUpperCase() + mobileNote);
+            // Un reçu n'existe qu'une fois le paiement validé : son numéro
+            // continu est attribué en base à cet instant. Une demande Mobile
+            // Money en attente n'a donc ni numéro ni reçu téléchargeable.
+            const receiptNumber = payment.receiptNumber ?? null;
+            setLastPaymentId(receiptNumber ? payment.id : null);
+            setSuccessMsg(
+                isMobileMoney
+                    ? "Paiement mobile initié, en attente de confirmation. Le reçu sera disponible, avec son numéro, dès la confirmation."
+                    : receiptNumber
+                        ? `Paiement enregistré avec succès. Reçu N° ${receiptNumber}`
+                        : "Paiement enregistré avec succès.",
+            );
             // Reset form for next payment
             setSelectedStudentId("");
             setSelectedFeeId("");
@@ -313,15 +324,17 @@ function NewPaymentPageContent() {
                             <CheckCircle className="h-5 w-5 shrink-0" />
                             <p className="text-sm font-medium">{successMsg}</p>
                         </div>
-                        <Button
-                            variant="outline"
-                            className="text-success border-success/30 hover:bg-success/10 gap-2"
-                            onClick={handleDownloadInvoice}
-                            disabled={!lastPaymentId || downloadingInvoice}
-                        >
-                            {downloadingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                            Télécharger le reçu
-                        </Button>
+                        {lastPaymentId ? (
+                            <Button
+                                variant="outline"
+                                className="text-success border-success/30 hover:bg-success/10 gap-2"
+                                onClick={handleDownloadInvoice}
+                                disabled={downloadingInvoice}
+                            >
+                                {downloadingInvoice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                Télécharger le reçu
+                            </Button>
+                        ) : null}
                     </div>
                 )}
 

@@ -35,7 +35,7 @@ describe("valeurs d'origine", () => {
         expect([d.followUp.attendanceWarning, d.followUp.attendanceCritical]).toEqual([85, 70]);
         expect([d.analysis.levelVeryHigh, d.analysis.levelHigh, d.analysis.levelModerate, d.analysis.levelLow]).toEqual([75, 55, 35, 15]);
         expect([d.competences.acquiredFrom, d.competences.inProgressFrom]).toEqual([14, 10]);
-        expect(d.services).toEqual({ liaisonSignatureDays: 14, parentLinkCodeDays: 14, canteenTicketDays: 30, libraryLoanDays: 14 });
+        expect(d.services).toEqual({ liaisonSignatureDays: 14, parentLinkCodeDays: 14, canteenTicketDays: 30, libraryLoanDays: 14, phoneLoginDailyCodes: 300 });
     });
 });
 

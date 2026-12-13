@@ -21,6 +21,7 @@ import { fr } from "date-fns/locale/fr";
 import { fetcher } from "@/lib/fetcher";
 import { useRBAC } from "@/lib/hooks/use-rbac";
 import { ResourceActions } from "@/components/shared/resource-actions";
+import { HolidayCreateDialog, HOLIDAY_TYPE_OPTIONS } from "@/components/calendar/holiday-create-dialog";
 import { PageGuard } from "@/components/guard/page-guard";
 // Composant partagé (onglets qui passent à la ligne à 375 px, aria-pressed)
 import { SegmentedToggle } from "@/components/grades/cahier/components";
@@ -139,6 +140,7 @@ export default function CalendarPage() {
         data: holidaysRaw,
         error: holidaysError,
         isLoading: holidaysLoading,
+        mutate: mutateHolidays,
     } = useSWR<SchoolHoliday[]>("/api/calendar/holidays", fetcher);
     const {
         data: publicHolidaysRaw,
@@ -381,11 +383,20 @@ export default function CalendarPage() {
                         loading={holidaysLoading}
                         error={holidaysError ? "Erreur de chargement des vacances" : null}
                         emptyTitle="Aucune vacance scolaire"
-                        emptyBody="Les périodes de vacances scolaires apparaîtront ici une fois configurées dans les paramètres académiques."
+                        emptyBody={canManageEvents
+                            ? "Ajoutez les périodes de vacances de l'école avec le bouton ci-dessus."
+                            : "Les périodes de vacances de l'école apparaîtront ici dès que la direction les aura saisies."}
                         emptyIcon="sun"
+                        action={canManageEvents ? <HolidayCreateDialog onCreated={() => void mutateHolidays()} /> : undefined}
                     >
                         {holidays.length > 0
-                            ? holidays.map((h) => <HolidayListCard key={h.id} holiday={h} />)
+                            ? holidays.map((h) => (
+                                  <HolidayListCard
+                                      key={h.id}
+                                      holiday={h}
+                                      manage={canManageEvents ? () => void mutateHolidays() : undefined}
+                                  />
+                              ))
                             : null}
                     </ListView>
                 ) : null}
@@ -802,6 +813,7 @@ function ListView({
     emptyTitle,
     emptyBody,
     emptyIcon,
+    action,
     children,
 }: {
     title: string;
@@ -810,6 +822,8 @@ function ListView({
     emptyTitle: string;
     emptyBody: string;
     emptyIcon: IconName;
+    /** Bouton d'action à droite du titre (ex. « Ajouter des vacances »). */
+    action?: React.ReactNode;
     children?: React.ReactNode;
 }) {
     const isEmpty = !loading && !error && (!children || (Array.isArray(children) && !children.length));
@@ -823,6 +837,7 @@ function ListView({
                 >
                     {title}
                 </h2>
+                {action ? <div className="ml-auto">{action}</div> : null}
             </div>
 
             {loading ? <PageLoading label="Chargement…" /> : null}
@@ -904,7 +919,7 @@ function EventListCard({ event, manage }: { event: CalendarEvent; manage?: () =>
     );
 }
 
-function HolidayListCard({ holiday }: { holiday: SchoolHoliday }) {
+function HolidayListCard({ holiday, manage }: { holiday: SchoolHoliday; manage?: () => void }) {
     const start = parseISO(holiday.startDate);
     const end = parseISO(holiday.endDate);
     const days = !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())
@@ -966,6 +981,30 @@ function HolidayListCard({ holiday }: { holiday: SchoolHoliday }) {
                     ) : null}
                 </div>
             </div>
+            {manage ? (
+                <div className="mt-3">
+                    <ResourceActions
+                        endpoint={`/api/calendar/holidays/${holiday.id}`}
+                        resourceLabel={`Les vacances « ${holiday.name} »`}
+                        fields={[
+                            { name: "name", label: "Nom", type: "text", required: true, maxLength: 120 },
+                            { name: "type", label: "Type", type: "select", options: HOLIDAY_TYPE_OPTIONS },
+                            { name: "startDate", label: "Premier jour", type: "date", required: true },
+                            { name: "endDate", label: "Dernier jour", type: "date", required: true },
+                            { name: "description", label: "Précision (facultatif)", type: "textarea", maxLength: 300 },
+                        ]}
+                        initial={{
+                            name: holiday.name,
+                            type: holiday.type,
+                            startDate: holiday.startDate,
+                            endDate: holiday.endDate,
+                            description: holiday.description ?? "",
+                        }}
+                        deleteDescription={`Les vacances « ${holiday.name} » seront retirées du calendrier de l'école.`}
+                        onChanged={manage}
+                    />
+                </div>
+            ) : null}
         </Card>
     );
 }

@@ -144,6 +144,31 @@ export function intentAmount(
     return { amount: Math.min(next.outstanding, balance.available), installmentId: next.installment.id };
 }
 
+/**
+ * Montant pour une échéance précise. Si `allowPick` est faux (défaut Bénin),
+ * seule la plus ancienne échéance ouverte est acceptée.
+ */
+export function intentForInstallment(
+    installmentId: string,
+    balance: FeeBalance,
+    installments: Array<{ id: string; amount: unknown; dueDate: Date; status: string }> | null,
+    allowPick: boolean,
+): IntentResult {
+    if (balance.reserved > 0) return { error: "PAYMENT_IN_PROGRESS" };
+    if (balance.available <= 0) return { error: "NOTHING_DUE" };
+    const coverage = chronologicalCoverage(
+        (installments ?? []).map((i) => ({ ...i, amount: Math.round(Number(i.amount)) })),
+        balance.settled,
+    );
+    const target = coverage.find((row) => row.installment.id === installmentId);
+    if (!target || target.outstanding <= 0) return { error: "NO_INSTALLMENT_DUE" };
+    if (!allowPick) {
+        const oldest = coverage.find((row) => row.outstanding > 0);
+        if (!oldest || oldest.installment.id !== installmentId) return { error: "NO_INSTALLMENT_DUE" };
+    }
+    return { amount: Math.min(target.outstanding, balance.available), installmentId: target.installment.id };
+}
+
 export type FamilyChildSummary = {
     studentId: string;
     firstName: string;
@@ -218,12 +243,16 @@ export type FamilyFeeView = FeeBalance & {
         maxAmount: number;
         /** Un essai en ligne attend sa confirmation : seules les sommes libres restent possibles. */
         blockedByPending: boolean;
+        /** École autorise le parent à cibler une échéance ouverte (sinon chronologique). */
+        mayPickInstallment: boolean;
     };
 };
 
 export type FamilyPaymentView = {
     id: string;
     reference: string | null;
+    /** Numéro de reçu continu (attribué à la validation), sinon null. */
+    receiptNumber: string | null;
     feeName: string;
     amount: number;
     status: PublicPaymentStatus;
@@ -258,6 +287,10 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
         },
     });
     if (!student || student.deletedAt) return null;
+
+    const { getSchoolParameters } = await import("@/lib/schools/school-parameters-store");
+    const schoolParams = await getSchoolParameters(student.schoolId);
+    const mayPickInstallment = schoolParams.finance.parentMayPickInstallment === 1;
 
     const { enrollment, fees } = await applicableFamilyFees(db, studentId);
     const feeViews: FamilyFeeView[] = [];
@@ -294,7 +327,11 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
                       status: row.installment.status,
                       covered: row.covered,
                       outstanding: row.outstanding,
-                      payable: row.installment.id === firstOpen && !blockedByPending && balance.available > 0,
+                      payable:
+                          row.outstanding > 0 &&
+                          !blockedByPending &&
+                          balance.available > 0 &&
+                          (mayPickInstallment || row.installment.id === firstOpen),
                   }))
                 : null,
             options: {
@@ -305,6 +342,7 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
                 fullBalance: !blockedByPending && balance.available > 0 ? balance.available : null,
                 maxAmount: balance.available,
                 blockedByPending,
+                mayPickInstallment,
             },
         });
         totals.billed += balance.billed;
@@ -319,6 +357,7 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
         select: {
             id: true,
             reference: true,
+            receiptNumber: true,
             amount: true,
             status: true,
             method: true,
@@ -355,6 +394,7 @@ export async function getChildFinance(db: Db, studentId: string): Promise<ChildF
             return {
                 id: p.id,
                 reference: p.reference,
+                receiptNumber: p.receiptNumber,
                 feeName: p.fee.name,
                 amount: Math.round(Number(p.amount)),
                 status,

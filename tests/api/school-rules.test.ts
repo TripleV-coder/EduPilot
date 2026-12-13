@@ -259,7 +259,7 @@ describe("Promotion — rachat seulement après conseil, si l'école l'autorise"
   const sourceClassId = cuid("classe3a");
 
   function wirePromotion() {
-    vi.mocked(prisma.class.findFirst).mockResolvedValue({ id: sourceClassId, name: "3e A", classLevel: { sequence: 9 } } as never);
+    vi.mocked(prisma.class.findFirst).mockResolvedValue({ id: sourceClassId, name: "3e A", classLevel: { sequence: 9, code: "3EME" } } as never);
     vi.mocked(prisma.academicYear.findFirst).mockImplementation((async (args: { where: { id?: string } }) =>
       args.where.id
         ? { id: cuid("annee2027"), startDate: new Date("2027-09-01") }

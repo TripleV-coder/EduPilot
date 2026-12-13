@@ -311,12 +311,25 @@ afterAll(() => {
 
 // ═════════════════════════════ A. ROUTES « MOYENNES » ═════════════════════════════
 
+
+/**
+ * Le bulletin tel que calculé (champs internes compris : moyenne de classe, notes écartées, calcul adapté).
+ * Depuis le 2026-12-07 la route /api/bulletins ne sert que ce que le bulletin imprime (§9quinquies) :
+ * le banc de précision lit donc le calcul lui-même, source unique de la route.
+ */
+async function bulletinOf(studentId: string, periodId: string) {
+  const { loadBulletinStudent, buildBulletinFrom } = await import("@/lib/bulletins/build-bulletin");
+  const student = await loadBulletinStudent(studentId, periodId);
+  const bulletin = student ? await buildBulletinFrom(student, studentId, periodId) : null;
+  expect(bulletin).not.toBeNull();
+  return JSON.parse(JSON.stringify(bulletin));
+}
+
 // Import à froid des routes (bulletins…) : jusqu'à 12,7 s mesurées sous la charge
 // de la suite complète (audit 2026-10-14) ; les assertions restent exactes.
 describe("A. Moyennes servies par les routes vs oracle exact", { timeout: 60_000 }, () => {
   for (const period of [P1, P2]) {
     it(`/api/bulletins — ${period.name}`, async () => {
-      const { GET } = await import("@/app/api/bulletins/route");
       const general: Array<[number | null, Frac | null]> = [];
       const subject: Array<[number | null, Frac | null]> = [];
       const classAvg: Array<[number | null, Frac | null]> = [];
@@ -324,9 +337,7 @@ describe("A. Moyennes servies par les routes vs oracle exact", { timeout: 60_000
       const rankSamples: string[] = [];
       const oAll = D.students.map((s) => oGeneral(s.id, period.id));
       for (const [i, s] of D.students.entries()) {
-        const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${s.id}&periodId=${period.id}`), SESSION());
-        expect(res.status).toBe(200);
-        const body = await res.json();
+        const body = await bulletinOf(s.id, period.id);
         general.push([body.generalAverage, oAll[i]]);
         // Notes « NC » (non tranchées) : exactement le nombre de l'oracle
         expect(body.ncGrades, s.firstName).toBe(oMissing(s.id, period.id).length);
@@ -810,7 +821,6 @@ describe("D. Règles réglables de l'établissement vs oracle exact", () => {
 
   for (const cfg of CONFIGS) {
     it(`bulletin — ${cfg.name}`, async () => {
-      const { GET } = await import("@/app/api/bulletins/route");
       P().configOption.findFirst.mockImplementation(async (args: { where?: { category?: string } }) =>
         args?.where?.category === "GRADING_SETTINGS" ? { metadata: { calculation: cfg.calc } } : null);
       // Formule écrite par l'enseignant d'une matière (lue par le calcul de la classe)
@@ -827,9 +837,7 @@ describe("D. Règles réglables de l'établissement vs oracle exact", () => {
       for (const period of [P1, P2]) {
         const all = D.students.map((s) => shown(cfgGeneral(s.id, period.id, cfg.calc, cfg.spec), cfg.calc));
         for (const [i, s] of D.students.entries()) {
-          const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${s.id}&periodId=${period.id}`), SESSION());
-          expect(res.status).toBe(200);
-          const body = await res.json();
+          const body = await bulletinOf(s.id, period.id);
 
           const expectedGeneral = all[i];
           compared++;
@@ -894,7 +902,6 @@ describe("E. Calcul adapté pour un élève vs oracle exact", () => {
   });
 
   it("note non comptée : la division perd une note, chez cet élève seulement", async () => {
-    const { GET } = await import("@/app/api/bulletins/route");
     // Pour 4 élèves : le premier devoir noté de mathématiques (semestre 1) ne compte pas
     const excluded = new Map<string, DGrade>();
     for (const s of D.students) {
@@ -920,8 +927,7 @@ describe("E. Calcul adapté pour un élève vs oracle exact", () => {
       const errors: string[] = [];
       let changed = 0;
       for (const s of D.students) {
-        const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${s.id}&periodId=${P1.id}`), SESSION());
-        const body = await res.json();
+        const body = await bulletinOf(s.id, P1.id);
         const expectedGeneral = r2(generalAverage(SUBJECTS.map((x) => ({ avg: oracleSubject(s.id, x.csId), coef: x.coef }))));
         const shownGeneral = expectedGeneral === null ? null : expectedGeneral.toNumber();
         if (body.generalAverage !== shownGeneral) errors.push(`${s.firstName} générale app=${body.generalAverage} oracle=${shownGeneral}`);
@@ -940,7 +946,6 @@ describe("E. Calcul adapté pour un élève vs oracle exact", () => {
   }, 60_000);
 
   it("formule particulière (MI + D1) / 2 pour un élève, les camarades gardent le calcul normal", async () => {
-    const { GET } = await import("@/app/api/bulletins/route");
     // Élève ayant des interrogations et un devoir noté en mathématiques (la
     // formule laisse de côté la composition : le résultat change réellement)
     const target = D.students.find((s) => {
@@ -968,8 +973,7 @@ describe("E. Calcul adapté pour un élève vs oracle exact", () => {
 
     const errors: string[] = [];
     for (const s of D.students) {
-      const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${s.id}&periodId=${P1.id}`), SESSION());
-      const body = await res.json();
+      const body = await bulletinOf(s.id, P1.id);
       const maths = (body.subjects as Array<{ subjectId: string; average: number | null; adaptedFormula: string | null }>).find((x) => x.subjectId === "s-mat")!;
       const expected = s.id === target.id ? adapted : oSubject(s.id, "cs-mat", P1.id);
       const shownExpected = r2(expected)?.toNumber() ?? null;

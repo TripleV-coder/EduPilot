@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { isZodError } from "@/lib/is-zod-error";
 import prisma from "@/lib/prisma";
+import { enrollActiveClassStudents, ensureCourseEnrollment } from "@/lib/courses/auto-enroll";
 import { z } from "zod";
 import { logger } from "@/lib/utils/logger";
 import { assertModelAccess } from "@/lib/security/tenant";
@@ -96,13 +97,12 @@ const guard = await assertModelAccess(session, "course", id, "Cours non trouvé"
       });
 
       if (studentProfile) {
-        const enrollment = await prisma.courseEnrollment.findUnique({
-          where: {
-            courseId_studentId: {
-              courseId: id,
-              studentId: studentProfile.id,
-            },
-          },
+        // Premier accès d'un élève de la classe : inscription automatique (0c)
+        const enrollment = await ensureCourseEnrollment(prisma, {
+          courseId: id,
+          studentId: studentProfile.id,
+          classId: course.classSubject.classId,
+          isPublished: course.isPublished,
         });
 
         // Get completed lessons for this course
@@ -199,6 +199,8 @@ export const PATCH = createApiHandler(
 
     // Notify enrolled students if just published
     if (!wasPublished && validatedData.isPublished) {
+      // Toute la classe suit le cours dès sa publication (0c)
+      await enrollActiveClassStudents(prisma, id, course.classSubject.classId);
       const enrollments = await prisma.enrollment.findMany({
         where: {
           classId: course.classSubject.classId,

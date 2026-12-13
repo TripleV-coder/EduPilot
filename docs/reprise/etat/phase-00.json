@@ -1,0 +1,8 @@
+{"phase":"00","statut":"ok","date":"2026-12-12",
+ "preuves":["node -v → v22.22.3 ; Docker 29.10.1 ; ffmpeg 8.0.1",
+  "npm run type-check → 0","npm run lint → 0","npx vitest run → 460 fichiers, 4917 tests verts (référence 4893 + tests ajoutés)",
+  "npm run test:integration (base neuve) → 120 fichiers, 1074 tests verts","npm run build → 0",
+  "next dev -p 3101 → /login 200"],
+ "reste":["Xvfb absent sur cette machine : nécessaire aux vidéos (phase 08)",
+  "La base locale de développement (port 5432) a une migration en échec (20260628112440_add_student_link_code) : contournée par une base jetable Docker"],
+ "actions_humaines":["Installer Xvfb (sudo apt install xvfb) avant la phase 08"]}

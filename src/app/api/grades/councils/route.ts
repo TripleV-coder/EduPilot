@@ -8,6 +8,7 @@ import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
 import { logger } from "@/lib/utils/logger";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { getCouncilRules, pickDecision, type CouncilDecisionVariant } from "@/lib/academic/council-rules";
+import { enrolledDuringPeriod } from "@/lib/academic/class-averages";
 
 const COUNCIL_ROLES = ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "TEACHER"];
 
@@ -79,10 +80,12 @@ const { searchParams } = new URL(request.url);
 
     // Roster (active enrollments) with grades for this period + incidents
     const enrollments = await prisma.enrollment.findMany({
+      // Élèves de la classe pendant la période (même après le passage de fin
+      // d'année ou un départ ultérieur), comme le bulletin
       where: {
         classId,
         academicYearId: period.academicYearId,
-        status: "ACTIVE",
+        ...enrolledDuringPeriod(period.endDate),
       },
       include: {
         student: {

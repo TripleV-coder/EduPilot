@@ -58,6 +58,7 @@ async function syncGradeHistory(
         average: generalAverage,
         rank: classRank,
         classSize,
+        formulaVersion: analyticsData.formulaVersion,
       },
     });
   }
@@ -114,10 +115,12 @@ async function syncGradeHistory(
         periodId,
         academicYearId,
         average: performance.average!,
+        formulaVersion: analyticsData.formulaVersion,
       },
       update: {
         academicYearId,
         average: performance.average!,
+        formulaVersion: analyticsData.formulaVersion,
       },
     });
   }
@@ -167,6 +170,7 @@ async function syncSubjectPerformances(
         isWeakness: performance.isWeakness,
         trend: performance.trend,
         progressionRate: performance.progressionRate,
+        formulaVersion: analyticsData.formulaVersion,
       },
       update: {
         average: performance.average,
@@ -178,6 +182,7 @@ async function syncSubjectPerformances(
         isWeakness: performance.isWeakness,
         trend: performance.trend,
         progressionRate: performance.progressionRate,
+        formulaVersion: analyticsData.formulaVersion,
       },
     });
   }
@@ -213,6 +218,7 @@ export async function persistStudentAnalyticsSnapshot(
       consistencyRate: analyticsData.consistencyRate,
       riskLevel: analyticsData.riskLevel,
       riskFactors: analyticsData.riskFactors,
+      formulaVersion: analyticsData.formulaVersion,
     },
     update: {
       academicYearId,
@@ -224,6 +230,7 @@ export async function persistStudentAnalyticsSnapshot(
       consistencyRate: analyticsData.consistencyRate,
       riskLevel: analyticsData.riskLevel,
       riskFactors: analyticsData.riskFactors,
+      formulaVersion: analyticsData.formulaVersion,
       analyzedAt: new Date(),
     },
   });

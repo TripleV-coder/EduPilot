@@ -29,7 +29,8 @@ export const GET = createApiHandler(
     }
 
     // Vérifier l'accès
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, holiday.schoolId)) {
+    // Souveraineté de l'école (DECISIONS §1) : SUPER_ADMIN compris.
+    if (!canAccessSchool(session, holiday.schoolId)) {
       return NextResponse.json(translateError(API_ERRORS.FORBIDDEN, t), { status: 403 });
     }
 
@@ -59,12 +60,21 @@ export const PUT = createApiHandler(
       );
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, holiday.schoolId)) {
+    // Souveraineté de l'école (DECISIONS §1) : SUPER_ADMIN compris.
+    if (!canAccessSchool(session, holiday.schoolId)) {
       return NextResponse.json(translateError(API_ERRORS.FORBIDDEN, t), { status: 403 });
     }
 
     const body = await request.json();
     const data = schoolHolidaySchema.partial().parse(body);
+    const start = data.startDate ? new Date(data.startDate) : holiday.startDate;
+    const end = data.endDate ? new Date(data.endDate) : holiday.endDate;
+    if (end < start) {
+      return NextResponse.json(
+        { error: "La fin des vacances doit suivre leur début." },
+        { status: 400 }
+      );
+    }
 
     const updated = await prisma.schoolHoliday.update({
       where: { id },
@@ -90,6 +100,9 @@ export const PUT = createApiHandler(
   }
 );
 
+/** PATCH : même modification partielle que PUT (écran « Modifier » du calendrier). */
+export const PATCH = PUT;
+
 /**
  * DELETE /api/calendar/holidays/[id]
  * Supprimer des vacances scolaires
@@ -108,7 +121,8 @@ export const DELETE = createApiHandler(
       );
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, holiday.schoolId)) {
+    // Souveraineté de l'école (DECISIONS §1) : SUPER_ADMIN compris.
+    if (!canAccessSchool(session, holiday.schoolId)) {
       return NextResponse.json(translateError(API_ERRORS.FORBIDDEN, t), { status: 403 });
     }
 

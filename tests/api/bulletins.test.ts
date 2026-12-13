@@ -67,6 +67,8 @@ vi.mock("@/lib/prisma", () => ({
     grade: { findMany: vi.fn() },
     attendance: { count: vi.fn() },
     behaviorIncident: { count: vi.fn() },
+    // Paramètres de l'école : défauts (bulletin jamais retenu)
+    configOption: { findFirst: vi.fn().mockResolvedValue(null) },
   },
 }));
 
@@ -75,6 +77,8 @@ const PERIOD = {
   name: "Semestre 1",
   sequence: 1,
   academicYearId: cuid("ay1"),
+  // École de la période : c'est elle que vise le contrôle d'accès (aucune exemption SUPER_ADMIN)
+  academicYear: { schoolId: FIXTURES.schoolA },
   startDate: new Date("2026-01-01"),
   endDate: new Date("2026-06-30"),
 };
@@ -129,7 +133,10 @@ function makeStudent(overrides: Record<string, unknown> = {}) {
 }
 
 describe("GET /api/bulletins", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.period.findUnique).mockResolvedValue(PERIOD as never);
+  });
 
   it("should return 401 when unauthenticated", async () => {
     vi.mocked(auth).mockResolvedValue(null);
@@ -153,6 +160,8 @@ describe("GET /api/bulletins", () => {
   it("should forbid cross-school access", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
     vi.mocked(prisma.studentProfile.findUnique).mockResolvedValue(makeStudent({ schoolId: FIXTURES.schoolB }));
+    // La période appartient à l'école B : un directeur de l'école A n'y accède pas
+    vi.mocked(prisma.period.findUnique).mockResolvedValue({ ...PERIOD, academicYear: { schoolId: FIXTURES.schoolB } } as never);
     const res = await GET(makeRequest(`http://localhost/api/bulletins?studentId=${FIXTURES.studentA}&periodId=p1`), { session: makeSession("DIRECTOR") });
     expect(res.status).toBe(403);
   });
@@ -220,29 +229,24 @@ describe("GET /api/bulletins", () => {
     expect(body.student.matricule).toBe("202500123");
     expect(body.class.name).toBe("6A");
     expect(body.academicYear).toBe("2025-2026");
-    expect(body.periodSequence).toBe(1);
-    expect(body.previousPeriod.name).toBe("Trimestre 2");
 
     const maths = body.subjects.find((s: { subjectName: string }) => s.subjectName === "Maths");
     expect(maths.average).toBe(15);
-    expect(maths.evaluationsCount).toBe(1);
-    expect(maths.grades[0].value).toBe(15);
-    expect(maths.appreciation).toContain("rigoureux");
+    expect(maths.coefficient).toBeDefined();
 
     expect(body.generalAverage).toBe(15);
-    expect(body.previousGeneralAverage).toBeNull();
-    expect(body.classGeneralAverage).toBeCloseTo(12.5, 1);
     expect(body.rank).toBe(1);
     expect(body.classSize).toBe(2);
-    expect(body.appreciation).toBeDefined();
 
-    expect(body.vieScolaire.absences).toBe(2);
-    expect(body.vieScolaire.lates).toBe(1);
-    expect(body.vieScolaire.excused).toBe(3);
-    expect(body.vieScolaire.incidents).toBe(1);
+    // §9quinquies : le bulletin ne porte JAMAIS ces informations
+    for (const interdit of ["vieScolaire", "appreciation", "councilDecision", "classGeneralAverage", "previousGeneralAverage", "previousPeriod", "design"]) {
+      expect(body).not.toHaveProperty(interdit);
+    }
+    for (const interdit of ["appreciation", "classAverage", "classMin", "classMax", "previousAverage", "grades"]) {
+      expect(maths).not.toHaveProperty(interdit);
+    }
 
     expect(body.referenceNumber).toContain("BJ-2025-T1-00123");
-    expect(body.generatedAt).toBeDefined();
   });
 
   it("should allow a teacher and handle period without sequence", async () => {
@@ -268,7 +272,9 @@ describe("GET /api/bulletins", () => {
         academicYear: { name: "2025-2026" },
       }],
     }));
-    vi.mocked(prisma.period.findUnique).mockResolvedValue(null);
+    // Chargement de l'élève (sans fiche de période), puis contrôle d'accès (école de la période), puis calcul (sans fiche)
+    vi.mocked(prisma.period.findUnique).mockReset();
+    vi.mocked(prisma.period.findUnique).mockResolvedValueOnce(null).mockResolvedValueOnce(PERIOD as never).mockResolvedValue(null);
     vi.mocked(prisma.school.findUnique).mockResolvedValue(null);
     vi.mocked(computeClassPeriod).mockResolvedValue({
       ...classPeriodResult(),
@@ -285,12 +291,9 @@ describe("GET /api/bulletins", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.period).toBe("Période");
-    expect(body.periodSequence).toBeNull();
-    expect(body.previousPeriod).toBeNull();
     expect(body.generalAverage).toBeNull();
     expect(body.school).toBeNull();
     expect(body.referenceNumber).toContain("BJ-2025-00123");
-    expect(body.vieScolaire.absences).toBe(0);
   });
 
   it("arrondit les moyennes de matière selon la règle de l'école (troncature)", async () => {

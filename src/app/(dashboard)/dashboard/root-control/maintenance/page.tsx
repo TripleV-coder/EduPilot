@@ -172,7 +172,7 @@ function RootMaintenancePageContent() {
                                 </h4>
                                 <ul className="text-sm text-muted-foreground list-disc pl-4 space-y-1">
                                     <li>Tous les utilisateurs (sauf SUPER_ADMIN) voient un écran « Maintenance » à la place du tableau de bord.</li>
-                                    <li>Les appels API métier renvoient <code>503 Service Unavailable</code> (code <code>MAINTENANCE</code>) avec en-tête <code>Retry-After</code>.</li>
+                                    <li>Toute action de gestion est refusée avec le message « Maintenance en cours », en indiquant quand réessayer.</li>
                                     <li>Les SUPER_ADMIN conservent un accès complet pour piloter la sortie de maintenance.</li>
                                 </ul>
                             </div>

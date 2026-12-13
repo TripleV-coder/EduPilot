@@ -9,6 +9,7 @@ import { superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
 import { logger } from "@/lib/utils/logger";
 import { isZodError } from "@/lib/is-zod-error";
 import { randomId } from "@/lib/utils/random-id";
+import { createAuditLog } from "@/lib/security/audit-log";
 
 const MANUAL_PAYMENT_METHODS = ["CASH", "CHECK", "BANK_TRANSFER", "OTHER"] as const;
 /**
@@ -91,6 +92,22 @@ export const POST = createApiHandler(
       if (!result.ok) return NextResponse.json({ error: result.refusal.error }, { status: result.refusal.status });
       const payment = result.value;
 
+      await createAuditLog({
+        userId: session.user.id,
+        schoolId: fee.schoolId,
+        action: "CASH_COLLECTION",
+        entity: "Payment",
+        entityId: payment.id,
+        newValues: {
+          amount: validatedData.amount,
+          method: validatedData.method,
+          studentId: validatedData.studentId,
+          feeId: validatedData.feeId,
+          actorRole: session.user.role,
+          networkCollection: session.user.role === "NETWORK_ADMIN",
+        },
+      }).catch((error) => logger.error("Audit encaissement non écrit", error instanceof Error ? error : new Error(String(error)), { paymentId: payment.id }));
+
       await Promise.all([
         invalidateByPath(CACHE_PATHS.payments).catch(() => { }),
         invalidateByPath("/api/payments").catch(() => { }),
@@ -108,5 +125,5 @@ export const POST = createApiHandler(
       return NextResponse.json({ error: "Impossible d'enregistrer le paiement" }, { status: 500 });
     }
   },
-  { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"] }
+  { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "NETWORK_ADMIN", "DIRECTOR", "ACCOUNTANT"] }
 );

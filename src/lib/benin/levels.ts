@@ -112,3 +112,22 @@ export function examsForOfferedLevels(offered: SchoolLevel[]): FinalExam[] {
 export function normalizeOfferedLevels(offered: SchoolLevel[]): RealCycle[] {
   return REAL_CYCLES.filter((c) => offered.includes(c));
 }
+
+/**
+ * Chaîne officielle des classes-niveaux du Bénin (primaire → collège → lycée).
+ * Sert au passage CM2 → 6ᵉ quand l'école offre les deux cycles (séquence Prisma
+ * seule ne suffit pas : chaque cycle peut repartir à 1).
+ */
+export const BENIN_GRADE_CHAIN: readonly string[] = [
+  ...LEVEL_CYCLES.PRIMARY.grades,
+  ...LEVEL_CYCLES.SECONDARY_COLLEGE.grades,
+  ...LEVEL_CYCLES.SECONDARY_LYCEE.grades,
+];
+
+/** Code de la classe-niveau suivante (ex. CM2 → 6EME), ou null en fin de parcours. */
+export function nextBeninGrade(gradeCode: string): string | null {
+  const code = gradeCode.trim().toUpperCase();
+  const index = BENIN_GRADE_CHAIN.indexOf(code);
+  if (index < 0 || index >= BENIN_GRADE_CHAIN.length - 1) return null;
+  return BENIN_GRADE_CHAIN[index + 1] ?? null;
+}

@@ -81,6 +81,24 @@ export const POST = createApiHandler(
         );
       }
 
+      // Pièces comptables et historique scolaire à conserver : un élève qui a
+      // une inscription, une note ou un paiement ne s'efface jamais, il s'anonymise.
+      const student = userToDelete.studentProfile;
+      if (
+        validatedData.deleteType === "HARD" &&
+        student &&
+        (student.enrollments.length > 0 || student.grades.length > 0 || student.payments.length > 0)
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Suppression définitive refusée : cet élève a un historique scolaire ou des paiements à conserver. Utilisez l'anonymisation.",
+            code: "HARD_DELETE_HAS_RECORDS",
+          },
+          { status: 409 }
+        );
+      }
+
       // Create audit log before deletion
       await prisma.auditLog.create({
         data: {
@@ -162,18 +180,9 @@ export const POST = createApiHandler(
               where: { studentId: userToDelete.studentProfile.id },
             });
 
-            await tx.grade.deleteMany({
-              where: { studentId: userToDelete.studentProfile.id },
-            });
-
-            await tx.payment.deleteMany({
-              where: { studentId: userToDelete.studentProfile.id },
-            });
-
-            await tx.enrollment.deleteMany({
-              where: { studentId: userToDelete.studentProfile.id },
-            });
-
+            // Notes, paiements et inscriptions ne sont jamais effacés ici
+            // (refus plus haut) : la base refuserait de toute façon la
+            // suppression du profil s'il en restait.
             await tx.parentStudent.deleteMany({
               where: { studentId: userToDelete.studentProfile.id },
             });

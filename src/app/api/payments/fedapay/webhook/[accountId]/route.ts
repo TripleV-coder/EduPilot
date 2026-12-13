@@ -7,6 +7,7 @@ import { verifyAccountWebhook } from "@/lib/payments/fedapay-account-client";
 import { accountWebhookSecret, SCHOOL_PAYMENT_PROVIDER } from "@/lib/payments/school-accounts";
 import { PaymentSecretsUnavailableError } from "@/lib/payments/secret-box";
 import { confirmOnlinePayment, failOnlinePayment, parseProviderAmount, parseProviderCurrency } from "@/lib/finance/online-payments";
+import { confirmBatchPayment } from "@/lib/finance/payment-batch";
 import { recordProviderEvent, recordProviderEventOutcome } from "@/lib/finance/provider-events";
 
 /**
@@ -89,18 +90,25 @@ export const POST = createApiHandler(async (request, { params }) => {
 
         try {
             if (APPROVED.has(event.name)) {
-                const result = await confirmOnlinePayment({
+                const confirmParams = {
                     reference,
-                    provider: "FEDAPAY",
+                    provider: "FEDAPAY" as const,
                     receivedAmount: parseProviderAmount(event.entity?.amount, "FEDAPAY"),
                     receivedCurrency: parseProviderCurrency(event.entity?.currency),
                     providerTransactionId: fedapayId || null,
                     paymentAccountId: account.id,
                     source: `FedaPay compte ${account.id} txn ${fedapayId}`,
-                });
+                };
+                // Groupe d'enfants : la référence marchande est batchReference.
+                // Sinon, le paiement seul, inchangé.
+                const result = (await confirmBatchPayment(confirmParams)) ?? (await confirmOnlinePayment(confirmParams));
                 logger.info("Webhook FedaPay (compte d'école) : confirmation traitée", { accountId, reference, fedapayId, outcome: result.outcome });
                 await recordProviderEventOutcome(eventId, result.outcome);
-                return NextResponse.json({ received: true, reconciled: result.outcome === "CONFIRMED" ? 1 : 0, outcome: result.outcome });
+                return NextResponse.json({
+                    received: true,
+                    reconciled: result.outcome === "CONFIRMED" ? result.confirmedCount ?? 1 : 0,
+                    outcome: result.outcome,
+                });
             }
             if (CANCELLED.has(event.name)) {
                 const cancelled = await failOnlinePayment(reference, `webhook FedaPay compte ${account.id}`, {

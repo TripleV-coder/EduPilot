@@ -163,7 +163,7 @@ function SchoolPaymentsContent() {
                                         {a.revokedAt ? <div>Révoqué le : {fmtDate(a.revokedAt)}</div> : null}
                                         {a.status !== "REVOKED" ? (
                                             <div style={{ wordBreak: "break-all" }}>
-                                                Adresse de webhook à déclarer chez FedaPay : <code>{origin}{a.webhookPath}</code>
+                                                Adresse de webhook à déclarer chez FedaPay : <span className="font-mono break-all">{origin}{a.webhookPath}</span>
                                             </div>
                                         ) : null}
                                     </div>

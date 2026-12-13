@@ -2,37 +2,118 @@
 
 ---
 
-## 5.1 Le bulletin ✅
+## 5.1 Le bulletin : celui de votre école ✅
 
-On l'ouvre dans *Notes → Bulletins* : on choisit la classe, la période, puis un élève ou **toute la classe**. Le bouton **« Imprimer ou enregistrer en PDF »** produit le document officiel (une page A4 par élève).
+Le bulletin d'EduPilot **est le bulletin habituel de votre école**. Vous le déposez une seule fois ; ensuite, tous les bulletins sont produits sur ce modèle, avec le logo, « République du Bénin », le ministère et le nom de l'école tels que vous les avez.
 
 ### Ce que contient le bulletin
-- **En-tête** : nom, adresse, contacts, devise et logo de l'établissement ; code de l'établissement.
-- **L'élève** : nom, prénom, matricule (et matricule EducMaster s'il est renseigné), date de naissance, classe, niveau, année scolaire, période.
-- **Un tableau, une ligne par matière** :
+Rien d'autre que ceci :
 
-  | Colonne | Contenu |
-  |---|---|
-  | Coef. | coefficient de la matière dans la classe (figé si le conseil est validé) |
-  | Moy. interro | moyenne des interrogations (MI) |
-  | Moy. période précédente | pour suivre la progression |
-  | Moy. de la période | moyenne de la matière ; **« NC »** si l'élève n'est pas classé dans la matière |
-  | Moy. classe | moyenne de la classe dans la matière |
-  | Min · Max | plus faible et plus forte moyenne de la classe dans la matière |
-  | Appréciation | commentaire du professeur ; à défaut, l'appréciation automatique (voir 5.3) |
+| Où | Contenu |
+|---|---|
+| **L'élève** | nom et prénoms, classe, période, année scolaire, et le matricule si votre modèle a la case |
+| **Une ligne par matière** (collège et lycée) | coefficient · moyenne des interrogations (MI) · devoir 1 · devoir 2 · moyenne de la matière |
+| **Une ligne par matière** (primaire) | coefficient · moyenne de la matière (une note sur 20 par matière) |
+| **En bas** | moyenne générale · rang dans la classe et effectif · **moyenne annuelle sur le dernier bulletin de l'année** |
+| **Signature** | signature, cachet de l'école et code QR de vérification (bulletins signés) |
 
-- **La ligne « Moyenne générale »** : total des coefficients, moyenne générale de la période précédente, moyenne générale de la période, moyenne générale de la classe, **rang**.
-- **Sur le dernier bulletin de l'année** : une ligne **« Moyenne annuelle »** ((T1 + T2 + T3) ÷ 3 ou (S1 + S2) ÷ 2) et le **rang annuel**. Elle porte la mention « provisoire » si une période n'a pas de moyenne.
-- **Vie scolaire de la période** : nombre de jours d'absence, de retards, d'absences excusées, et nombre d'incidents.
-- **Un numéro de référence** du bulletin, de la forme BJ-année-T(numéro de période)-fin du matricule.
+Ne figurent **jamais** sur le bulletin : les absences et retards, les incidents, la décision du conseil de classe, les appréciations, les moyennes de la classe, la plus faible et la plus forte moyenne, la période précédente.
 
-### Notes « NC » sur le bulletin
-Si un élève a des notes « NC » (non tranchées par le professeur), un encadré l'indique au-dessus du bulletin. **L'impression n'est pas bloquée** : ces notes sont simplement retirées du calcul (chapitre 4).
+### Obtenir un bulletin
+Dans *Notes → Bulletins* : choisissez la classe, la période, puis un élève ou **toute la classe**, et cliquez **« Bulletin PDF »**. Le bulletin s'ouvre dans un nouvel onglet : on l'imprime ou on l'enregistre. Un bulletin de toute la classe est un seul document, un bulletin par page.
 
-### Calcul adapté pour un élève ✅
-Quand le professeur a adapté le calcul pour l'élève (note non comptée ou formule particulière, chapitre 4.3), la moyenne de la matière porte un **astérisque**, et une ligne sous le tableau explique : nombre de notes non comptées, formule utilisée et motif. Rien n'est caché à la famille.
+### Quand l'application refuse de produire un bulletin
+Elle ne produit jamais un bulletin approximatif. Elle s'arrête et **explique** pourquoi, en nommant l'élève et la matière :
+- une **note manque** (« Note manquante : Awa Dossou, Français, devoir 2 ») ;
+- une **matière de la classe n'a pas de ligne** sur votre modèle ;
+- une **case est introuvable** sur votre modèle (par exemple la moyenne générale) ;
+- un **texte ne tient pas** dans sa case, même en réduisant la taille ;
+- une matière a **plus de deux devoirs** (le bulletin n'a que deux colonnes de devoir) ;
+- votre modèle **n'est pas encore prouvé** (voir 5.1 bis).
 
-✅ Le second bulletin imprimable (version « fiche de résultats » d'un seul élève) suit exactement les mêmes règles : il n'est plus bloqué par une note manquante, il compte l'effectif de la même façon et il affiche les mêmes moyennes et le même rang que le bulletin principal. Les vues de l'élève et du parent affichent elles aussi les moyennes du bulletin, sans les recalculer.
+Une note « NC » n'est jamais remplacée par un zéro silencieux : elle bloque l'impression du bulletin tant que le professeur n'a pas tranché (chapitre 4).
+
+### Bulletins des années passées ✅
+Après le passage en classe supérieure, un transfert ou un départ, le bulletin d'une période passée reste **le même document** (même classe, mêmes notes, même rang). Son code QR, s'il a été signé, reste authentique.
+
+### Tant que l'école n'a pas de modèle ✅
+L'école reçoit un **bulletin standard simple**, avec exactement le même contenu. Il sert en attendant : déposez votre modèle dès que possible.
+
+---
+
+## 5.1 bis Déposer le modèle de son école ✅
+
+Dans *Paramètres → Bulletin* :
+
+1. **Déposez votre bulletin habituel** : un PDF (enregistré depuis Word ou Excel), une photo ou un scan. Il peut être **vierge ou déjà rempli**.
+2. L'application **lit** le bulletin sur votre serveur (rien ne part ailleurs) : elle repère toute seule les colonnes (coefficient, MI, devoirs, moyenne), les lignes de matières, les cases nom, classe, période, année, matricule, moyenne générale, rang, effectif, moyenne annuelle, et la zone de signature. Les abréviations courantes sont comprises (PCT, SVT, HG, EPS, ECM, Maths…).
+3. Elle vous montre **l'aperçu** : chaque information est marquée d'une couleur. Si une case n'est pas à la bonne place, **faites-la glisser** ; vous pouvez aussi la redimensionner, ajouter une case oubliée, ou changer le rôle d'une colonne.
+4. Une **liste de contrôles** (vert, orange, rouge) dit ce qui est bon et ce qui reste à corriger.
+5. Un **aperçu rempli avec un vrai élève de l'école** montre le résultat final.
+6. Cliquez **« C'est bon »**. Le modèle est alors **prouvé** : les bulletins peuvent être produits.
+
+### Un bulletin déjà rempli prouve le modèle tout seul ✅
+Si votre fichier est un bulletin **déjà rempli** (d'un élève de l'école), l'application retrouve l'élève et la période, **recalcule** ses notes, et compare **chaque nombre**. Si tout concorde, le modèle est prouvé sans rien d'autre. S'il y a un écart, elle le dit précisément, par exemple : « Mathématiques, devoir 2 : 12 sur le bulletin, 13,5 dans l'application ». Le modèle reste alors **brouillon**.
+
+### Les anciennes valeurs sont effacées ✅
+Un bulletin déjà rempli est **nettoyé** avant d'être rempli de nouveau : seulement dans les cases de valeurs, jamais les bordures, les titres, le logo ni l'en-tête. Pour un PDF, l'ancien texte est **retiré du fichier** (il n'est pas seulement caché) : les notes d'un autre élève ne se retrouvent jamais dans un bulletin. Si un fichier ne permet pas ce nettoyage propre, l'application le refuse et explique : déposez un bulletin vierge ou un PDF exporté depuis Word ou Excel.
+
+### Fichiers refusés au dépôt ✅
+L'application refuse, en expliquant pourquoi :
+- un PDF avec des **champs de formulaire ou des annotations** : enregistrez-le « à plat » (Imprimer, puis Enregistrer en PDF) ;
+- un bulletin déjà rempli qui contient, **en dehors des cases de notes**, des textes qui ne font pas partie du bulletin (absences, appréciations, décision du conseil, moyennes de la classe, nom de l'élève d'exemple ailleurs que dans sa case) : l'application vous liste ces textes ; déposez un bulletin vierge ou retirez-les ;
+- un fichier dont les anciennes valeurs ne peuvent pas être effacées proprement.
+
+### Étape « Textes du bulletin d'exemple » ✅
+Si vous déposez un bulletin **déjà rempli**, l'application vous montre, avant tout, **chaque texte** qu'elle ne reconnaît pas comme faisant partie du modèle (hors des cases de notes) : par exemple « Né(e) le 12/03/2010 à Cotonou », « Parent : … Tél … », « Mention : Bien », « Rang 3 », « Absences : 3 », « Moyenne du trimestre : 14 ». Pour chacun, vous choisissez **Garder** (il s'imprimera sur tous les bulletins) ou **Effacer** (il disparaît de tous les bulletins).
+- Les textes qui contiennent un chiffre ou une date, le nom de l'élève d'exemple, ou qui suivent un intitulé qui ne fait pas partie du bulletin (naissance, parent, téléphone, mention, absences, appréciation, rang, effectif…) sont **déjà cochés « Effacer »**.
+- L'en-tête de l'école au-dessus du tableau (République, ministère, nom, devise, adresse), s'il ne contient ni chiffre ni information d'élève, est gardé sans question.
+- Cliquez **« Valider ces choix »** : tant que ce n'est pas fait, le modèle ne peut pas être prouvé et aucun bulletin n'est produit. Si vous changez un choix ou déplacez une case, il faut valider de nouveau.
+- Un bulletin vierge n'a pas cette étape.
+- Si vous **déplacez une case** d'un bulletin d'exemple, l'ancien emplacement de la valeur reste effacé : l'ancienne valeur ne peut jamais apparaître ailleurs.
+
+### Brouillon et prouvé ✅
+- **Brouillon** : aucun bulletin n'est produit depuis ce modèle.
+- **Prouvé** : par un bulletin d'exemple qui concorde, ou parce que vous avez vérifié l'aperçu et cliqué « C'est bon ».
+- **Essai de production** : avant d'être prouvé, l'application écrit réellement un bulletin sur votre modèle pour chaque cycle couvert (avec un vrai élève de l'école, ou des notes d'essai s'il manque des notes) et le relit. Si une matière, une case ou un texte pose problème, « C'est bon » est refusé avec la raison.
+- Une case ne peut pas être placée sur le texte du modèle (en-tête, intitulés), sur une autre case ni dans le tableau.
+- Si vous **déplacez une case** après coup, le modèle redevient brouillon : il faut confirmer de nouveau.
+- Un modèle déposé avant ces contrôles doit être **déposé de nouveau** (l'application le dit).
+- Un PDF qui se décompresse en une taille démesurée est refusé.
+- Limites : 12 modèles au plus par école, 10 dépôts par heure, 120 élèves au plus pour un PDF de classe.
+
+### Un modèle par cycle, par niveau, par série ✅
+Le primaire, le **premier cycle** (collège, 6ᵉ à 3ᵉ) et le **second cycle** (lycée, 2nde à Tle) ont chacun leur bulletin. Au dépôt, vous indiquez les classes couvertes : **tout un cycle**, **certains niveaux** (6ᵉ, 5ᵉ…), ou **une série du lycée** (C, D, A1…) si l'école a un bulletin par série.
+- Le choix **le plus précis l'emporte** : série, puis niveau, puis cycle.
+- Deux modèles ne peuvent pas couvrir le même niveau au même degré de précision : l'application refuse et vous dit lequel gêne.
+- Un modèle ne sert **jamais** à la fois au primaire et au secondaire. Collège et lycée ne partagent un modèle que si vous le demandez expressément.
+- L'écran **Classes couvertes** liste chaque niveau (et série) avec son modèle, ou « pas encore de modèle → bulletin standard ».
+- Au primaire, la ligne de matière ne contient que le coefficient et la moyenne : le modèle du primaire n'a pas besoin des colonnes MI et devoirs.
+
+### Plusieurs modèles, archivage ✅
+Vous pouvez déposer plusieurs modèles (primaire, collège, lycée…). **Archiver** un modèle le retire de l'usage sans rien effacer.
+
+### Déposer sa signature et le cachet ✅
+Toujours dans *Paramètres → Bulletin*, le chef d'établissement dépose **une seule fois** l'image de sa signature et celle du cachet de l'école (PNG, JPEG ou WebP, 1 Mo au plus). Ils s'impriment, avec le code QR, dans la zone de signature repérée sur votre modèle, seulement sur les bulletins **signés**.
+
+### Signer les bulletins de la classe ✅
+1. Le conseil de classe doit d'abord être **validé** pour la période. Tant qu'il ne l'est pas, la signature est refusée.
+2. Dans *Notes → Bulletins*, après avoir choisi la classe et la période, le bouton **« Signer les bulletins de la classe »** signe d'un coup tous les bulletins de la classe.
+3. Chaque bulletin signé porte la signature, le cachet et un **code QR**. Quiconque scanne ce code (sans compte) voit si le bulletin est **authentique**, **modifié depuis la signature** ou **remplacé**. Cette page n'affiche **aucune information sur l'élève** : seulement l'établissement, la classe, la période, la fonction du signataire et la date.
+
+### Si une note change après la signature ✅
+Le bulletin est signalé « modifié depuis la signature » et son code QR cesse d'être valide. Le bouton propose de **signer de nouveau** les bulletins concernés. L'ancienne signature est **conservée dans l'historique**, marquée comme remplacée : rien n'est effacé. La signature couvre **exactement ce qui est imprimé et le modèle utilisé** : changer une appréciation, la vie scolaire ou la décision du conseil (qui ne sont plus sur le bulletin) ne l'invalide pas ; changer de modèle ou déplacer une case, si. Les bulletins signés **avant** ce changement restent « signés » tant que leurs notes ne changent pas (rien n'est effacé).
+
+### Qui peut signer : la délégation ✅
+- Le **chef d'établissement** (directeur ou administrateur de l'école) signe sans formalité.
+- Un **censeur ou un directeur des études** ne signe que si le chef d'établissement le lui a **accordé expressément, pour une période précise**, dans *Paramètres → Bulletin → Délégation de signature*. Pour une autre période, la signature lui reste refusée.
+- Le chef d'établissement peut **retirer** la délégation à tout moment. La liste garde la trace de qui a reçu la délégation, de qui l'a accordée, quand, et pour quelle période.
+- Chaque dépôt de modèle, confirmation, archivage, signature et délégation est enregistré dans le journal d'audit de l'école.
+
+### Ce qui est encore limité 🔧
+- Les bulletins photographiés de travers, très abîmés, ou dont les intitulés sont manuscrits sont mal lus : dites-le à l'application en glissant les cases, ou déposez un PDF.
+- Un bulletin d'exemple ne prouve le modèle que s'il est déposé en même temps que lui.
+- Le bulletin n'a que deux colonnes de devoir : une matière avec trois devoirs ou plus est refusée tant que le calcul de l'école n'est pas adapté.
 
 ---
 

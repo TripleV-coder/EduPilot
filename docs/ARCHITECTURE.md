@@ -12,7 +12,7 @@ EduPilot est une application SaaS (Software as a Service) de gestion scolaire co
 - **Framework**: Next.js 16 (App Router)
 - **Langage**: TypeScript 5.7
 - **Styling**: Tailwind CSS 3.4 + Radix UI
-- **Animations**: Framer Motion 12
+- **Animations**: CSS (keyframes Tailwind / EduFlow), aucune bibliothèque d'animation
 - **State Management**: React Hooks + Server Components
 - **Forms**: React Hook Form + Zod validation
 - **Graphiques**: Recharts
@@ -27,7 +27,7 @@ EduPilot est une application SaaS (Software as a Service) de gestion scolaire co
 
 ### Base de données
 - **SGBD**: PostgreSQL 16
-- **Cache**: Redis (Upstash)
+- **Cache et état partagé**: mémoire bornée + PostgreSQL (Redis retiré, ADR-0013)
 - **Migration**: Prisma Migrate
 
 ### Infrastructure
@@ -60,12 +60,12 @@ EduPilot est une application SaaS (Software as a Service) de gestion scolaire co
                   │
 ┌─────────────────▼───────────────────────┐
 │         Couche Accès Données            │
-│      (Prisma ORM, Redis Cache)          │
+│   (Prisma ORM, cache mémoire borné)     │
 └─────────────────┬───────────────────────┘
                   │
 ┌─────────────────▼───────────────────────┐
 │            Base de Données              │
-│           (PostgreSQL + Redis)          │
+│  (PostgreSQL, y compris état partagé)   │
 └─────────────────────────────────────────┘
 ```
 
@@ -143,7 +143,7 @@ edupilot/
 │   │   ├── rbac/             # Rôles et permissions
 │   │   ├── security/         # Sécurité (IP client, consentement, RGPD, rétention, audit)
 │   │   ├── services/         # Business logic
-│   │   ├── cache/            # Cache (Redis + mémoire)
+│   │   ├── cache/            # Cache mémoire borné (état partagé : PostgreSQL)
 │   │   ├── utils/            # Utilitaires généraux
 │   │   ├── env.ts            # Variables d'environnement validées
 │   │   ├── rate-limit.ts     # Limites de débit
@@ -263,7 +263,7 @@ PARENT (Parent d'élève)
 ┌────────────────────┐
 │  Prisma + Cache    │
 │ - DB query         │
-│ - Redis cache      │
+│ - cache mémoire    │
 └──────┬─────────────┘
        │
        ▼
@@ -276,8 +276,8 @@ PARENT (Parent d'élève)
 
 **Caching multi-niveau** :
 1. **React Server Components** : Cache automatique côté serveur
-2. **Redis** : Cache distribué pour les données fréquemment accédées
-3. **In-memory** : Fallback pour le développement
+2. **Mémoire bornée** : cache par instance, clé par utilisateur et par école
+3. **PostgreSQL** : état partagé entre instances (débit, file de tâches), Redis retiré (ADR-0013)
 
 **Lazy Loading** :
 - Composants chargés à la demande
@@ -321,9 +321,9 @@ export async function requireRole(
 ```
 
 ### 3. Rate Limiting
-- Upstash Redis pour le rate limiting distribué
+- Compteurs de débit partagés dans PostgreSQL (aucun Redis, ADR-0013)
 - Limites différenciées par type d'endpoint
-- Fallback in-memory pour le développement
+- Comptage en périphérie (`proxy.ts`) puis dans `createApiHandler`
 
 ### 4. Protection XSS/CSRF
 - Content Security Policy (CSP) stricte

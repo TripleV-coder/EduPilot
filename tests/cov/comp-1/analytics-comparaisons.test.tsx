@@ -101,11 +101,13 @@ describe("MultiClassComparison", () => {
         expect(api.calls()).toHaveLength(0);
     });
 
-    it.skip("BUG: une erreur HTTP du comparatif doit afficher l'état d'erreur, pas « Sélectionnez au moins une classe »", async () => {
+    it("une erreur HTTP du comparatif affiche l'état d'erreur, pas « Sélectionnez au moins une classe »", async () => {
         asRole("DIRECTOR");
         mockApi({ "GET /api/analytics/class-comparison": apiStatus(403, { error: "Accès refusé" }) });
         renderPage(<MultiClassComparison classes={CLASSES} academicYearId="y1" />);
         expect(await screen.findByText("Erreur de chargement des données")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+        expect(screen.queryByText("Sélectionnez au moins une classe")).not.toBeInTheDocument();
     });
 });
 

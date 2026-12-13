@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Write", "Glob", "Grep", "Skill", "Agent", "TodoWrite",
+      "Bash(npm:*)", "Bash(npx:*)", "Bash(node:*)", "Bash(tsx:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+      "Bash(git add:*)", "Bash(git commit:*)", "Bash(git stash:*)", "Bash(git bisect:*)",
+      "Bash(git rev-parse:*)", "Bash(git branch:*)", "Bash(git ls-files:*)", "Bash(git grep:*)",
+      "Bash(ffmpeg:*)", "Bash(ffprobe:*)", "Bash(Xvfb:*)", "Bash(xvfb-run:*)",
+      "Bash(docker compose:*)", "Bash(docker run:*)", "Bash(docker ps:*)", "Bash(docker exec:*)",
+      "Bash(docker logs:*)", "Bash(docker stop:*)", "Bash(docker rm:*)", "Bash(psql:*)",
+      "Bash(bash scripts/:*)", "Bash(bash e2e/:*)", "Bash(sh scripts/:*)",
+      "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+      "Bash(find:*)", "Bash(sed:*)", "Bash(awk:*)", "Bash(sort:*)", "Bash(uniq:*)", "Bash(cut:*)",
+      "Bash(mkdir:*)", "Bash(cp:*)", "Bash(mv:*)", "Bash(touch:*)", "Bash(sleep:*)", "Bash(kill:*)",
+      "Bash(pkill:*)", "Bash(lsof:*)", "Bash(du:*)", "Bash(jq:*)", "Bash(echo:*)", "Bash(test:*)",
+      "Bash(curl -s http://localhost:*)", "Bash(curl http://localhost:*)",
+      "Bash(pdftoppm:*)", "Bash(pdfinfo:*)", "Bash(chromium:*)", "Bash(google-chrome:*)"
+    ],
+    "deny": [
+      "Bash(git push:*)", "Bash(git reset --hard:*)", "Bash(git clean:*)", "Bash(git remote:*)",
+      "Bash(gh:*)", "Bash(ssh:*)", "Bash(scp:*)", "Bash(rsync:*)", "Bash(vercel:*)",
+      "Bash(npm publish:*)", "Bash(docker push:*)", "Bash(docker login:*)", "Bash(sudo:*)",
+      "Bash(rm -rf /:*)", "Bash(rm -rf ~:*)"
+    ]
+  }
+}

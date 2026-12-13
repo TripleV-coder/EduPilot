@@ -20,6 +20,8 @@ import {
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageError } from "@/components/layout/page-states";
 import { NewScholarshipDialog } from "@/components/scholarships/new-scholarship-dialog";
+import { ManageScholarshipDialog, type ManagedScholarship, type ScholarshipMode } from "@/components/scholarships/manage-scholarship-dialog";
+import { useRBAC } from "@/lib/hooks/use-rbac";
 import { exportToCSV } from "@/lib/utils/export";
 
 type ScholarshipType =
@@ -130,6 +132,10 @@ function ScholarshipsPageContent() {
     const [filter, setFilter] = useState<Filter>("all");
     const [creating, setCreating] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    // Modifier / annuler : direction seule (comme l'API), motif obligatoire (0f)
+    const { canAccess } = useRBAC();
+    const canManage = canAccess({ roles: ["SCHOOL_ADMIN", "DIRECTOR"] });
+    const [managed, setManaged] = useState<{ scholarship: ManagedScholarship; mode: ScholarshipMode } | null>(null);
 
     useEffect(() => {
         const load = async () => {
@@ -168,7 +174,7 @@ function ScholarshipsPageContent() {
                 s.percentage != null ? `${s.percentage} %` : "",
                 new Date(s.startDate).toLocaleDateString("fr-FR"),
                 s.endDate ? new Date(s.endDate).toLocaleDateString("fr-FR") : "",
-                s.isActive ? "Active" : "En attente",
+                s.isActive ? "Active" : "Désactivée",
             ]),
         });
     };
@@ -214,6 +220,7 @@ function ScholarshipsPageContent() {
         }));
     }, [scholarships, totalBudget]);
 
+    // Une bourse inactive a été désactivée (retirée) : jamais « en attente ».
     const pending = scholarships.filter((s) => !s.isActive).length;
 
     const typeCounts = useMemo(() => {
@@ -231,7 +238,7 @@ function ScholarshipsPageContent() {
                     title="Bourses & aides scolaires"
                     description={
                         scholarships.length > 0
-                            ? `${activeScholarships.length} boursier${activeScholarships.length > 1 ? "s" : ""} actif${activeScholarships.length > 1 ? "s" : ""} · ${compactAmount(totalBudget)} FCFA distribués · ${pending} en attente`
+                            ? `${activeScholarships.length} boursier${activeScholarships.length > 1 ? "s" : ""} actif${activeScholarships.length > 1 ? "s" : ""} · ${compactAmount(totalBudget)} FCFA distribués · ${pending} désactivée${pending > 1 ? "s" : ""}`
                             : "Suivi des bourses et aides distribuées aux élèves"
                     }
                     breadcrumbs={[
@@ -272,10 +279,10 @@ function ScholarshipsPageContent() {
                         variant="brand"
                     />
                     <MetricCard
-                        label="En attente"
+                        label="Désactivées"
                         value={String(pending)}
                         icon="clock"
-                        variant={pending > 0 ? "warning" : "neutral"}
+                        variant="neutral"
                     />
                     <MetricCard
                         label="Sources distinctes"
@@ -357,6 +364,7 @@ function ScholarshipsPageContent() {
                                                 "Période",
                                                 "Critères / notes",
                                                 "État",
+                                                ...(canManage ? ["Actions"] : []),
                                             ].map((h) => (
                                                 <th
                                                     key={h}
@@ -379,7 +387,7 @@ function ScholarshipsPageContent() {
                                         {filtered.length === 0 ? (
                                             <tr>
                                                 <td
-                                                    colSpan={6}
+                                                    colSpan={canManage ? 7 : 6}
                                                     style={{
                                                         padding: "32px 14px",
                                                         textAlign: "center",
@@ -522,16 +530,47 @@ function ScholarshipsPageContent() {
                                                                 variant={
                                                                     s.isActive
                                                                         ? "success"
-                                                                        : "warning"
+                                                                        : "neutral"
                                                                 }
                                                                 size="sm"
                                                                 dot={!s.isActive}
                                                             >
                                                                 {s.isActive
                                                                     ? "Active"
-                                                                    : "À valider"}
+                                                                    : "Désactivée"}
                                                             </Badge>
                                                         </td>
+                                                        {canManage ? (
+                                                            <td style={{ padding: "12px 14px", whiteSpace: "nowrap" }}>
+                                                                {(
+                                                                    <div style={{ display: "flex", gap: 6 }}>
+                                                                        {(s.isActive ? (["edit", "cancel"] as const) : (["reactivate"] as const)).map((mode) => (
+                                                                            <Button
+                                                                                key={mode}
+                                                                                variant={mode === "cancel" ? "ghost" : "secondary"}
+                                                                                size="sm"
+                                                                                onClick={() =>
+                                                                                    setManaged({
+                                                                                        mode,
+                                                                                        scholarship: {
+                                                                                            id: s.id,
+                                                                                            name: s.name,
+                                                                                            amount: s.amount,
+                                                                                            percentage: s.percentage,
+                                                                                            endDate: s.endDate,
+                                                                                            notes: s.notes,
+                                                                                            studentName: name,
+                                                                                        },
+                                                                                    })
+                                                                                }
+                                                                            >
+                                                                                {mode === "edit" ? "Modifier" : mode === "cancel" ? "Annuler" : "Réactiver"}
+                                                                            </Button>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                        ) : null}
                                                     </tr>
                                                 );
                                             })
@@ -642,6 +681,12 @@ function ScholarshipsPageContent() {
                     open={creating}
                     onOpenChange={setCreating}
                     onCreated={() => setReloadKey((k) => k + 1)}
+                />
+                <ManageScholarshipDialog
+                    scholarship={managed?.scholarship ?? null}
+                    mode={managed?.mode ?? "edit"}
+                    onClose={() => setManaged(null)}
+                    onDone={() => setReloadKey((k) => k + 1)}
                 />
             </PageShell>
 

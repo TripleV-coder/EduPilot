@@ -91,6 +91,9 @@ export async function seedTenantGraph(prefix: string) {
   });
   const subjectCategory = await prisma.subjectCategory.create({ data: { schoolId, name: "Sciences", code: uniqueCode("SCI") } });
   const configOption = await prisma.configOption.create({ data: { schoolId, category: "room", code: uniqueCode("R"), label: "Salle 1" } });
+  const fiscalDeadline = await prisma.configOption.create({
+    data: { schoolId, category: "FISCAL_DEADLINE", code: uniqueCode("FD"), label: "ITS et VPS", metadata: { day: 10, month: null } },
+  });
   const importTemplate = await prisma.importTemplate.create({ data: { schoolId, name: "Modèle", type: "STUDENTS", mappings: {}, createdById: admin.id } });
   const communicationTemplate = await prisma.communicationTemplate.create({ data: { schoolId, name: "Relance", content: "Bonjour" } });
   const cagnotte = await prisma.cagnotte.create({ data: { schoolId, title: "Voyage", targetFcfa: BigInt(100000), deadline: day("2026-06-01") } });
@@ -102,6 +105,24 @@ export async function seedTenantGraph(prefix: string) {
   const payroll = await prisma.payrollEntry.create({ data: { schoolId, userId: teacherUser.id, period: "2026-03", baseSalary: 150000, netAmount: 140000 } });
   const signature = await prisma.documentSignature.create({
     data: { schoolId, docType: "REPORT_CARD", docId: student.id, signerName: "Directeur", signerRole: "DIRECTOR", method: "DRAWN", contentHash: "0".repeat(64) },
+  });
+  const delegation = await prisma.signatureDelegation.create({
+    data: { schoolId, delegateId: studentUser.id, periodId: period.id, grantedById: admin.id },
+  });
+  // Modèle de bulletin déposé par l'école (2026-12-08) : fichier PDF réel + mise en page minimale
+  const { PDFDocument } = await import("pdf-lib");
+  const blankDoc = await PDFDocument.create();
+  blankDoc.addPage([595.28, 841.89]);
+  const modelFile = `model_${prefix}_${Date.now()}.pdf`;
+  const modelBytes = Buffer.from(await blankDoc.save());
+  await prisma.storedFile.create({
+    data: { type: "bulletin-model", storedFilename: modelFile, originalFilename: "modele.pdf", mimeType: "application/pdf", size: modelBytes.length, data: new Uint8Array(modelBytes), uploaderId: admin.id, schoolId },
+  });
+  const bulletinTemplate = await prisma.bulletinTemplate.create({
+    data: {
+      schoolId, name: `Modèle ${prefix}`, sourceKind: "PDF", fileName: modelFile, originalName: "modele.pdf", cycles: [], classLevelIds: [], series: [],
+      layout: { version: 1, page: { width: 595.28, height: 841.89 }, source: "PDF", cellFill: [1, 1, 1], header: null, columns: [], rows: [], fields: [], filled: false, warnings: [] },
+    },
   });
   const alumni = await prisma.alumni.create({ data: { schoolId, firstName: "Ancien", lastName: prefix, graduationYear: 2020 } });
 
@@ -139,7 +160,7 @@ export async function seedTenantGraph(prefix: string) {
     ids: {
       school: schoolId, subject: subject.id, alumni: alumni.id, class: klass.id, announcement: announcement.id,
       appointment: appointment.id, cagnotte: cagnotte.id, holiday: holiday.id, certificate: certificate.id,
-      communicationTemplate: communicationTemplate.id, dataRequest: dataRequest.id, configOption: configOption.id,
+      communicationTemplate: communicationTemplate.id, dataRequest: dataRequest.id, configOption: configOption.id, fiscalDeadline: fiscalDeadline.id,
       course: course.id, evaluationType: evaluationType.id, event: event.id, examTemplate: examTemplate.id,
       examSession: examSession.id, payment: payment.id, grade: grade.id, homework: homework.id, submission: submission.id,
       importTemplate: importTemplate.id, incident: incident.id, lesson: lesson.id, medicalRecord: medicalRecord.id,
@@ -154,6 +175,7 @@ export async function seedTenantGraph(prefix: string) {
       walletAccount: walletAccount.id, psyAppointment: psyAppointment.id, parentUser: parentUser.id,
       fee: fee.id, classSubject: classSubject.id, club: club.id, question: question.id, correction: correction.id,
       contribution: contribution.id, invitation: invitation.id, paymentAccount: paymentAccount.id,
+      delegation: delegation.id, bulletinTemplate: bulletinTemplate.id,
     },
   };
 }

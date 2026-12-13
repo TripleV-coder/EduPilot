@@ -18,7 +18,7 @@ import {
   GraduationCap, ArrowLeft, Download, Loader2, 
   CalendarCheck, 
   Edit, ShieldAlert, HeartPulse, Banknote, Activity, 
-  UserCircle, CreditCard
+  UserCircle, CreditCard, ArrowRightLeft
 } from "lucide-react";
 import { StudentGradesTab } from "@/components/students/student-grades-tab";
 import { ExternalAveragesCard } from "@/components/students/external-averages-card";
@@ -34,6 +34,7 @@ import {
   StudentInterventionPlan,
 } from "@/components/ai/student-risk-card";
 import { StudentEditDialog } from "@/components/students/student-edit-dialog";
+import { StudentTransferDialog } from "@/components/students/student-transfer-dialog";
 import { RoleActionGuard } from "@/components/guard/role-action-guard";
 import { StudentProfile360 } from "@/components/students/student-profile-360";
 import { ParentLinkCodeDialog } from "@/components/students/parent-link-code-dialog";
@@ -42,6 +43,7 @@ import { FetchError } from "@/lib/http-error";
 
 type StudentDetail = {
   id: string;
+  schoolId?: string;
   studentNumber?: string;
   matricule?: string;
   user?: {
@@ -50,7 +52,8 @@ type StudentDetail = {
     email: string;
     phone: string | null;
     isActive: boolean;
-    school?: { name: string };
+    schoolId?: string | null;
+    school?: { id?: string; name: string };
   };
   enrollments?: Array<{
     class?: { name: string; classLevel?: { level: string } };
@@ -97,6 +100,7 @@ function StudentDetailPageContent() {
   // s'affiche plus comme une panne à « réessayer » (audit AUD-12).
   const [loadError, setLoadError] = useState<unknown>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isTransferDialogOpen, setIsTransferDialogOpen] = useState(false);
   const [fromListTransition, setFromListTransition] = useState(false);
   const { data: sessionData } = useSession();
   const role = sessionData?.user?.role ?? "";
@@ -232,6 +236,19 @@ function StudentDetailPageContent() {
                   <Edit className="h-3.5 w-3.5" />
                   Modifier le profil
                 </Button>
+              </RoleActionGuard>
+              <RoleActionGuard allowedRoles={["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "NETWORK_ADMIN"]}>
+                {student?.id ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs font-bold gap-2"
+                    onClick={() => setIsTransferDialogOpen(true)}
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    Transférer
+                  </Button>
+                ) : null}
               </RoleActionGuard>
               <Button variant="outline" size="sm" className="h-8 text-xs font-bold" onClick={() => router.back()}>
                 <ArrowLeft className="h-3.5 w-3.5 mr-2" />
@@ -414,7 +431,11 @@ function StudentDetailPageContent() {
               {/* Santé tab */}
               {tabs.health ? (
                 <TabsContent value="sante" className="mt-0">
-                  <StudentHealthTab studentId={id} />
+                  <StudentHealthTab
+                    studentId={id}
+                    // Mêmes rôles que HEALTH_CONTACT_WRITE_ROLES (serveur) : santé + parent.
+                    canComplete={["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "NURSE", "SECRETARY", "PARENT"].includes(role)}
+                  />
                 </TabsContent>
               ) : null}
 
@@ -452,6 +473,21 @@ function StudentDetailPageContent() {
             onSuccess={fetchStudent}
           />
         )}
+        {student && (student.schoolId || student.user?.schoolId || student.user?.school?.id) ? (
+          <StudentTransferDialog
+            studentId={student.id}
+            studentName={name}
+            currentSchoolId={
+              student.schoolId || student.user?.schoolId || student.user?.school?.id || ""
+            }
+            open={isTransferDialogOpen}
+            onOpenChange={setIsTransferDialogOpen}
+            onSuccess={() => {
+              void fetchStudent();
+              router.push("/dashboard/students");
+            }}
+          />
+        ) : null}
       </div>
       </PageShell>
     </>

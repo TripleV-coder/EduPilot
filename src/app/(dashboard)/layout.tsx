@@ -12,6 +12,7 @@ import { getMaintenanceState, maintenanceBlocksRole } from "@/lib/system/mainten
 import { ConsentScreen } from "@/components/compliance/consent-screen";
 import { getPendingConsent } from "@/lib/security/consent";
 import { runWithDbContext } from "@/lib/db/db-context";
+import { TrialEndingBanner } from "@/components/system/trial-ending-banner";
 import { dbContextForSession } from "@/lib/db/session-db-context";
 
 // Espace connecté : jamais indexé par les moteurs de recherche.
@@ -58,6 +59,7 @@ export default async function DashboardLayout({
                 header={<EduTopBar />}
             >
                 <div className="eduflow-scope" style={{ background: "var(--eduflow-surface-page)" }}>
+                    <TrialEndingBanner session={session} />
                     <ErrorBoundary name="DashboardLayout">{children}</ErrorBoundary>
                 </div>
                 <EduMobileNav />

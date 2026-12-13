@@ -82,4 +82,14 @@ design_handoff_edupilot/
 e2e/tour/output/
 
 # Configuration locale de Claude Code (propre à chaque poste)
-.claude/
+.claude/*
+!.claude/commands/
+
+# Documents de présentation confidentiels : jamais dans un dépôt public
+docs/presentation/
+
+# Reprise sur un autre PC (2026-12-07)
+transfert/
+docs/reprise/logs/
+e2e/film/output/
+scripts/demo/COMPTES.md

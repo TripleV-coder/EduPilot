@@ -46,11 +46,15 @@ export function MultiClassComparison({
   const queryParams = new URLSearchParams({ academicYearId });
   selectedClasses.forEach((id) => queryParams.append("classIds", id));
 
-  const { data: comparisons = [], isLoading } = useSWR<ClassComparisonData[]>(
+  const { data, error, isLoading, mutate } = useSWR<ClassComparisonData[]>(
     selectedClasses.length > 0 ? `/api/analytics/class-comparison?${queryParams.toString()}` : null,
     fetcher,
     { revalidateOnFocus: false }
   );
+  // Une erreur serveur (refus, panne) ne doit jamais passer pour une
+  // sélection vide : elle a son propre état, avec « Réessayer ».
+  const comparisons = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  const failed = Boolean(error) || (data !== undefined && !Array.isArray(data));
 
   const chartData = useMemo(() => {
     if (!Array.isArray(comparisons)) return [];
@@ -114,9 +118,20 @@ export function MultiClassComparison({
           <div className="h-80 flex items-center justify-center text-muted-foreground">
             Chargement...
           </div>
+        ) : failed ? (
+          <div role="alert" className="h-80 flex flex-col items-center justify-center gap-3 text-destructive">
+            <p>Erreur de chargement des données</p>
+            <Button variant="outline" size="sm" onClick={() => void mutate()}>
+              Réessayer
+            </Button>
+          </div>
+        ) : selectedClasses.length === 0 ? (
+          <div className="h-80 flex items-center justify-center text-muted-foreground">
+            Sélectionnez au moins une classe
+          </div>
         ) : comparisonsArray.length === 0 ? (
           <div className="h-80 flex items-center justify-center text-muted-foreground">
-            {Array.isArray(comparisons) ? "Sélectionnez au moins une classe" : "Erreur de chargement des données"}
+            Aucune donnée pour les classes choisies
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={300}>

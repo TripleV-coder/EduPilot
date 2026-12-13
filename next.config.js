@@ -24,6 +24,36 @@ const nextConfig = {
   
   // Strict mode pour détecter les problèmes
   reactStrictMode: true,
+
+  // Lecture et écriture des modèles de bulletin (ADR-0016) : paquets natifs ou WebAssembly
+  // chargés tels quels (jamais regroupés), avec leurs données (polices, langue française).
+  serverExternalPackages: ["pdfjs-dist", "pdf-lib", "@pdf-lib/fontkit", "tesseract.js", "tesseract.js-core", "@tesseract.js-data/fra", "@napi-rs/canvas", "sharp"],
+  outputFileTracingIncludes: {
+    "/api/bulletins/**": [
+      "./node_modules/pdfjs-dist/standard_fonts/**",
+      "./node_modules/pdfjs-dist/legacy/build/**",
+      "./node_modules/tesseract.js/src/**",
+      "./node_modules/tesseract.js/package.json",
+      "./node_modules/bmp-js/**",
+      "./node_modules/idb-keyval/**",
+      "./node_modules/is-url/**",
+      "./node_modules/node-fetch/**",
+      "./node_modules/regenerator-runtime/**",
+      "./node_modules/wasm-feature-detect/**",
+      "./node_modules/zlibjs/**",
+      "./node_modules/pdf-lib/**",
+      "./node_modules/@pdf-lib/**",
+      "./node_modules/pako/**",
+      "./node_modules/tslib/**",
+      "./node_modules/qrcode/**",
+      "./node_modules/tesseract.js-core/**",
+      "./node_modules/@tesseract.js-data/fra/package.json",
+      "./node_modules/@tesseract.js-data/fra/4.0.0_best_int/**",
+      "./node_modules/@napi-rs/canvas*/**",
+      "./node_modules/sharp/**",
+      "./node_modules/@img/**",
+    ],
+  },
   
   // Note: swcMinify est maintenant activé par défaut dans Next.js 16+
 

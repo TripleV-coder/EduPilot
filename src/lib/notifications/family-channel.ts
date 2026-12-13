@@ -32,6 +32,13 @@ export interface FamilyMessage {
     userId?: string | null;
     /** Le SMS est-il permis si WhatsApp n'aboutit pas ? */
     smsFallback: boolean;
+    /**
+     * Message à secret (code de connexion) : le journal d'envoi n'en garde pas le
+     * texte. Le SMS de secours ne part alors que sur un refus immédiat de WhatsApp
+     * (le texte est dans la tâche) ; un échec signalé plus tard par Meta n'en
+     * déclenche pas, faute de texte conservé.
+     */
+    sensitive?: boolean;
 }
 
 export interface FamilyQueueResult {
@@ -50,6 +57,8 @@ export interface FamilyLogMetadata {
     /** Numéro d'origine et texte : nécessaires au SMS de secours. */
     phone: string;
     text: string;
+    /** Texte non conservé (voir FamilyMessage.sensitive). */
+    sensitive?: boolean;
     /** « SMS » une fois le secours programmé. */
     fallback?: "SMS";
     [key: string]: Prisma.JsonValue | undefined;
@@ -109,7 +118,8 @@ export async function queueFamilyMessages(items: FamilyMessage[], type = "TRANSA
                     kind: item.kind,
                     smsFallback: item.smsFallback,
                     phone: item.phone,
-                    text: item.message,
+                    text: item.sensitive ? "[message confidentiel non conservé]" : item.message,
+                    ...(item.sensitive ? { sensitive: true } : {}),
                 } satisfies FamilyLogMetadata,
             })),
             select: { id: true },
@@ -146,7 +156,7 @@ export async function queueFamilyMessages(items: FamilyMessage[], type = "TRANSA
  * SMS (une notification d'échec rejouée par Meta n'en renvoie pas un second).
  * Retourne vrai si un SMS a été programmé.
  */
-export async function markFailedAndFallback(logId: string, error: string): Promise<boolean> {
+export async function markFailedAndFallback(logId: string, error: string, liveText?: string): Promise<boolean> {
     const log = await prisma.communicationLog.findUnique({ where: { id: logId }, select: { schoolId: true, metadata: true } });
     if (!log) return false;
     const transitioned = await prisma.communicationLog.updateMany({
@@ -156,8 +166,10 @@ export async function markFailedAndFallback(logId: string, error: string): Promi
     if (transitioned.count === 0) return false;
 
     const meta = (log.metadata ?? {}) as Partial<FamilyLogMetadata>;
-    if (!meta.smsFallback || !meta.phone || !meta.text || !meta.kind || !isSmsProviderConfigured()) return false;
-    await enqueueJobs([smsJob({ phone: meta.phone, message: meta.text, kind: meta.kind, schoolId: log.schoolId })]);
+    // Message confidentiel : seul le texte de la tâche en cours peut servir au secours
+    const text = meta.sensitive ? liveText : meta.text;
+    if (!meta.smsFallback || !meta.phone || !text || !meta.kind || !isSmsProviderConfigured()) return false;
+    await enqueueJobs([smsJob({ phone: meta.phone, message: text, kind: meta.kind, schoolId: log.schoolId })]);
     await prisma.communicationLog.update({
         where: { id: logId },
         data: { metadata: { ...meta, fallback: "SMS" } as Prisma.InputJsonValue },

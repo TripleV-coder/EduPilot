@@ -9,6 +9,7 @@ import { z } from "zod";
 import { logger } from "@/lib/utils/logger";
 import { assertModelAccess } from "@/lib/security/tenant";
 import { createApiHandler } from "@/lib/api/api-helpers";
+import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
 
 const payInstallmentSchema = z.object({
   method: z.enum(["CASH", "MOBILE_MONEY_MTN", "MOBILE_MONEY_MOOV", "BANK_TRANSFER", "CHECK", "OTHER"]),
@@ -112,8 +113,10 @@ export const POST = createApiHandler(
         if (position < 0) return refuse(404, "Mensualité non trouvée");
         const target = coverage[position];
         if (target.outstanding <= 0) refuse(400, "Mensualité déjà payée");
+        const allowPick =
+          (await getSchoolParameters(plan.fee.schoolId)).finance.parentMayPickInstallment === 1;
         const oldest = coverage.find((c) => c.outstanding > 0)!;
-        if (oldest.installment.id !== installmentId) {
+        if (!allowPick && oldest.installment.id !== installmentId) {
           refuse(
             409,
             `Réglez d'abord l'échéance du ${dateFr.format(oldest.installment.dueDate)} (reste ${oldest.outstanding} FCFA) : les paiements sont imputés aux échéances les plus anciennes.`,

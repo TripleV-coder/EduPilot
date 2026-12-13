@@ -168,11 +168,45 @@ export const PARAMETER_SECTIONS = [
     {
         key: "finance",
         title: "Finances",
-        description: "Relances de paiement et échéanciers.",
+        description: "Relances de paiement, échéanciers et règles familiales.",
         params: [
             p("reminderLeadDays", "Rappel avant l'échéance", "jours", 0, 60, 7),
             p("criticalOverdueDays", "Retard critique après", "jours", 1, 365, 30),
             p("minInstallmentAmount", "Montant minimum d'une échéance", "FCFA", 1, 10_000_000, 10),
+            p(
+                "holdBulletinIfUnpaid",
+                "Retenir le bulletin si impayé",
+                "0 = non · 1 = oui",
+                0,
+                1,
+                0,
+                "Désactivé par défaut (notes de service MESTFP 2017/2025 : ne pas retenir documents pour impayé). Si activé, le bulletin n'est remis au parent et à l'élève que si le reste à payer obligatoire est nul ; la direction et les enseignants le voient toujours — pratique commerciale privée, hors recommandation officielle.",
+            ),
+            p(
+                "parentMayPickInstallment",
+                "Le parent choisit une échéance précise",
+                "0 = non · 1 = oui",
+                0,
+                1,
+                0,
+                "Désactivé par défaut : imputation chronologique (plus ancienne échéance), usage courant des écoles privées béninoises. Si activé, le parent peut cibler une échéance ouverte.",
+            ),
+        ],
+    },
+    {
+        key: "attendance",
+        title: "Présences",
+        description: "Organisation de l'appel quotidien.",
+        params: [
+            p(
+                "attendanceBySlot",
+                "Appel par créneau (matin / après-midi)",
+                "0 = non · 1 = oui",
+                0,
+                1,
+                1,
+                "Activé par défaut : régime discontinu du primaire béninois (matin + après-midi). Désactiver pour un seul appel journalier (ou si l'appel se fait cours par cours ailleurs).",
+            ),
         ],
     },
     {
@@ -200,6 +234,7 @@ export const PARAMETER_SECTIONS = [
             p("parentLinkCodeDays", "Validité d'un code de rattachement parent", "jours", 1, 90, 14),
             p("canteenTicketDays", "Validité d'un ticket de cantine", "jours", 1, 365, 30),
             p("libraryLoanDays", "Durée d'un prêt de bibliothèque (proposée)", "jours", 1, 120, 14),
+            p("phoneLoginDailyCodes", "Codes de connexion par téléphone envoyés par jour", "codes par jour", 10, 5000, 300, "Plafond quotidien pour l'établissement : chaque code est un SMS ou un message WhatsApp à sa charge."),
         ],
     },
 ] as const;

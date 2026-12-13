@@ -26,6 +26,11 @@ L'ancienne inscription est conservée comme historique et ne compte plus dans le
 - ✅ Le rachat s'active dans *Paramètres → Règles de l'établissement* (désactivé par défaut).
 - ✅ Contrôle à l'enregistrement : promouvoir un élève dont la moyenne annuelle est **sous le seuil** est refusé si le rachat n'est pas activé, ou si le **conseil de classe de la dernière période** n'est pas validé. Le message cite les élèves concernés et leur moyenne.
 - ✅ Sur l'écran de promotion, le bouton devient « Racheter » pour un élève sous le seuil, avec une explication ; chaque rachat est tracé.
+
+### L'exclusion proposée (collège et lycée) ✅
+- Un texte de 2020 prévoit, en fin d'année, le passage à partir de 10/20, le redoublement en dessous, et l'**exclusion** sous un seuil plus bas.
+- Chaque école règle ce seuil bas pour le **collège** et pour le **lycée** dans *Paramètres → Règles de l'établissement* (valeurs proposées : 6,50 et 7,50, **à confirmer par l'établissement**).
+- Sur l'écran de promotion, un élève sous ce seuil porte la mention **« Exclusion proposée »**. Rien n'est décidé automatiquement : le conseil choisit, et l'exclusion s'enregistre comme un **départ**.
 - ✅ Le seuil de passage (10 par défaut) se règle dans la configuration académique ; l'écran de promotion l'utilise pour ses suggestions et ses couleurs.
 
 ---

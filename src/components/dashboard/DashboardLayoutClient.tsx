@@ -8,7 +8,10 @@ import useSWR from "swr";
 import { usePathname } from "next/navigation";
 import { fetcher } from "@/lib/fetcher";
 import { OnboardingChecklist } from "@/components/dashboard/OnboardingChecklist";
+import { OfflineOutboxSync } from "@/components/offline/offline-outbox";
 import { ModuleGuard } from "@/components/guard/module-guard";
+import { OfflineDataBanner } from "@/components/pwa/offline-data-banner";
+import { OfflineSessionSync } from "@/components/pwa/offline-session-sync";
 import { SchoolScopedContent } from "@/components/dashboard/school-scoped-content";
 import { isThemeValue, persistTheme, readStoredTheme, type ThemeValue } from "@/lib/theme";
 
@@ -244,6 +247,8 @@ export function DashboardLayoutClient({
 
     return (
         <SidebarContext.Provider value={contextValue}>
+            {/* OFF-01 : envoi des saisies gardées hors ligne au retour du réseau */}
+            <OfflineOutboxSync />
             <div
                 className={cn(
                     // Coque d'application : l'écran ne défile pas, seul <main> défile.
@@ -287,6 +292,8 @@ export function DashboardLayoutClient({
                                 density === "dense" ? "p-3 md:p-4" : "p-4 md:p-6"
                             )}
                         >
+                            <OfflineSessionSync />
+                            <OfflineDataBanner />
                             <ModuleGuard>
                                 <SchoolScopedContent>{children}</SchoolScopedContent>
                             </ModuleGuard>

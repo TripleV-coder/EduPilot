@@ -1,5 +1,10 @@
 # Audit complet — EduPilot
 
+> **Document historique (2026-09-11).** Plusieurs constats ne s'appliquent plus : Redis et Upstash
+> ont été retirés (état partagé dans PostgreSQL, ADR-0013), framer-motion et gsap ne sont plus des
+> dépendances, et l'environnement d'exécution est Node 24 (`.nvmrc`, Dockerfile). L'état à jour est
+> dans `docs/ARCHITECTURE.md`, `docs/EDUPILOT_ROADMAP.md` et `docs/DECISIONS.md`.
+
 > **Date** : 2026-09-11 · **Branche** : `release/1.2-consolidation` (HEAD `dccee96`, à égalité avec `main`) · **Version** : `1.2.0`
 > **Auditeur** : Claude Code (audit en lecture seule, aucune modification de source)
 > **Machine** : Intel i7-1355U (12 threads), 15 Go RAM, Linux 7.0, Node 22.22.3, npm 10.9.8

@@ -17,3 +17,15 @@ export function runInBackground(task: () => Promise<void>): void {
         }
     });
 }
+
+/**
+ * Comme `runInBackground`, mais hors d'une requête (tests, scripts) où `after` n'existe pas :
+ * la tâche s'exécute alors tout de suite, et l'appelant l'attend.
+ */
+export async function runAfterResponseOrNow(task: () => Promise<void>): Promise<void> {
+    try {
+        runInBackground(task);
+    } catch {
+        await task();
+    }
+}

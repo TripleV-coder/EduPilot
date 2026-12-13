@@ -3,7 +3,7 @@
 import { useRBAC } from "@/lib/hooks/use-rbac";
 import { Permission } from "@/lib/rbac/permissions";
 import type { UserRole } from "@prisma/client";
-import { Spinner } from "@/components/edu";
+import { Icon, Spinner } from "@/components/edu";
 
 type PageGuardProps = {
     permission?: Permission | Permission[];
@@ -47,7 +47,9 @@ export function PageGuard({
         if (!allowed) {
             return (
                 <div className="flex flex-col items-center justify-center py-24 text-center">
-                    <div className="text-4xl mb-4">🔒</div>
+                    <span className="mb-4 text-muted-foreground" aria-hidden="true">
+                        <Icon name="lock" size={40} />
+                    </span>
                     {/* Cet écran remplace toute la page : c'est son titre principal. */}
                     <h1 className="text-xl font-semibold text-foreground mb-2">
                         Accès refusé

@@ -163,7 +163,7 @@ describe("Vie scolaire (STAFF) : appel et incidents dans son école, rien de plu
         const roster = await callRoute(listStudents, { path: `/api/students?classId=${klass.id}&limit=1000` });
         expect(roster.status).toBe(200);
         expect(idsOf(roster.body)).toContain(ids.enfant);
-        const own = await callRoute(saveAttendance, { method: "POST", path: "/api/attendance/bulk", body: { classId: klass.id, date: "2026-10-20", records: [{ studentId: ids.enfant, status: "PRESENT" }] } });
+        const own = await callRoute(saveAttendance, { method: "POST", path: "/api/attendance/bulk", body: { classId: klass.id, date: "2026-10-20", timeSlot: "MORNING", records: [{ studentId: ids.enfant, status: "PRESENT" }] } });
         expect(own.status).toBe(200);
 
         const other = (await createSchool("IT-INC-X")).id;
@@ -171,7 +171,7 @@ describe("Vie scolaire (STAFF) : appel et incidents dans son école, rien de plu
         const foreign = await prisma.studentProfile.create({ data: { userId: foreignUser.id, schoolId: other, matricule: uniqueCode("MX") } });
         await enrollInCurrentYear(foreign.id, other);
         const foreignClass = await prisma.class.findFirstOrThrow({ where: { schoolId: other } });
-        const crossAttendance = await callRoute(saveAttendance, { method: "POST", path: "/api/attendance/bulk", body: { classId: foreignClass.id, date: "2026-10-20", records: [{ studentId: foreign.id, status: "PRESENT" }] } });
+        const crossAttendance = await callRoute(saveAttendance, { method: "POST", path: "/api/attendance/bulk", body: { classId: foreignClass.id, date: "2026-10-20", timeSlot: "MORNING", records: [{ studentId: foreign.id, status: "PRESENT" }] } });
         expect([403, 404]).toContain(crossAttendance.status);
         const crossRoster = await callRoute(listStudents, { path: `/api/students?classId=${foreignClass.id}&limit=1000` });
         expect(idsOf(crossRoster.body)).not.toContain(foreign.id);

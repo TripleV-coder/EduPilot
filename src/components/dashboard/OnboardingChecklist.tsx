@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { ChevronDown, ChevronUp, X, Sparkles, CheckCircle2, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -81,6 +81,30 @@ const roleChecklists: Partial<Record<UserRole, ChecklistItem[]>> = {
     ],
 };
 
+function subscribeStorage(onChange: () => void): () => void {
+    window.addEventListener("storage", onChange);
+    return () => window.removeEventListener("storage", onChange);
+}
+
+function readStorage(key: string | null): string | null {
+    if (!key) return null;
+    try {
+        return localStorage.getItem(key) ?? "";
+    } catch {
+        return "";
+    }
+}
+
+function parseCompleted(raw: string | null): string[] {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
 export function OnboardingChecklist() {
     const { data: session } = useSession();
     const role = session?.user?.role as UserRole | undefined;
@@ -124,23 +148,19 @@ export function OnboardingChecklist() {
         { revalidateOnFocus: false, dedupingInterval: 60000 }
     );
 
-    const dismissed = dismissedOverride ?? (
-        typeof window === "undefined" || !role || !userId
-            ? true
-            : localStorage.getItem(dismissKey) === "true"
-    );
+    /*
+     * Choix mémorisés dans le navigateur. Lus via useSyncExternalStore : le
+     * rendu serveur et le premier rendu du navigateur voient tous deux null
+     * (panneau masqué), puis React relit localStorage après l'hydratation
+     * ("" = rien de mémorisé, panneau affiché). Les lire pendant le rendu faisait diverger serveur et
+     * navigateur dès que la session arrive du serveur (erreur React #418).
+     */
+    const storedDismissed = useSyncExternalStore(subscribeStorage, () => readStorage(role && userId ? dismissKey : null), () => null);
+    const storedCompleted = useSyncExternalStore(subscribeStorage, () => readStorage(role && userId ? completedKey : null), () => null);
 
-    const manualCompleted = manualCompletedOverride ?? (() => {
-        if (typeof window === "undefined" || !role || !userId) return [];
-        const savedCompleted = localStorage.getItem(completedKey);
-        if (!savedCompleted) return [];
-        try {
-            const parsed = JSON.parse(savedCompleted);
-            return Array.isArray(parsed) ? parsed : [];
-        } catch {
-            return [];
-        }
-    })();
+    const dismissed = dismissedOverride ?? (storedDismissed === null ? true : storedDismissed === "true");
+
+    const manualCompleted = manualCompletedOverride ?? parseCompleted(storedCompleted);
 
     const trackEvent = useCallback((event: string) => {
         if (typeof window === "undefined") return;

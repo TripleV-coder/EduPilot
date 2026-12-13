@@ -1,0 +1,13 @@
+{"phase":"02","statut":"ok","date":"2026-12-12",
+ "preuves":["0a abonnement (964e5515) : tests/lib/billing/subscription-actions.test.ts 5 verts ; tests/api/root-school-subscription.test.ts 4 verts",
+  "0b échéancier (2ed730e2) : tests/components/payment-plan-dialog.test.tsx 2 verts",
+  "0c cours en ligne (f9b79c4c) : tests/lib/courses/auto-enroll.test.ts 3 verts ; tests/api/courses.test.ts vert (inscription à la publication)",
+  "0d menus (3379b7c2) : tests/components/service-catalog.test.ts 60 verts",
+  "0e page RH (d0ba26ab) : façade retirée",
+  "0f bourses (b44db249) : tests/api/scholarships.test.ts 35 verts ; tests/integration-db/scholarships-due.test.ts vert",
+  "0g vacances (e7a8a6e1) : tests/api/calendar-holidays.test.ts 4 verts",
+  "Types 0, lint 0, unitaires 4917 verts, intégration 1074 verts",
+  "grep -rnE \"en préparation|à brancher|<code>\" \"src/app/(dashboard)\" → 0 ligne"],
+ "reste":["0c : pas encore de test de bout en bout côté élève (couvert par tests unitaires et de route)",
+  "0a : que faire à la fin d'une période payée → docs/reprise/QUESTIONS_PROPRIETAIRE.md, question 1"],
+ "actions_humaines":["Répondre aux questions de docs/reprise/QUESTIONS_PROPRIETAIRE.md"]}

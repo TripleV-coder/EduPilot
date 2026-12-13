@@ -1,5 +1,21 @@
 # EduPilot — État réel du produit (phase 0)
 
+> **Mise à jour du 2026-12-03.** Ce document décrit l'état du 2026-11-24. Depuis :
+> - **Hors ligne** : l'appel et la saisie de nouvelles notes fonctionnent sans réseau, avec envoi
+>   au retour de la connexion et sans doublon (OFF-01, `src/lib/offline/`).
+> - **EducMaster** : le matricule national de l'élève est géré (fiche, import, unicité par école,
+>   bulletin). L'export des notes et l'import des listes attendent toujours le gabarit officiel (INT-01b).
+> - **Comptabilité** : chaque encaissement de scolarité est passé au journal SYSCOHADA (FIN-04) ;
+>   les événements du fournisseur de paiement sont journalisés (FIN-02).
+> - **Paiement de plusieurs enfants** d'une même école en une transaction (FIN-05) et **reçus
+>   vérifiables par code QR** (REC-01).
+> - **Suppression définitive** : refusée pour un élève qui a une inscription, une note ou un paiement
+>   (anonymisation à la place).
+> - Toujours sans **pilote en école réelle** : aucune métrique d'usage.
+>
+> Les sections ci-dessous restent la photographie du 2026-11-24 ; l'état à jour est tenu dans
+> `docs/EDUPILOT_ROADMAP.md` et `docs/DECISIONS.md`.
+
 > Établi le 2026-11-24 sur la branche `feat/parcours-ux-mobile` (base `e397776`, `main` du 2026-11-18,
 > plus 11 fichiers modifiés non commités du chantier mobile). Lecture seule : aucun fichier de code
 > n'a été modifié pour ce document.

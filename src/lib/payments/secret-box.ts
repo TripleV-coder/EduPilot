@@ -30,7 +30,7 @@ export class PaymentSecretsUnavailableError extends Error {
 export interface SecretContext {
     schoolId: string;
     accountId: string;
-    field: "secretKey" | "webhookSecret";
+    field: "secretKey" | "webhookSecret" | "emecefToken";
 }
 
 const aad = (context: SecretContext) => Buffer.from(`edupilot:payment-account:${context.schoolId}:${context.accountId}:${context.field}`);

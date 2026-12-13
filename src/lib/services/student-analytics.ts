@@ -405,5 +405,7 @@ export async function generateStudentAnalytics(
     riskLevel: riskAssessment.level,
     riskFactors: riskAssessment.factors,
     subjectPerformances: subjectAnalyses,
+    // Version de formule appliquée (DEF-018), stockée avec chaque moyenne.
+    formulaVersion: own?.formulaVersion ?? classPeriod.formulaVersion,
   };
 }

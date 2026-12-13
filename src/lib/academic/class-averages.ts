@@ -12,7 +12,9 @@
  *   - évaluations antérieures à l'inscription dans la classe ignorées ;
  *   - moyennes de l'établissement d'origine pour les périodes non suivies (annuel).
  */
+import { createHash } from "node:crypto";
 import prisma from "@/lib/prisma";
+import type { EnrollmentStatus, Prisma } from "@prisma/client";
 import {
     OFFICIAL_RULES,
     competitionRank,
@@ -152,8 +154,31 @@ function asCoefficientMap(value: unknown): Map<string, DecimalLike> | null {
     return new Map(Object.entries(value as Record<string, DecimalLike>));
 }
 
+/**
+ * Empreinte de la formule effectivement appliquée (DEF-018) : règles de calcul,
+ * coefficients et formules par matière, plus les calculs adaptés d'un élève.
+ * Stockée avec chaque moyenne enregistrée : si une règle change ensuite, on
+ * sait quelles moyennes ont été produites avec l'ancienne version.
+ */
+export function formulaFingerprint(material: unknown): string {
+    const canonical = (value: unknown): unknown => {
+        if (value instanceof Map) return canonical(Object.fromEntries(value));
+        if (Array.isArray(value)) return value.map(canonical);
+        if (value !== null && typeof value === "object" && !(value instanceof Date)) {
+            const plain = value as Record<string, unknown>;
+            // Decimal (Prisma) et objets à valeur : leur texte suffit.
+            if (typeof (plain as { toFixed?: unknown }).toFixed === "function") return String(value);
+            return Object.fromEntries(Object.keys(plain).sort().map((k) => [k, canonical(plain[k])]));
+        }
+        return value ?? null;
+    };
+    return createHash("sha256").update(JSON.stringify(canonical(material))).digest("hex").slice(0, 16);
+}
+
 export interface StudentPeriodResult {
     studentId: string;
+    /** Version de formule appliquée à cet élève (calculs adaptés compris). */
+    formulaVersion: string;
     enrolledAt: Date | null;
     averages: StudentAverages;
     /** Moyenne générale affichée (centième), null = non classé. */
@@ -174,9 +199,35 @@ export interface ClassPeriodResult {
     /** Règles de calcul appliquées (gelées si le conseil est validé). */
     rules: CalculationOptions;
     councilValidated: boolean;
+    /** Version de formule de la classe pour la période (sans calcul adapté). */
+    formulaVersion: string;
 }
 
-/** Moyennes de période de tous les élèves inscrits actifs d'une classe. */
+/**
+ * Inscriptions qui comptent dans une classe pour une année : actives, ou
+ * clôturées par le passage de fin d'année (COMPLETED / GRADUATED). Ces deux
+ * statuts n'existent qu'une fois l'année finie : l'année en cours ne change
+ * pas, et une année passée garde ses moyennes, rangs et effectifs (bulletins
+ * consultables et QR toujours authentiques après le passage).
+ */
+const YEAR_COMPLETED_STATUSES = ["ACTIVE", "COMPLETED", "GRADUATED"] as const;
+
+/**
+ * Inscriptions qui comptent pour une période : celles de l'année, plus un élève
+ * transféré ou parti APRÈS la fin de la période (il y était : son bulletin de
+ * cette période reste le même document).
+ */
+export function enrolledDuringPeriod(periodEnd: Date | null): Prisma.EnrollmentWhereInput {
+    return {
+        deletedAt: null,
+        OR: [
+            { status: { in: [...YEAR_COMPLETED_STATUSES] } },
+            ...(periodEnd ? [{ status: { in: ["TRANSFERRED", "DROPPED"] as EnrollmentStatus[] }, endedAt: { gte: periodEnd } }] : []),
+        ],
+    };
+}
+
+/** Moyennes de période des élèves inscrits dans une classe pendant la période. */
 async function computeClassPeriodFresh(params: {
     classId: string;
     periodId: string;
@@ -184,9 +235,10 @@ async function computeClassPeriodFresh(params: {
     classSubjects: ClassSubjectRef[];
 }): Promise<ClassPeriodResult> {
     const { classId, periodId, academicYearId, classSubjects } = params;
+    const periodEnd = (await prisma.period.findUnique({ where: { id: periodId }, select: { endDate: true } }))?.endDate ?? null;
     const [enrollments, council] = await Promise.all([
         prisma.enrollment.findMany({
-            where: { classId, academicYearId, status: "ACTIVE" },
+            where: { classId, academicYearId, ...enrolledDuringPeriod(periodEnd) },
             select: { studentId: true, enrolledAt: true },
         }),
         prisma.classCouncil.findUnique({
@@ -222,8 +274,18 @@ async function computeClassPeriodFresh(params: {
     // ils ne peuvent plus être modifiés une fois la période validée)
     const adapted = (await studentFormulasOf(classSubjects.map((cs) => cs.id), [periodId])).get(periodId);
 
+    const classMaterial = {
+        rules,
+        // Trié par identifiant : l'ordre de lecture en base ne change pas la version.
+        subjects: subjectsWithCoef
+            .map((cs) => ({ id: cs.id, coefficient: String(cs.coefficient), formula: cs.formula }))
+            .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
+    };
+    const classFormulaVersion = formulaFingerprint(classMaterial);
+
     const students = new Map<string, StudentPeriodResult>();
     for (const e of enrollments) {
+        const own = adapted?.get(e.studentId);
         const averages = computeStudentAverages(
             records.filter((r) => r.studentId === e.studentId),
             subjectsWithCoef,
@@ -232,6 +294,7 @@ async function computeClassPeriodFresh(params: {
         );
         students.set(e.studentId, {
             studentId: e.studentId,
+            formulaVersion: own && own.size > 0 ? formulaFingerprint({ ...classMaterial, adapted: own }) : classFormulaVersion,
             enrolledAt: e.enrolledAt,
             averages,
             general: show(averages.general),
@@ -261,6 +324,7 @@ async function computeClassPeriodFresh(params: {
         coefficients,
         rules,
         councilValidated: council !== null,
+        formulaVersion: classFormulaVersion,
     };
 }
 
@@ -294,7 +358,7 @@ async function computeClassAnnualFresh(params: {
     const { classId, academicYearId, classSubjects } = params;
     const [enrollments, periods, councils] = await Promise.all([
         prisma.enrollment.findMany({
-            where: { classId, academicYearId, status: "ACTIVE" },
+            where: { classId, academicYearId, deletedAt: null, status: { in: [...YEAR_COMPLETED_STATUSES] } },
             select: { studentId: true, enrolledAt: true },
         }),
         prisma.period.findMany({ where: { academicYearId }, select: { id: true }, orderBy: { sequence: "asc" } }),

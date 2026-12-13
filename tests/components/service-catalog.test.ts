@@ -67,4 +67,21 @@ describe("annuaire des services ↔ gardes de page", () => {
         }).map((s) => s.href);
         expect(noLibrary).not.toContain("/dashboard/library");
     });
+
+    it("direction : Enseignants et Classes ; vie scolaire : badges, transport, clubs, imports (0d)", () => {
+        const forRole = (role: string) =>
+            filterServices(SERVICE_CATALOG, {
+                canAccess: ({ roles }) => !roles || roles.includes(role),
+                enabledModules: [],
+                offeredLevels: [],
+                isPageAllowedByModules: () => true,
+            }).map((s) => s.href);
+        const director = forRole("DIRECTOR");
+        expect(director).toEqual(expect.arrayContaining(["/dashboard/teachers", "/dashboard/classes"]));
+        const staff = forRole("STAFF");
+        expect(staff).toEqual(
+            expect.arrayContaining(["/dashboard/access-control", "/dashboard/transport", "/dashboard/clubs", "/dashboard/import"]),
+        );
+        expect(staff).not.toContain("/dashboard/teachers");
+    });
 });

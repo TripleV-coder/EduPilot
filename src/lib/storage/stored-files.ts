@@ -14,7 +14,7 @@
  */
 import prisma from "@/lib/prisma";
 
-export const UPLOAD_TYPES = ["avatar", "document", "justification", "general"] as const;
+export const UPLOAD_TYPES = ["avatar", "document", "justification", "general", "signature"] as const;
 export type UploadType = (typeof UPLOAD_TYPES)[number];
 
 export interface StoredFileEntry {

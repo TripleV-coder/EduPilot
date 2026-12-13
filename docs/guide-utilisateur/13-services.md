@@ -39,3 +39,5 @@ Signature des documents et attestations par les personnes habilitées. Chaque si
 
 ## 13.9 Inscriptions
 *Nouvelle inscription* : dossier de l'élève, responsables légaux, classe. Le **matricule** est unique dans l'établissement. ✅ Le **matricule EducMaster** (identifiant national imprimé sur le bulletin officiel) se saisit sur la fiche de l'élève (*Modifier*) ou par la colonne « Matricule EducMaster » de l'import ; il est unique dans l'établissement et sert à rapprocher les listes avec EducMaster. Un parent peut relier son compte à son enfant avec un **code de liaison** fourni par l'école ; ce lien est vérifié. Le code est valable 14 jours par défaut (réglable dans les paramètres de l'établissement).
+
+✅ **Transfert vers un autre site du réseau** (bouton *Transférer* sur la fiche) : pour un passage CM2 → collège du même groupe, ou un déménagement entre annexes. L'inscription actuelle est clôturée comme « transférée » ; l'élève est inscrit dans la classe d'accueil. Impossible hors du même réseau.

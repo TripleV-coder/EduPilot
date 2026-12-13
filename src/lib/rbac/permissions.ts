@@ -421,6 +421,9 @@ export const rolePermissions: Record<UserRole, Permission[]> = {
     Permission.AI_PREDICT_VIEW_OWN,
     Permission.CANTEEN_READ,
     Permission.LIBRARY_READ,
+    // Son propre dossier médical seulement (borné par ensureStudentHealthAccess,
+    // décision du 2026-12-06).
+    Permission.MEDICAL_READ,
   ],
 
   PARENT: [
@@ -439,6 +442,9 @@ export const rolePermissions: Record<UserRole, Permission[]> = {
     Permission.ANALYTICS_VIEW_CHILDREN,
     Permission.AI_PREDICT_VIEW_CHILDREN,
     Permission.CANTEEN_READ,
+    // Dossier médical de ses enfants seulement : lecture, création, contacts
+    // d'urgence (borné par ensureStudentHealthAccess, décision du 2026-12-06).
+    Permission.MEDICAL_READ,
   ],
 
   ACCOUNTANT: [
@@ -576,6 +582,59 @@ export function roleAppliesAtSchool(
   if (!schoolIdsByRole) return true;
   if (!schoolId) return false;
   return (schoolIdsByRole[role] ?? []).includes(schoolId);
+}
+
+/**
+ * Rôles effectivement exercés (SEC-02, 2026-11-30).
+ *
+ * Sans carte `schoolIdsByRole` : rôle principal seulement (sessions anciennes
+ * ou incomplètes — un STAFF+TEACHER ne gagne pas la saisie de notes).
+ * Avec carte : tous les rôles assignés, chacun borné ensuite par
+ * `roleAppliesAtSchool` sur l'école active.
+ */
+export function effectiveSessionRoles(user: {
+  role?: string | null;
+  roles?: string[] | null;
+  schoolIdsByRole?: Record<string, string[]> | null | undefined;
+} | null | undefined): string[] {
+  if (!user?.role) return [];
+  if (!user.schoolIdsByRole) return [user.role];
+  return assignedRoles(user);
+}
+
+/**
+ * Rôle que la route doit voir dans `session.user.role` pour l'école active.
+ *
+ * Les routes décident d'après ce rôle (filtre enseignant, périmètre parent…).
+ * Un DIRECTOR de l'école A qui enseigne à l'école B ne doit jamais agir en
+ * directeur à l'école B : seul un rôle accordé DANS l'école active compte,
+ * de préférence celui qui ouvre la route.
+ */
+export function actingRoleAtSchool(
+  user: {
+    role?: string | null;
+    roles?: string[] | null;
+    schoolIdsByRole?: Record<string, string[]> | null | undefined;
+  } | null | undefined,
+  activeSchoolId: string | null | undefined,
+  gate: { allowedRoles?: readonly string[]; requiredPermissions?: readonly Permission[] } = {},
+): string | null {
+  if (!user?.role) return null;
+  const byRole = user.schoolIdsByRole;
+  if (!byRole || user.role === "SUPER_ADMIN") return user.role;
+  const here = effectiveSessionRoles(user).filter((role) => roleAppliesAtSchool(role, activeSchoolId, byRole));
+  const opening = here.filter(
+    (role) =>
+      (!gate.allowedRoles?.length || roleSatisfies(role, gate.allowedRoles)) &&
+      (!gate.requiredPermissions?.length ||
+        gate.requiredPermissions.every((perm) => hasPermission(role as UserRole, perm))),
+  );
+  const pool = opening.length > 0 ? opening : here;
+  if (pool.length === 0) return user.role;
+  if (pool.includes(user.role)) return user.role;
+  return [...pool].sort(
+    (a, b) => (roleHierarchy[b as UserRole] ?? 0) - (roleHierarchy[a as UserRole] ?? 0),
+  )[0];
 }
 
 // ============================================

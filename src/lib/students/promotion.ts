@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { logger } from "@/lib/utils/logger";
 import { computeClassAnnual } from "@/lib/academic/class-averages";
 import { getGradingSettings, getPassingGrade } from "@/lib/academic/grading-settings";
+import { nextBeninGrade } from "@/lib/benin/levels";
 
 /**
  * Moteur de promotion de fin d'année.
@@ -143,7 +144,7 @@ export async function promoteClass(params: {
 
   const sourceClass = await prisma.class.findFirst({
     where: { id: sourceClassId, schoolId, deletedAt: null },
-    include: { classLevel: { select: { sequence: true } } },
+    include: { classLevel: { select: { sequence: true, code: true } } },
   });
   if (!sourceClass) throw new PromotionError("Classe source introuvable dans votre établissement", 404);
 
@@ -169,12 +170,23 @@ export async function promoteClass(params: {
 
   const graduationYear = currentYear.endDate.getFullYear();
 
-  // Niveau supérieur + classe cible (même section de préférence).
-  const nextLevel = await prisma.classLevel.findFirst({
+  // Niveau supérieur : d'abord la séquence Prisma, sinon la chaîne officielle
+  // béninoise (CM2 → 6EME) quand l'école offre plusieurs cycles avec des
+  // séquences qui repartent à 1.
+  let nextLevel = await prisma.classLevel.findFirst({
     where: { schoolId, sequence: { gt: sourceClass.classLevel.sequence } },
     orderBy: { sequence: "asc" },
     select: { id: true },
   });
+  if (!nextLevel) {
+    const nextCode = nextBeninGrade(sourceClass.classLevel.code);
+    if (nextCode) {
+      nextLevel = await prisma.classLevel.findFirst({
+        where: { schoolId, code: nextCode },
+        select: { id: true },
+      });
+    }
+  }
 
   let targetClassId: string | null = null;
   if (nextLevel) {

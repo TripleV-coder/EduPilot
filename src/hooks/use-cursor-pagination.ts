@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
+import { cursorPageKey } from "@/lib/perf/first-paint";
 
 /**
  * Pagination par curseur côté client (format unique du projet, voir
@@ -16,14 +17,6 @@ import { fetcher } from "@/lib/fetcher";
 export interface CursorPageResponse<T> {
     data: T[];
     pagination: { limit: number; nextCursor: string | null; hasNextPage: boolean; total?: number };
-}
-
-function withPageParams(baseUrl: string, limit: number, cursor: string | null): string {
-    const url = new URL(baseUrl, "http://placeholder.local");
-    url.searchParams.set("limit", String(limit));
-    if (cursor) url.searchParams.set("cursor", cursor);
-    else url.searchParams.delete("cursor");
-    return `${url.pathname}${url.search}`;
 }
 
 /**
@@ -45,7 +38,7 @@ export function useCursorPagination<T, Extra extends object = object>(
     }, [baseUrl, limit]);
 
     const cursor = cursors[cursors.length - 1];
-    const key = baseUrl ? withPageParams(baseUrl, limit, cursor) : null;
+    const key = baseUrl ? cursorPageKey(baseUrl, limit, cursor) : null;
     const { data, error, isLoading, mutate } = useSWR<CursorPageResponse<T> & Extra>(key, fetcher, {
         keepPreviousData: true,
     });

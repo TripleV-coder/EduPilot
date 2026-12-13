@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GET as AuthGET, POST as AuthPOST } from "@/lib/auth";
 import { getClientIp, reserveLoginAttempt } from '@/lib/rate-limit';
 import { SERVICE_UNAVAILABLE_CODE } from '@/lib/auth/login-failure';
+import { toInternationalDigits } from '@/lib/notifications/phone';
 
 /** Point d'entrée réel de la connexion par identifiants (NextAuth v5). */
 const CREDENTIALS_CALLBACK_SUFFIX = "/callback/credentials";
+/** Connexion par téléphone (code reçu par SMS / WhatsApp) : mêmes limites d'échecs. */
+const PHONE_CODE_CALLBACK_SUFFIX = "/callback/phone-code";
 
 /** Code d'erreur lu par l'écran de connexion (`@/lib/auth/login-errors`). */
 export const LOGIN_RATE_LIMITED_ERROR = "RateLimited";
@@ -29,14 +32,19 @@ async function submittedEmail(req: NextRequest): Promise<string | null> {
   try {
     const type = req.headers.get("content-type") ?? "";
     if (type.includes("application/json")) {
-      const body = (await req.clone().json()) as { email?: unknown };
-      return typeof body.email === "string" ? body.email : null;
+      const body = (await req.clone().json()) as { email?: unknown; phone?: unknown };
+      const value = typeof body.email === "string" ? body.email : body.phone;
+      return typeof value === "string" ? value : null;
     }
-    const email = new URLSearchParams(await req.clone().text()).get("email");
-    return email || null;
+    const form = new URLSearchParams(await req.clone().text());
+    return form.get("email") || form.get("phone") || null;
   } catch {
     return null;
   }
+}
+
+function normalizedPhone(raw: string | null): string | null {
+  return raw ? (toInternationalDigits(raw) ?? raw) : null;
 }
 
 /**
@@ -55,11 +63,18 @@ async function submittedEmail(req: NextRequest): Promise<string | null> {
  */
 export async function POST(req: NextRequest) {
   const { pathname } = new URL(req.url);
-  if (!pathname.endsWith(CREDENTIALS_CALLBACK_SUFFIX)) {
+  if (!pathname.endsWith(CREDENTIALS_CALLBACK_SUFFIX) && !pathname.endsWith(PHONE_CODE_CALLBACK_SUFFIX)) {
     return AuthPOST(req);
   }
 
-  const attempt = await reserveLoginAttempt("login-failures", getClientIp(req), await submittedEmail(req));
+  const attempt = await reserveLoginAttempt(
+    pathname.endsWith(PHONE_CODE_CALLBACK_SUFFIX) ? "phone-login-failures" : "login-failures",
+    getClientIp(req),
+    // Numéro ramené à ses chiffres : « 97 00 00 00 » et « +229 0197000000 » comptent ensemble
+    pathname.endsWith(PHONE_CODE_CALLBACK_SUFFIX)
+      ? normalizedPhone(await submittedEmail(req))
+      : await submittedEmail(req),
+  );
 
   if (!attempt.allowed) {
     const retryAfter = Math.max(1, Math.ceil((attempt.reset.getTime() - Date.now()) / 1000));

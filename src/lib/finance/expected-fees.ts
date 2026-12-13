@@ -281,6 +281,8 @@ export async function computeStudentFeeDues(studentIds: string[]): Promise<Stude
 export type StudentFeeBalance = {
   feeId: string;
   feeName: string;
+  /** Faux = frais facultatif (hors rétention de bulletin). */
+  isRequired: boolean;
   /** Montant facturé : total de l'échéancier s'il existe, sinon montant du frais. */
   billed: number;
   /** Paiements validés. */
@@ -324,7 +326,7 @@ export async function computeStudentBalances(studentId: string): Promise<Student
       OR: [{ academicYearId: enrollment.academicYearId }, { academicYearId: null }],
       AND: [{ OR: [{ classLevelCode: null }, { classLevelCode: enrollment.class.classLevel.code }] }],
     },
-    select: { id: true, name: true, amount: true, dueDate: true },
+    select: { id: true, name: true, amount: true, dueDate: true, isRequired: true },
     orderBy: [{ dueDate: "asc" }, { name: "asc" }],
   });
   if (fees.length === 0) return [];
@@ -357,6 +359,7 @@ export async function computeStudentBalances(studentId: string): Promise<Student
     return {
       feeId: fee.id,
       feeName: fee.name,
+      isRequired: fee.isRequired !== false,
       billed,
       paid,
       pending,

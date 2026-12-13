@@ -77,7 +77,7 @@ Pour comprendre comment les rôles s'enchaînent, voici le déroulé d'une anné
 ### Comment il obtient son compte ✅
 Le tout premier compte est créé à l'installation d'EduPilot, sur la page d'installation. Cette page ne fonctionne **que tant qu'aucun utilisateur n'existe** : dès le premier compte créé, elle refuse toute nouvelle installation.
 
-> 🔧 Point d'attention : sur une installation toute neuve, la première personne qui atteint cette page devient administrateur de la plateforme. L'installation doit donc être faite avant d'ouvrir le service au public.
+> ✅ La page d'installation demande un **code d'installation** connu de la seule personne qui a installé le serveur (il figure dans la configuration du serveur ou, à défaut, dans son journal au démarrage). Sans ce code, personne ne peut devenir administrateur de la plateforme, même en arrivant le premier sur la page.
 
 ### Son écran d'accueil ✅
 - **Chiffres clés** : nombre d'établissements, élèves du réseau, utilisateurs, sites en alerte.
@@ -103,6 +103,14 @@ Le tout premier compte est créé à l'installation d'EduPilot, sur la page d'in
 3. L'administrateur de l'école prend le relais (17.5).
 
 **Suspendre une école** ✅ : une école suspendue est réellement bloquée ; ses utilisateurs ne peuvent plus travailler.
+
+**Abonnement d'une école** ✅ : *Établissements*, bouton **Abonnement** sur la ligne de l'école. Chaque école commence par un **essai gratuit de 30 jours**. On peut :
+- **activer l'abonnement** : choisir l'offre et la fin de la période payée ;
+- **prolonger l'essai** jusqu'à une date plus tardive ;
+- **suspendre** l'abonnement : le personnel ne peut plus rien enregistrer, mais parents et élèves gardent l'accès et peuvent toujours payer l'école ;
+- **réactiver** un abonnement suspendu, s'il reste une période payée ou un essai en cours.
+
+Un **motif est obligatoire** ; il est inscrit au journal avec l'état d'avant et d'après. La direction de l'école voit un bandeau **7 jours avant la fin de l'essai**, puis après, tant que l'abonnement n'est pas activé.
 
 **Mettre le service en maintenance** ✅ : *Maintenance* → activer avec un message personnalisé. Les utilisateurs voient le message ; rien n'est perdu.
 
@@ -370,7 +378,7 @@ Par la recherche rapide : *Saisie comptable OHADA*.
 ### Ce qu'il ne fait pas ✅
 Il ne voit **pas les notes** ni les dossiers scolaires détaillés ; il consulte les élèves seulement pour retrouver une famille.
 
-🔧 Points sensibles encore ouverts : voir chapitre 9.12 (numérotation continue des reçus, conservation des pièces après suppression d'un compte, contrôle du montant et de la devise de certaines confirmations en ligne).
+✅ La numérotation continue des reçus est en place (chapitre 9). La conservation des pièces après suppression d'un compte et le contrôle du montant et de la devise des confirmations en ligne sont réglés.
 
 ---
 
@@ -441,7 +449,7 @@ Par la recherche rapide : *Payer les frais*, *Justifier une absence*, *Signaler 
 **Payer en ligne** ✅ (chapitre 9.3)
 1. *Paiements* (ou **Payer en ligne** sur l'accueil).
 2. Choisir le frais : le montant est plafonné au reste à payer.
-3. Payer par MTN Mobile Money ou FedaPay (MTN, Moov, Celtiis), si l'école l'a configuré. Le paiement reste « en attente » jusqu'à la confirmation du fournisseur, puis devient « validé ».
+3. Payer par FedaPay (MTN, Moov ou Celtiis), sur le compte de l'école, si l'école l'a configuré. Le paiement reste « en attente » jusqu'à la confirmation du fournisseur, puis devient « validé ».
 4. Si le paiement en ligne n'est pas configuré, l'application le dit clairement : on paie alors au guichet.
 
 ### Ce qu'il ne peut pas faire ✅

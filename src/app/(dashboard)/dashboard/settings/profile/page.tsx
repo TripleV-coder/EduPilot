@@ -14,6 +14,7 @@ import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageLoading, PageError } from "@/components/layout/page-states";
 import { useAutoSave } from "@/hooks/use-autosave";
 import { signOutAndPurge } from "@/lib/pwa/sign-out";
+import { PhoneVerificationCard } from "@/components/auth/PhoneVerificationCard";
 import { MySchoolsCard } from "@/components/teachers/my-schools-card";
 
 interface ProfileData {
@@ -21,6 +22,8 @@ interface ProfileData {
     lastName?: string;
     email?: string;
     phone?: string;
+    role?: string;
+    phoneVerifiedAt?: string | null;
     avatar?: string | null;
 }
 
@@ -39,6 +42,7 @@ function ProfileSettingsPageContent() {
         data: profileData,
         error: profileError,
         isLoading: profileLoading,
+        mutate: refreshProfile,
     } = useSWR<ProfileData>("/api/user/profile", fetcher);
 
     const [firstName, setFirstName] = useState("");
@@ -324,6 +328,16 @@ function ProfileSettingsPageContent() {
                                 icon="sms"
                                 placeholder="+229 …"
                             />
+                            {(profileData?.role === "PARENT" || profileData?.role === "STUDENT") && (
+                                <div className="md:col-span-2">
+                                    <PhoneVerificationCard
+                                        savedPhone={profileData.phone}
+                                        hasUnsavedChange={(phone || "") !== (profileData.phone || "")}
+                                        verifiedAt={profileData.phoneVerifiedAt}
+                                        onVerified={() => void refreshProfile()}
+                                    />
+                                </div>
+                            )}
                         </div>
                     </div>
                     <div

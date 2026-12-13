@@ -23,15 +23,25 @@ type InstallPromptEvent = Event & {
     userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-// Reflet EXACT de src/lib/pwa/cache-policy.ts (audit OFF-02, 2026-11-24) :
-// seules les ressources statiques sont conservées ; aucune donnée scolaire
-// n'est mise en cache (appareils partagés, MS-03). Ne rien annoncer de plus.
+// Reflet EXACT de src/lib/offline/policy.ts et de src/lib/pwa/cache-policy.ts :
+// le service worker ne conserve que les ressources statiques ; les seules
+// données scolaires gardées sont celles de la liste blanche (parent/élève),
+// chiffrées sur l'appareil, effacées à la déconnexion et après 7 jours.
+// Ne rien annoncer de plus.
 const OFFLINE_FEATURES: { label: string; supported: boolean }[] = [
     { label: "Ouverture de l'application (affichage, icônes)", supported: true },
     { label: "Données déjà affichées dans un onglet resté ouvert", supported: true },
+    { label: "Emploi du temps (parent, élève) · lecture", supported: true },
+    { label: "Notes (parent, élève) · lecture", supported: true },
+    { label: "Devoirs (parent, élève) · lecture", supported: true },
+    { label: "Solde et historique des paiements (parent) · lecture", supported: true },
+    { label: "Derniers bulletins consultés (parent, élève) · lecture", supported: true },
+    { label: "Données médicales et de santé", supported: false },
     { label: "Consultation dossier élève sans réseau", supported: false },
-    { label: "Saisie notes (file d'attente locale)", supported: false },
-    { label: "Faire l'appel (file d'attente locale)", supported: false },
+    // OFF-01 : page ouverte avant la coupure ; envoi automatique au retour du réseau
+    { label: "Faire l'appel (gardé sur l'appareil, envoyé au retour du réseau)", supported: true },
+    { label: "Nouvelle grille de notes (gardée sur l'appareil, envoyée au retour du réseau)", supported: true },
+    { label: "Modifier une grille déjà enregistrée", supported: false },
     { label: "Cahier de liaison · lecture", supported: false },
     { label: "Cahier de liaison · écriture", supported: false },
     { label: "Paiement Mobile Money", supported: false },
@@ -177,13 +187,14 @@ function OfflinePageContent() {
                                     color: "var(--eduflow-warning-800)",
                                 }}
                             >
-                                Les pages déjà chargées restent consultables. Les
-                                fonctionnalités d'écriture seront mises en file dès que la file
-                                IndexedDB sera activée.
+                                Les pages déjà chargées restent consultables. Parents et
+                                élèves peuvent relire les données gardées sur l'appareil
+                                (emploi du temps, notes, devoirs, paiements, bulletins). Les
+                                écritures demandent du réseau.
                             </div>
                         </div>
                         <Badge variant="warning" icon="clock">
-                            Pas de file pour l'instant
+                            Lecture seule
                         </Badge>
                     </div>
                 ) : null}

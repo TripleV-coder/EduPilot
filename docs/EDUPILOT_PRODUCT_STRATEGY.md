@@ -34,18 +34,24 @@ synthèses), pas un argument de vente principal.
 2. **Expansion** : groupes scolaires (le rôle réseau `NETWORK_ADMIN` existe déjà).
 3. **Hors cible pour l'instant** : petites écoles de moins de 100 élèves, sensibles au prix seul.
 
-## 4. Modèle économique proposé (hypothèse à valider)
+## 4. Modèle économique (décidé le 2026-11-30)
 
-- **Ne pas s'aligner sur 500 F / élève.** Vendre le résultat : recouvrement et temps gagné.
-- **Abonnement annuel par école**, par tranche d'effectif, publié sur le site. Ordre de grandeur
-  visé (hypothèse) : **250 000 à 400 000 F par an pour 300 à 500 élèves**, justifié par l'encaissement
-  en ligne et la fiabilité. Les plans se règlent déjà dans la console root
-  (`/dashboard/root-control/plans`).
-- **Essai gratuit de 30 jours** (Eduvate le propose déjà) et **reprise des données incluse**.
-- **Jamais de commission prélevée sur les fonds de scolarité** sans validation juridique (§6 de la
-  fiabilité financière).
-- **Coûts réels à mesurer pendant le pilote** : hébergement, WhatsApp (catégorie « utilitaire »),
-  SMS de secours, support. Aucun chiffre de marge n'est avancé sans mesure.
+Repères marché (FCFA / élève / an) : Novacole 200–600, GestEcole 500, Elima 1 000–1 500,
+Discolaire 1 500–3 000, 1ECOLE 2 000. **Ne pas s'aligner sur 500 F / élève.** Vendre le
+résultat : recouvrement et temps gagné.
+
+| Plan | Effectif | Annuel | Mensuel affiché |
+|---|---|---|---|
+| **Essentiel** | ≤ 200 élèves | 250 000 F | 25 000 F |
+| **Fiabilité** (mis en avant) | ≤ 500 élèves | 400 000 F | 40 000 F |
+| **Groupe** | multi-sites / > 500 | sur devis | — |
+
+- Publié via `/api/public/plans` (`lib/billing/canonical-plans.ts`) ; modifiable dans la
+  console root (`/dashboard/root-control/plans`).
+- **Essai gratuit de 30 jours** à la création (`School.trialEndsAt`) ; reprise des données
+  incluse.
+- **Jamais de commission** sur les fonds de scolarité sans validation juridique.
+- **Coûts réels à mesurer pendant le pilote** : hébergement, WhatsApp, SMS, support.
 
 ## 5. Distribution et preuves
 

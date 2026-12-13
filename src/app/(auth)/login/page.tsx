@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { PhoneLoginForm } from "@/components/auth/PhoneLoginForm";
 import { getLoginErrorMessage } from "@/lib/auth/login-errors";
 import { safeCallbackPath } from "@/lib/security/safe-redirect";
 
@@ -34,6 +35,7 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [setupAvailable, setSetupAvailable] = useState(false);
+  const [method, setMethod] = useState<"email" | "phone">("email");
 
   const {
     register,
@@ -121,8 +123,37 @@ function LoginForm() {
         </div>
       )}
 
+      {/* Mode de connexion : e-mail + mot de passe, ou téléphone + code (parents et élèves) */}
+      <div role="tablist" aria-label="Mode de connexion" className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+        {([
+          ["email", "Adresse e-mail"],
+          ["phone", "Téléphone"],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`login-tab-${id}`}
+            aria-selected={method === id}
+            aria-controls={`login-panel-${id}`}
+            onClick={() => setMethod(id)}
+            className={`h-10 rounded-md text-sm font-medium transition-colors ${
+              method === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {method === "phone" && (
+        <div role="tabpanel" id="login-panel-phone" aria-labelledby="login-tab-phone">
+          <PhoneLoginForm destination={safeCallbackPath(searchParams.get("callbackUrl"))} />
+        </div>
+      )}
+
       {/* Error message */}
-      {error && (
+      {method === "email" && error && (
         <div
           role="alert"
           aria-live="assertive"
@@ -134,7 +165,8 @@ function LoginForm() {
       )}
 
       {/* Form */}
-      <form method="POST" onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      {method === "email" && (
+      <form method="POST" onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate id="login-panel-email" role="tabpanel" aria-labelledby="login-tab-email">
         {/* Email */}
         <div className="space-y-2">
           <Label htmlFor="email" className="text-foreground font-medium">
@@ -250,8 +282,9 @@ function LoginForm() {
           )}
         </Button>
       </form>
+      )}
 
-      {setupAvailable && (
+      {method === "email" && setupAvailable && (
         <>
           {/* Divider */}
           <div className="relative my-6" aria-hidden="true">

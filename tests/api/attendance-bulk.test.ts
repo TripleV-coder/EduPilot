@@ -19,6 +19,8 @@ vi.mock("@/lib/prisma", () => ({
     teacherProfile: { findUnique: vi.fn() },
     enrollment: { count: vi.fn() },
     academicYear: { findFirst: vi.fn() },
+    // Paramètres de l'école : aucun réglage enregistré → défauts (appel par créneau)
+    configOption: { findFirst: vi.fn().mockResolvedValue(null) },
     $transaction: vi.fn(),
   },
 }));
@@ -27,6 +29,7 @@ const BASE_BODY = {
   records: [{ studentId: "s1", status: "PRESENT" }],
   classId: "cl1",
   date: "2026-09-10",
+  timeSlot: "MORNING",
 };
 
 describe("POST /api/attendance/bulk", () => {
@@ -128,6 +131,7 @@ describe("POST /api/attendance/bulk", () => {
     vi.mocked(prisma.enrollment.count).mockResolvedValue(1);
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: unknown) => {
       const tx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
         attendance: {
           findFirst: vi.fn().mockResolvedValue({ id: "a1" }),
           update: vi.fn().mockResolvedValue({ id: "a1" }),
@@ -143,6 +147,7 @@ describe("POST /api/attendance/bulk", () => {
         records: [{ studentId: "s1", status: "ABSENT", notes: "Malade" }],
         classId: "cl1",
         date: "2026-09-10",
+        timeSlot: "MORNING",
       },
     }));
     expect(res.status).toBe(200);
@@ -164,6 +169,7 @@ describe("POST /api/attendance/bulk", () => {
   const mockTransaction = (existingByStudent: Record<string, { id: string; status: string } | null>) => {
     vi.mocked(prisma.$transaction).mockImplementation(async (fn: unknown) => {
       const tx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
         attendance: {
           findFirst: vi.fn(async ({ where }: { where: { studentId: string } }) => existingByStudent[where.studentId] ?? null),
           update: vi.fn().mockResolvedValue({ id: "a1" }),
@@ -182,6 +188,15 @@ describe("POST /api/attendance/bulk", () => {
       body: { ...BASE_BODY, records: [{ studentId: "s1", status: "LATE" }] },
     }));
     expect(res.status).toBe(200);
+  });
+
+  it("créneau obligatoire quand l'école fait l'appel matin / après-midi (défaut)", async () => {
+    mockClassAndEnrollment();
+    const { timeSlot: _omit, ...withoutSlot } = BASE_BODY;
+    const res = await POST(makeRequest("http://localhost/api/attendance/bulk", { method: "POST", body: withoutSlot }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual(expect.objectContaining({ code: "TIME_SLOT_REQUIRED" }));
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("refuse un statut inconnu au lieu de le transmettre à la base", async () => {

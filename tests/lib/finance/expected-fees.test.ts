@@ -205,8 +205,8 @@ describe("computeStudentBalances — préremplissage du guichet", () => {
       class: { schoolId: "sch1", classLevel: { code: "6EME" } },
     } as never);
     vi.mocked(prisma.fee.findMany).mockResolvedValue([
-      { id: "f1", name: "Scolarité", amount: 150000, dueDate: null },
-      { id: "f2", name: "Tenue", amount: 15000, dueDate: null },
+      { id: "f1", name: "Scolarité", amount: 150000, dueDate: null, isRequired: true },
+      { id: "f2", name: "Tenue", amount: 15000, dueDate: null, isRequired: true },
     ] as never);
   });
 
@@ -218,8 +218,15 @@ describe("computeStudentBalances — préremplissage du guichet", () => {
     ] as never);
 
     const [scolarite, tenue] = await computeStudentBalances("s1");
-    expect(scolarite).toMatchObject({ billed: 150000, paid: 100000, pending: 20000, remaining: 50000, suggested: 30000 });
-    expect(tenue).toMatchObject({ billed: 15000, paid: 0, remaining: 15000, suggested: 15000 });
+    expect(scolarite).toMatchObject({
+      billed: 150000,
+      paid: 100000,
+      pending: 20000,
+      remaining: 50000,
+      suggested: 30000,
+      isRequired: true,
+    });
+    expect(tenue).toMatchObject({ billed: 15000, paid: 0, remaining: 15000, suggested: 15000, isRequired: true });
   });
 
   it("un échéancier remplace le montant du frais (remise accordée)", async () => {

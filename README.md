@@ -16,7 +16,7 @@
 
 **EduPilot** n'est pas qu'un simple logiciel de gestion scolaire. C'est un véritable écosystème SaaS (Software as a Service) pensé pour propulser les établissements éducatifs vers l'excellence. Conçu avec l'esthétique **"Academic Luxe"** (tons sombres profonds, accents dorés, interfaces épurées "Glassmorphism"), EduPilot offre une expérience utilisateur premium, digne des plus prestigieuses institutions.
 
-Le système est **multi-tenant** (gestion native de plusieurs écoles indépendantes), hautement sécurisé (MFA, RBAC granulaire), conçu pour la souveraineté des données (**Conformité 100% RGPD**), et embarque des fonctionnalités d'intelligence artificielle avancées.
+Le système est **multi-tenant** (gestion native de plusieurs écoles indépendantes), hautement sécurisé (MFA, RBAC granulaire), conçu pour la souveraineté des données (droits d'accès, d'effacement et de portabilité intégrés ; démarches auprès de l'APDP du Bénin à accomplir par chaque école, voir `docs/conformite/`), et embarque des fonctionnalités d'intelligence artificielle avancées.
 
 ---
 
@@ -28,7 +28,7 @@ EduPilot est construit sur les standards les plus récents et exigeants de l'ind
 - **Langage :** TypeScript (End-to-end type safety)
 - **Base de données relationnelle :** PostgreSQL managée via **Prisma ORM**
 - **Mise en cache & Rate Limiting :** cache mémoire borné + état partagé dans PostgreSQL (aucun Redis)
-- **Styling & UI :** Tailwind CSS + Radix UI + Framer Motion (Animations fluides)
+- **Styling & UI :** Tailwind CSS + Radix UI (animations en CSS, aucune bibliothèque d'animation)
 - **Validation & Sécurité :** Zod (Validation stricte des schémas), NextAuth.js v5 (Authentification & Sessions)
 - **Infrastructure :** Docker / Docker-compose / Déploiement PM2
 - **Testing :** Vitest (Unit) & Playwright (E2E)
@@ -89,12 +89,12 @@ Implication totale sans friction.
 - **Dossiers Médicaux :** Suivi des allergies, groupes sanguins, contacts d'urgence, et journal des vaccinations.
 - **Discipline :** Enregistrement des incidents de comportement, conseils de discipline, rappels à l'ordre, et sanctions hiérarchisées.
 
-### 🔒 Conformité RGPD & Sécurité de Grade Militaire (World-Class Security)
-EduPilot ne transige JAMAIS sur la sécurité de la donnée.
+### 🔒 Protection des données et sécurité
+Les outils de conformité sont dans l'application ; les démarches légales (déclaration APDP, contrats de sous-traitance) restent à accomplir par chaque école.
 - **Portabilité (Art 15 & 20) :** Extraction "One-Click" d'absolument TOUTES les données d'un utilisateur au format JSON.
 - **Droit à l'Oubli (Art 17) :** Module d'anonymisation interactif de la base de données (hashing réversible, destruction des traces, maintien de l'intégrité comptable).
 - **Politiques de Rétention :** Jobs de nettoyage stricts (ex: suppression des logs serveur ou des brouillons de messages après *X* années).
-- **Surveillance :** Rate Limiting au niveau Endpoint (état partagé PostgreSQL), protections CSRF, et Content-Security-Policy strictes via le Edge Middleware. **Tout est loggé** de manière inaltérable (Audit Logs).
+- **Surveillance :** Rate Limiting au niveau Endpoint (état partagé PostgreSQL), protections CSRF, et Content-Security-Policy strictes via le Edge Middleware. Les actions sensibles sont tracées dans le journal d'audit.
 
 ---
 
@@ -103,7 +103,7 @@ EduPilot ne transige JAMAIS sur la sécurité de la donnée.
 L'environnement de développement a été pensé pour être lancé en un minimum de frictions.
 
 ### 1. Prérequis
-- Node.js `22.x` (LTS)
+- Node.js `24.x` (LTS, comme `.nvmrc` et l'image Docker)
 - PostgreSQL `15+`
 - Docker (recommandé : l'image de production fait tout le reste)
 
@@ -359,7 +359,7 @@ JS gzip dashboards ~345–459 Ko. Ces chiffres ne sont **pas** des garanties SLA
 
 - 📊 **Journal des erreurs** : erreurs serveur et navigateur, alertes instantanées aux super-administrateurs
 - 📈 **Performance Metrics** : API intégrée de monitoring
-- 🔍 **Logs structurés** : Winston logger
+- 🔍 **Logs structurés** : journal interne (`src/lib/utils/logger.ts`), erreurs conservées en base
 - ⚠️ **Alertes** : Email & Slack webhooks
 
 ---
@@ -377,7 +377,7 @@ EduPilot prend la sécurité très au sérieux :
 - 🔒 **CSP** : Content Security Policy stricte
 - 🌐 **HTTPS** : Obligatoire en production
 - 📝 **Audit Logs** : Traçabilité complète des actions
-- 🇪🇺 **RGPD** : Conformité 100% (export, oubli, portabilité)
+- 🛡️ **Données personnelles** : export, effacement, portabilité intégrés ; démarches APDP à accomplir par l'école
 
 ### Security Headers
 
@@ -394,9 +394,6 @@ Content-Security-Policy: (configured)
 ```bash
 # Audit npm packages
 npm audit
-
-# Security scan
-npm run security-audit
 ```
 
 ---

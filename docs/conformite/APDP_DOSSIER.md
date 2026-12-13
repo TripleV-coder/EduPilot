@@ -93,8 +93,10 @@ référent données de l'école]`.
 - Mots de passe hachés (bcrypt) ; double authentification ; verrouillage
   après échecs ; sessions révocables.
 - Secrets (clés de paiement, intégrations, 2FA) chiffrés AES-256-GCM.
-- Sauvegarde **quotidienne chiffrée** (AES-256), copie hors serveur,
-  restauration éprouvée.
+- Sauvegarde **quotidienne chiffrée** (AES-256), automatisée sur le serveur.
+  La copie hors serveur suit la procédure de `docs/DEPLOIEMENT_VPS.md` §7
+  (tâche planifiée à installer par l'exploitant) ; restauration à éprouver
+  avant la mise en service.
 - Journal d'audit des actions sensibles ; journal des erreurs sans données
   personnelles.
 
@@ -137,6 +139,8 @@ garanties contractuelles.
 - [ ] Module Santé activé seulement là où une personne formée l'utilise.
 - [ ] Mentions d'information affichées (pages légales d'EduPilot : à relire
       avec le nom réel de l'exploitant).
-- [ ] Point ouvert à trancher : la **suppression définitive** réservée au
-      super-administrateur efface aussi des pièces comptables (guide
-      utilisateur §15.6) — la limiter ou la remplacer par l'anonymisation.
+- [x] Suppression définitive limitée aux comptes sans historique : un élève
+      qui a une inscription, une note ou un paiement est anonymisé, jamais
+      effacé (guide utilisateur §15.6, réglé le 2026-12-03).
+- [ ] Copie hors serveur des sauvegardes installée et restauration testée
+      (`docs/DEPLOIEMENT_VPS.md` §7, `docs/EXPLOITATION.md` §4).

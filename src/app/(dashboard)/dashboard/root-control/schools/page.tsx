@@ -53,6 +53,7 @@ import {
     Building2,
     Info
 } from "lucide-react";
+import { SchoolSubscriptionDialog, subscriptionLabel } from "@/components/root/school-subscription-dialog";
 import { getErrorMessage } from "@/lib/utils/error-message";
 
 type SchoolStat = {
@@ -62,6 +63,9 @@ type SchoolStat = {
     city: string | null;
     isActive: boolean;
     planId: string | null;
+    subscriptionStatus?: string | null;
+    trialEndsAt?: string | null;
+    subscriptionPeriodEndsAt?: string | null;
     type: string;
     level: string;
     siteType?: "MAIN" | "ANNEXE";
@@ -147,6 +151,8 @@ function RootSchoolsPageContent() {
 
     const schools = data?.data || [];
     const plans = plansData?.data || [];
+    // Cycle de vie de l'abonnement (0a) : activer, prolonger l'essai, suspendre, réactiver
+    const [subscriptionSchool, setSubscriptionSchool] = useState<SchoolStat | null>(null);
     const parentSchoolOptions = (parentSchoolsData?.data || schools).filter(
         (school) => school.siteType === "MAIN" && !school.parentSchoolId
     );
@@ -685,6 +691,15 @@ function RootSchoolsPageContent() {
                                                 >
                                                     <Settings className="w-4 h-4" /> Ajuster les quotas
                                                 </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="ml-2"
+                                                    onClick={() => setSubscriptionSchool(school)}
+                                                >
+                                                    Abonnement
+                                                </Button>
+                                                <p className="mt-1 text-xs text-muted-foreground">{subscriptionLabel(school)}</p>
                                             </TableCell>
                                         </TableRow>
                                     ))
@@ -693,6 +708,13 @@ function RootSchoolsPageContent() {
                         </Table>
                     </div>
                 </Card>
+
+                <SchoolSubscriptionDialog
+                    school={subscriptionSchool}
+                    plans={plans}
+                    onClose={() => setSubscriptionSchool(null)}
+                    onDone={() => void mutate()}
+                />
 
                 <Dialog
                     open={isQuotaDialogOpen}

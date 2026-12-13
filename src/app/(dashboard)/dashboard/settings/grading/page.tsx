@@ -371,6 +371,27 @@ function GradingRulesPageContent() {
                                     onChange={(n) => update({ bepcPassMark: n })}
                                 />
                             </div>
+                            <p className="text-xs text-muted-foreground">
+                                Fin d&apos;année : sous ce seuil, l&apos;écran de passage signale « exclusion proposée » (arrêté du 7 février 2020 ; valeurs à confirmer par l&apos;établissement). La décision reste au conseil.
+                            </p>
+                            <div className="flex flex-wrap gap-3">
+                                <NumberField
+                                    label="Exclusion proposée sous (collège)"
+                                    value={draft.exclusionThresholds.college ?? 0}
+                                    min={0}
+                                    max={20}
+                                    step={0.25}
+                                    onChange={(n) => update({ exclusionThresholds: { ...draft.exclusionThresholds, college: n } })}
+                                />
+                                <NumberField
+                                    label="Exclusion proposée sous (lycée)"
+                                    value={draft.exclusionThresholds.lycee ?? 0}
+                                    min={0}
+                                    max={20}
+                                    step={0.25}
+                                    onChange={(n) => update({ exclusionThresholds: { ...draft.exclusionThresholds, lycee: n } })}
+                                />
+                            </div>
                         </Section>
 
                         <Section
