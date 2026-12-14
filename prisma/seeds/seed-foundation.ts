@@ -13,6 +13,7 @@ import {
 import { seedBeninReferenceData } from "../seed-reference-data";
 import type { SchoolLevel } from "@prisma/client";
 import { ALL_MODULE_IDS } from "../../src/lib/modules/catalog";
+import { CANONICAL_PLANS } from "../../src/lib/billing/canonical-plans";
 
 /**
  * Clean the entire database (reverse dependency order)
@@ -131,6 +132,26 @@ export async function seedCleanup(): Promise<void> {
  * Seed reference data + schools + admins + academic config + subjects + classes
  */
 export async function seedFoundation(ctx: SeedContext): Promise<void> {
+    // 1.0 Plans publics : les écoles de démonstration doivent avoir un quota
+    // cohérent avec leur effectif (sans plan, le quota par défaut est 50).
+    const plans = await Promise.all(CANONICAL_PLANS.map((plan) => prisma.subscriptionPlan.create({
+        data: {
+            code: plan.code,
+            name: plan.name,
+            description: plan.description,
+            maxStudents: plan.maxStudents,
+            maxTeachers: plan.maxTeachers,
+            maxStorageGB: plan.maxStorageGB,
+            features: [...plan.features],
+            priceMonthly: plan.priceMonthly,
+            priceYearly: plan.priceYearly,
+            isFeatured: plan.isFeatured,
+            priceOnRequest: plan.priceOnRequest,
+            isActive: true,
+        },
+    })));
+    const planId = (code: string) => plans.find((p) => p.code === code)!.id;
+
     // 1.1 Reference data
     await seedBeninReferenceData();
 
@@ -145,13 +166,13 @@ export async function seedFoundation(ctx: SeedContext): Promise<void> {
     const enabledModules = [...ALL_MODULE_IDS];
     console.log("🏫 Création des établissements scolaires...\n");
     ctx.school1 = await prisma.school.create({
-        data: { name: "Collège d'Excellence Saint-Michel", code: "CESM", type: "PRIVATE", level: "SECONDARY_COLLEGE", offeredLevels: ["SECONDARY_COLLEGE", "SECONDARY_LYCEE"], city: "Cotonou", address: "Quartier Akpakpa, Rue 112, Lot 456", phone: await generatePhone(), email: "contact@saintmichel.bj", enabledModules },
+        data: { name: "Collège d'Excellence Saint-Michel", code: "CESM", type: "PRIVATE", level: "SECONDARY_COLLEGE", offeredLevels: ["SECONDARY_COLLEGE", "SECONDARY_LYCEE"], city: "Cotonou", address: "Quartier Akpakpa, Rue 112, Lot 456", phone: await generatePhone(), email: "contact@saintmichel.bj", enabledModules, planId: planId("GROUPE") },
     });
     ctx.school2 = await prisma.school.create({
-        data: { name: "Lycée National Béhanzin", code: "LNB", type: "PUBLIC", level: "SECONDARY_LYCEE", offeredLevels: ["SECONDARY_LYCEE"], city: "Porto-Novo", address: "Avenue du Gouverneur, BP 2345", phone: await generatePhone(), email: "direction@lycee-behanzin.bj", enabledModules },
+        data: { name: "Lycée National Béhanzin", code: "LNB", type: "PUBLIC", level: "SECONDARY_LYCEE", offeredLevels: ["SECONDARY_LYCEE"], city: "Porto-Novo", address: "Avenue du Gouverneur, BP 2345", phone: await generatePhone(), email: "direction@lycee-behanzin.bj", enabledModules, planId: planId("ESSENTIEL") },
     });
     ctx.school3 = await prisma.school.create({
-        data: { name: "École Primaire Les Étoiles Brillantes", code: "EPEB", type: "PRIVATE", level: "PRIMARY", offeredLevels: ["PRIMARY"], city: "Abomey-Calavi", address: "Quartier Togoudo, Carré 234", phone: await generatePhone(), email: "contact@etoilesbrillantes.bj", enabledModules },
+        data: { name: "École Primaire Les Étoiles Brillantes", code: "EPEB", type: "PRIVATE", level: "PRIMARY", offeredLevels: ["PRIMARY"], city: "Abomey-Calavi", address: "Quartier Togoudo, Carré 234", phone: await generatePhone(), email: "contact@etoilesbrillantes.bj", enabledModules, planId: planId("ESSENTIEL") },
     });
     console.log("   ✅ 3 établissements créés\n");
 
