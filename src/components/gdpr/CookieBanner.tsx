@@ -12,19 +12,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-
-const CONSENT_KEY = "edupilot_cookie_consent";
-const CONSENT_VERSION = "1"; // Incrémenter pour forcer un nouveau consentement
+import { COOKIE_CONSENT_KEY, COOKIE_CONSENT_VERSION } from "@/lib/gdpr/consent";
 
 export function CookieBanner() {
-    const [visible, setVisible] = useState(false);
+    // Rendu serveur visible par défaut : le bandeau est peint avec le HTML, sans
+    // attendre l'hydratation (il était l'élément LCP à ~3 s en 4G lente). Un
+    // script du <head> le masque avant peinture si le consentement est déjà donné.
+    const [visible, setVisible] = useState(true);
 
-     
     useEffect(() => {
-        const stored = localStorage.getItem(CONSENT_KEY);
-        if (stored !== CONSENT_VERSION) { setVisible(true); }
+        try {
+            if (localStorage.getItem(COOKIE_CONSENT_KEY) === COOKIE_CONSENT_VERSION) {
+                setVisible(false);
+            }
+        } catch {
+            // Stockage indisponible : le bandeau reste affiché pour cette visite.
+        }
     }, []);
-     
 
     // Hauteur publiée (--consent-banner-h) tant que le bandeau est affiché : la
     // coque de l'application et les barres fixées en bas se placent au-dessus.
@@ -45,7 +49,7 @@ export function CookieBanner() {
     }, [visible]);
 
     function accept() {
-        localStorage.setItem(CONSENT_KEY, CONSENT_VERSION);
+        localStorage.setItem(COOKIE_CONSENT_KEY, COOKIE_CONSENT_VERSION);
         setVisible(false);
     }
 
@@ -54,6 +58,7 @@ export function CookieBanner() {
     return (
         <div
             ref={ref}
+            id="cookie-banner"
             role="region"
             aria-labelledby="cookie-banner-title"
             aria-live="polite"
