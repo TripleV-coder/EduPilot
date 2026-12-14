@@ -1,0 +1,32 @@
+{
+ "phase": "06",
+ "statut": "ok",
+ "date": "2026-12-14",
+ "preuves": [
+  "Build production, type-check et eslint : npm run build, npm run type-check et npm run lint → 0 erreur ; contrôle des secrets d'artefact inclus dans le build",
+  "Unitaires : npm test → 470 fichiers, 4 926 tests verts (dont le nouveau test d'import sans téléphone)",
+  "Intégration : npm run test:integration → 122 fichiers, 1 169 tests verts sur base PostgreSQL jetable neuve",
+  "E2E complet : npx playwright test → 96 passés, 15 ignorés, 0 échec",
+  "Balayage UI final sur le build final : UI_SWEEP=1 → 200 pages, 0 anomalie (statut, console, API, texte technique, débordement)",
+  "Balayage rôles final sur le build final : ROLE_SWEEP=1 → 156 vérifications (78 pages × 1440 px et 390 px), 0 anomalie",
+  "Démarrage à vide : base edupilot_recette_fresh sans seed, serveur 3101, 2 tests passés en 8,5 min ; installation complète jusqu'à la consultation par un parent, puis 157 pages × 3 rôles sans anomalie",
+  "Parcours métier : /tmp/opencode/journey.cjs → 12 étapes sur 12 OK (années, classes, import CSV, enseignants, appel hors connexion, notes, conseil, bulletins et signature, frais, encaissement, réconciliation, espace parent)",
+  "Import élèves : src/lib/import/validators.ts ne bloque plus quand aucun téléphone parent n'est fourni ; test ajouté dans tests/unit/lib/import/validators.test.ts",
+  "Quota d'import : prisma/seeds/seed-foundation.ts crée les plans canoniques et affecte GROUPE à CESM, ESSENTIEL à LNB et EPEB ; import CSV de bout en bout validé",
+  "LCP Slow 4G CPU ×4, première visite : accueil 1 204 ms, élèves 940 ms, finance 948 ms, appel 932 ms, notes 928 ms ; avec consentement prérempli : 980, 884, 984, 1 004 et 872 ms ; toutes sous 1,3 s",
+  "Bandeau cookies rendu côté serveur avec script inline noncé (src/lib/gdpr/consent.ts, src/app/layout.tsx, src/app/globals.css, src/components/gdpr/CookieBanner.tsx) : LCP ramené de ~3 s à ~0,9–1,2 s",
+  "Accessibilité : violation label-content-name-mismatch corrigée sur /dashboard/medical (texte sr-only au lieu d'un aria-label), test e2e/student-lists.spec.ts vert, balayages UI et rôles sans violation",
+  "Sécurité runtime : scripts/quality/security.mjs → 12/12 PASS (force brute compte et IP, XFF, IDOR inter-établissement, tenant, health, crons, JSON invalide) sur serveur sans RATE_LIMIT_RELAXED",
+  "Dépendances de production : npm audit --omit=dev → 0 vulnérabilité",
+  "Rapport : docs/reprise/etat/recette-06.md (tableau rôle × page × largeur, LCP, parcours, commandes)"
+ ],
+ "reste": [
+  "Les skills ecc:production-audit et security-review ne sont pas installés dans cet environnement ; les contrôles équivalents du dépôt ont été exécutés (build et secrets d'artefact, npm audit, security.mjs, balayages UI et rôles)",
+  "Les scripts de recette journey.cjs et lcp.cjs restent temporaires dans /tmp/opencode et ne sont pas versionnés",
+  "La base de recette courante a reçu les plans par mise à jour manuelle ; le seed corrigé reproduit l'état sur une base neuve"
+ ],
+ "actions_humaines": [
+  "Rejouer ecc:production-audit et security-review si ces skills sont installés dans l'outil de l'équipe",
+  "Valider le bandeau cookies et le rendu mobile sur Safari iOS réel, non couvert par Chromium"
+ ]
+}
