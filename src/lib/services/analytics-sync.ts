@@ -498,8 +498,12 @@ async function syncAllStudentsForSchoolNow(
     orderBy: [{ classId: "asc" }, { studentId: "asc" }],
   });
 
+  // Périodes déjà commencées seulement. Un trimestre à venir n'a aucune note :
+  // son instantané (moyenne vide, risque « aucun ») devenait le « dernier » de
+  // chaque élève pour les tableaux de bord, qui affichaient alors « Moyenne — »
+  // sur toutes les classes et 0 alerte (contrôle de la démonstration, phase 07).
   const periods = await prisma.period.findMany({
-    where: { academicYearId },
+    where: { academicYearId, startDate: { lte: new Date() } },
     select: { id: true },
     orderBy: { sequence: "asc" },
   });
