@@ -117,11 +117,15 @@ export function runValidations(input: RunValidationsInput): ValidationCheck[] {
     const phoneField = type === "PARENTS" ? "phone" : type === "TEACHERS" ? "phone" : "parentPhone";
     const phonedRows = rows.filter((r) => phoneField in r && r[phoneField] != null && r[phoneField] !== "");
     const validPhones = phonedRows.filter((r) => isBeninPhone(r[phoneField])).length;
+    // Aucun téléphone fourni (ex. import élèves sans téléphone parent) : le
+    // contrôle n'est pas applicable, il ne doit pas bloquer tout l'import.
+    const phonePassed = phonedRows.length === 0 ? total : validPhones;
+    const phoneTotal = phonedRows.length || total;
     const phoneCheck: ValidationCheck = {
         label: "Téléphone format Bénin",
-        passed: validPhones,
-        total: phonedRows.length || total,
-        severity: validPhones === (phonedRows.length || total) ? "success" : "warning",
+        passed: phonePassed,
+        total: phoneTotal,
+        severity: phonePassed === phoneTotal ? "success" : "warning",
     };
 
     // 4. Classe existante (only when a className column is mapped)

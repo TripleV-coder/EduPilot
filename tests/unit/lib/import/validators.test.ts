@@ -47,6 +47,16 @@ describe("runValidations · STUDENTS", () => {
         expect(date.severity).toBe("warning");
     });
 
+    it("ne bloque pas l'import quand aucun téléphone n'est fourni", () => {
+        const { parentPhone: _parentPhone, ...withoutPhone } = baseRow;
+        const checks = runValidations({ rows: [withoutPhone], type: "STUDENTS" });
+        const phone = checks.find((c) => c.label === "Téléphone format Bénin")!;
+        expect(phone.passed).toBe(1);
+        expect(phone.total).toBe(1);
+        expect(phone.severity).toBe("success");
+        expect(readyCount(checks, 1)).toBe(1);
+    });
+
     it("validates Benin phone numbers", () => {
         const checks = runValidations({
             rows: [
