@@ -61,6 +61,8 @@ export interface FixtureOptions {
     valuesInForm?: boolean;
     /** Texte de l'élève d'exemple glissé dans les métadonnées (Info, XMP) et dans une annotation de lien. */
     metadataLeak?: string;
+    /** Nom de l'école imprimé sur le bulletin (défaut : constante de test). */
+    schoolName?: string;
     /** Annotation de saisie (champ de formulaire ou commentaire) : le PDF est refusé. */
     annotation?: "widget" | "freetext";
     /** Textes libres hors des cases (appréciation, absences…). */
@@ -120,7 +122,8 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
     centered("RÉPUBLIQUE DU BÉNIN", 24, 12);
     if (options.ministry !== false) centered(MINISTRY.slice(0, 60), 40, 8);
     if (options.ministry !== false) centered(MINISTRY.slice(60), 50, 8);
-    centered(SCHOOL_NAME, 66, 11);
+    const schoolName = options.schoolName ?? SCHOOL_NAME;
+    centered(schoolName, 66, 11);
     centered("BULLETIN DE NOTES", 100, 14);
 
     const data = options.filled;
@@ -255,7 +258,7 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
     const bytes = await doc.save();
     return {
         bytes,
-        truth: { page: PAGE, columns: columnsTruth, rows, headerBottom, fields, tableLeft, tableRight, headerTexts, school: SCHOOL_NAME },
+        truth: { page: PAGE, columns: columnsTruth, rows, headerBottom, fields, tableLeft, tableRight, headerTexts, school: schoolName },
     };
 }
 
