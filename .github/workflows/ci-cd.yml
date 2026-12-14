@@ -173,8 +173,14 @@ jobs:
         with:
           ref: ${{ env.DEPLOY_SHA }}
 
+      # Aucun `npm ci` dans ce job : un `npx prisma` nu télécharge la dernière
+      # version publiée (Prisma 8, sans `migrate deploy`, échec du 2026-12-13).
+      # La version est celle du fichier de verrouillage, jamais une autre.
       - name: Run database migrations (deploy)
-        run: npx prisma migrate deploy
+        run: |
+          set -euo pipefail
+          PRISMA_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/prisma'].version")
+          npx --yes "prisma@${PRISMA_VERSION}" migrate deploy
         env:
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
 
@@ -226,7 +232,10 @@ jobs:
           ref: ${{ env.DEPLOY_SHA }}
 
       - name: Run database migrations
-        run: npx prisma migrate deploy
+        run: |
+          set -euo pipefail
+          PRISMA_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/prisma'].version")
+          npx --yes "prisma@${PRISMA_VERSION}" migrate deploy
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
 
