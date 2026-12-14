@@ -242,7 +242,6 @@ function MedicalRecordsPageContent() {
                                             : "hover:bg-muted text-foreground/80"
                                             }`}
                                         type="button"
-                                        aria-label={`${student.user.firstName} ${student.user.lastName} — ouvrir le dossier médical`}
                                     >
                                         <div className="min-w-0">
                                             <div className="truncate">{student.user.firstName} {student.user.lastName}</div>
@@ -255,6 +254,7 @@ function MedicalRecordsPageContent() {
                                                 )}
                                             </div>
                                         </div>
+                                        <span className="sr-only">— ouvrir le dossier médical</span>
                                     </button>
                                 ))
                             )}
