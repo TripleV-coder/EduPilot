@@ -77,9 +77,9 @@ if (want("idor") || want("tenant")) {
     if (want("idor")) {
       const other = await prisma.school.findFirst({ where: { id: { not: schoolA } }, select: { id: true } });
       const cat = await prisma.subjectCategory.upsert({
-        where: { id: "quality-idor-probe-category" },
+        where: { id: "cqidorprobe00000000000001" },
         update: { description: null, schoolId: other.id, isActive: true },
-        create: { id: "quality-idor-probe-category", schoolId: other.id, name: "QUALITY-IDOR", code: "QIDOR" },
+        create: { id: "cqidorprobe00000000000001", schoolId: other.id, name: "QUALITY-IDOR", code: "QIDOR" },
       });
       const g = await fetch(`${BASE}/api/subject-categories/${cat.id}`, { headers: { cookie: adminA.cookie } });
       check("H5", "GET catégorie d'une autre école", [403, 404].includes(g.status), `HTTP ${g.status}`);
