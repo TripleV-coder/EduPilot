@@ -1,0 +1,28 @@
+{
+  "phase": "09",
+  "statut": "ok",
+  "date": "2026-12-15",
+  "preuves": [
+    "Dossier docs/presentation/DOCUMENT_PRESENTATION_PROJET.md passé en version 1.1 (15 décembre 2026) : §§ 8.2 à 8.8, 9, 11.1, 12.4, 13.1, 15.1 à 15.7, 16 et annexes A et C revus ; chaque fonction recoupée avec le code (grep src/ et prisma/schema.prisma : ReceiptSequence, lib/payroll/benin.ts, PhoneLoginForm, lib/offline/, lib/bulletins/seal.ts et delegations.ts, HigherEducationTrack, mutedTopics, platform-scope.ts) et avec les preuves des phases 02 à 07",
+    "Deux affirmations fausses de la version 1.0 corrigées : « paiement mobile testé en environnement d'essai » (jamais essayé auprès de FedaPay, cf. audit A-04 et phase 08) ; inscription d'un élève sans adresse électronique (students/inscription/page.tsx l. 162 et lib/import/schemas exigent l'e-mail) désormais signalée comme limite",
+    "Diapositives slides/edupilot-presentation.html : 27 diapositives (19 + bulletin sur le modèle de l'école + une diapositive par film F0 à F6), images tirées des films 1080p de la phase 08 ; polices embarquées (docs/presentation/fonts) pour un usage sans Internet",
+    "Nouveaux documents : FICHE_SYNTHESE.md (1 page), DEROULE_SEANCE.md (90 min, plan B sans Internet), QUESTIONS_ATTENDUES.md (10 thèmes + 8 questions), KIT_DEMO.md ; GRILLE_AVIS_CADRES.md ajustée (bulletin de l'école, code SMS, exploitant sans accès)",
+    "node docs/presentation/outils/rendre.mjs → 7 PDF : dossier 25 p., fiche 1 p., grille 4 p. (A4, cases, zones d'écriture), déroulé 3 p., questions 4 p., kit 3 p., diapositives 27 p. 1920 × 1080 ; pdffonts : polices Newsreader et Public Sans incluses",
+    "Relecture des PDF en images (pdftoppm) : défauts trouvés et corrigés — image de la diapositive 11 (écran vide au lieu du bulletin), titre en double sur la couverture du dossier, ligne « Fonction » de la grille hors page, zones d'écriture absentes, polices non chargées ; aucune page blanche ni débordement après correction",
+    "Kit de démonstration rejoué sur ce PC : seed-demo.mjs → 212 bulletins, 1 831 moyennes, 0 écart (59 s) ; parcours du § 4 automatisé (Chromium du système) → élèves à risque OK, 36 bulletins de 6ème A signés et PDF produit, exploitant : console 200 et /api/students 403, encaissement → « Reçu N° 2026-2027/000212 », parent : Aïcha et Koffi visibles ; démonstration reconstruite ensuite",
+    "Défaut de procédure trouvé : next start en local exige AUTH_TRUST_HOST=true (UntrustedHost de NextAuth) ; ajouté à la commande du kit",
+    "Aucun chiffre d'usage : les documents répètent qu'aucun établissement n'utilise la solution"
+  ],
+  "reste": [
+    "docs/presentation/ est hors git (confidentiel) : il ne voyage que par la clé USB ; version 1.0 archivée dans docs/presentation/archives/v1.0/",
+    "Le paiement Mobile Money n'est ni filmé ni démontré (clés FedaPay de test non saisies)",
+    "Les films datent du 14 décembre, avant le commit « chacun dans son couloir » du 15 : F6 reste exact (responsable de réseau, refus entre écoles, exploitant) mais n'a pas été retourné",
+    "scripts/demo/check-screens.mjs non rejoué sur ce PC au moment de la phase : Chromium de Playwright en cours de téléchargement (le parcours a été vérifié avec le Chromium du système)",
+    "Les sources du dossier n'ont pas été reconsultées pour la version 1.1 (c'est écrit dans le document)"
+  ],
+  "actions_humaines": [
+    "Regarder les 7 films et relire les PDF avant toute diffusion",
+    "Désigner l'appui technique, l'animateur et le preneur de notes de la séance (DEROULE_SEANCE.md § 1)",
+    "Copier docs/presentation/ sur la clé USB de secours"
+  ]
+}
