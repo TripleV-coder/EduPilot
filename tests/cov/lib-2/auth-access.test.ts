@@ -134,8 +134,13 @@ describe("getAccessibleSchoolIdsForUser", () => {
     expect(await getAccessibleSchoolIdsForUser({ userId: "n", role: "NETWORK_ADMIN" as never, primarySchoolId: "s8" })).toEqual(["s8", "s9"]);
   });
 
-  it("SCHOOL_ADMIN d'un site principal : inclut les annexes", async () => {
-    vi.mocked(prisma.school.findUnique).mockResolvedValueOnce({ siteType: "MAIN", childSchools: [{ id: "a1" }] } as never);
+  it("SCHOOL_ADMIN d'un site principal : inclut les annexes du même couloir", async () => {
+    vi.mocked(prisma.school.findUnique).mockResolvedValueOnce({
+      siteType: "MAIN",
+      level: "PRIMARY",
+      offeredLevels: ["PRIMARY"],
+      childSchools: [{ id: "a1", level: "PRIMARY", offeredLevels: ["PRIMARY"] }],
+    } as never);
     expect(await getAccessibleSchoolIdsForUser({ userId: "d", role: "SCHOOL_ADMIN", primarySchoolId: "m" })).toEqual(["m", "a1"]);
   });
 

@@ -9,7 +9,7 @@
  "reste":["Paiement Mobile Money du parent non filmé (F0, F3, F4) : il exige le compte FedaPay en mode test de l'école de démonstration ; sur décision du propriétaire (2026-12-14), la scène montre le vrai écran du parent, sans paiement simulé. À retourner si les clés de test sont saisies",
   "Écarts assumés à la spécification, détaillés dans videos-08.md : zoom fait dans la page (non au montage), légendes incrustées au montage (pas de bulle dans la page), films regroupés dans scenes/films.ts, montage en TypeScript, rythme de lecture ×1,3 pour F0",
   "Restent visibles : un bref « Chargement… » à l'ouverture d'une fiche élève ; l'écran d'appel recharge et oublie la classe choisie au retour du réseau (≈ 0,3 s)",
-  "Question au propriétaire : la direction d'un site principal voit les élèves de ses annexes (règle de school-access, 2026-10-18), y compris une annexe primaire pour un collège ; compatible avec l'étanchéité primaire / secondaire (décision 2026-09-25) ? La démonstration utilise deux écoles distinctes du même réseau",
+  "Tranché le 2026-12-15 (« chacun reste dans son couloir ») : la direction d'un site principal ne voit plus que ses annexes du même sous-secteur ; appliqué dans school-access.ts et la comparaison des sites, décision reportée dans docs/DECISIONS.md et le guide 01-roles",
   "Le serveur de démonstration lancé avec .env tente d'envoyer des e-mails par le SMTP configuré (identifiants refusés, adresses .invalid) : couper l'e-mail pour une démonstration publique",
   "Films hors de git (e2e/film/output/, 733 Mo avec les captures brutes) ; ils se régénèrent avec run.ts puis montage.ts"],
  "actions_humaines":["Regarder les films F0 à F6 (e2e/film/output/) avant toute diffusion",

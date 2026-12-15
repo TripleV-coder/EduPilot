@@ -36,6 +36,8 @@ Il gère son établissement de bout en bout : configuration, comptes des utilisa
 ### Direction (directeur, directeur des études ou censeur)
 Mêmes droits de consultation et de gestion que l'administrateur de l'école, **sans les suppressions** listées ci-dessus.
 
+✅ **Chacun dans son couloir** : l'administrateur et la direction d'une école principale voient aussi ses annexes, mais **seulement celles du même niveau d'enseignement**. La direction d'un collège ou d'un lycée ne voit jamais une annexe primaire, et la direction d'une école primaire ne voit jamais une annexe de collège ou de lycée. Seul le responsable de réseau voit toutes les écoles du réseau.
+
 Le directeur des études (censeur) :
 - **valide le conseil de classe** ;
 - **approuve les corrections de notes** demandées après une réclamation (chapitre 6).
