@@ -260,7 +260,7 @@ export const PATCH = createApiHandler(
                     rawBody.additionalSchoolIds !== undefined
                 )
             ) {
-                return NextResponse.json({ error: "Seul le SUPER_ADMIN peut modifier les affectations multi-établissements" }, { status: 403 });
+                return NextResponse.json({ error: "Les rattachements à d'autres établissements ne se modifient pas depuis cette fiche : chaque établissement retire son propre rattachement (Enseignants › « Enseignants d'autres établissements »), ou l'enseignant depuis « Mes établissements »." }, { status: 403 });
             }
 
             const assignedSchoolIds = currentSchoolIds;
@@ -475,7 +475,7 @@ export const DELETE = createApiHandler(
 
         if (activeSchoolIds.some((schoolId) => schoolId !== activeSchoolId)) {
             return NextResponse.json(
-                { error: "La suppression globale d'un enseignant multi-établissements requiert un SUPER_ADMIN" },
+                { error: "Cet enseignant est aussi rattaché à un autre établissement : celui-ci (ou l'enseignant, depuis « Mes établissements ») doit d'abord retirer ce rattachement." },
                 { status: 403 }
             );
         }

@@ -14,6 +14,8 @@ describe("isPlatformPath", () => {
             "/api/user/profile",
             "/api/notifications",
             "/api/compliance/consents",
+            "/api/compliance/data-requests", // ses demandes : la route borne l'opérateur aux siennes
+            "/api/notifications/abc", // sa notification : la route vérifie qu'elle est la sienne
             "/api/reference/cities",
             "/api/system/backup",
             "/dashboard/root-control",
@@ -35,8 +37,10 @@ describe("isPlatformPath", () => {
             "/api/medical-records",
             "/api/schools/context",
             "/api/admin/curriculum-config",
-            "/api/compliance/data-requests",
-            "/api/notifications/abc",
+            "/api/compliance/data-requests/abc",
+            "/api/compliance/dashboard",
+            "/api/notifications/sms",
+            "/api/notifications/abc/def",
             "/api/performances",
             "/dashboard",
             "/dashboard/students",

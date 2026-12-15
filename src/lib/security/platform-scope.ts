@@ -36,7 +36,11 @@ const PLATFORM_API_EXACT = new Set([
     "/api/notifications/feed",
     "/api/notifications/stream",
     "/api/compliance/consents",
+    "/api/compliance/data-requests", // ses propres demandes (RGPD) : la route borne l'opérateur à ses demandes
 ]);
+
+/** API à identifiant : ses propres notifications (la route vérifie que la notification est la sienne). */
+const PLATFORM_API_PATTERNS = [/^\/api\/notifications\/(?!sms$|feed$|stream$)[^/]+$/];
 
 /** Pages de la plateforme et du compte. */
 const PLATFORM_PAGE_PREFIXES = [
@@ -68,7 +72,11 @@ const startsWithSegment = (pathname: string, prefix: string) =>
 /** Le chemin relève-t-il de la plateforme (ou du compte de la personne) ? Seuls /api et /dashboard sont filtrés. */
 export function isPlatformPath(pathname: string): boolean {
     if (pathname.startsWith("/api/")) {
-        return PLATFORM_API_EXACT.has(pathname) || PLATFORM_API_PREFIXES.some((p) => startsWithSegment(pathname, p));
+        return (
+            PLATFORM_API_EXACT.has(pathname) ||
+            PLATFORM_API_PATTERNS.some((re) => re.test(pathname)) ||
+            PLATFORM_API_PREFIXES.some((p) => startsWithSegment(pathname, p))
+        );
     }
     if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
         return PLATFORM_PAGE_EXACT.has(pathname) || PLATFORM_PAGE_PREFIXES.some((p) => startsWithSegment(pathname, p));

@@ -85,6 +85,17 @@ describe("GET /api/compliance/data-requests", () => {
     expect(where.where.status).toBe("PENDING");
   });
 
+  it("l'opérateur de la plateforme ne lit que ses propres demandes, jamais celles des écoles", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" }));
+    vi.mocked(prisma.dataAccessRequest.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.dataAccessRequest.count).mockResolvedValue(0);
+
+    const res = await GET_LIST(makeRequest("http://localhost:3000/api/compliance/data-requests"));
+    expect(res.status).toBe(200);
+    const where = vi.mocked(prisma.dataAccessRequest.findMany).mock.calls[0][0] as { where: { userId?: string } };
+    expect(where.where.userId).toBe("root1");
+  });
+
   it("cloisonne un SCHOOL_ADMIN aux demandes de son école", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
     vi.mocked(prisma.dataAccessRequest.findMany).mockResolvedValue([] as never);
