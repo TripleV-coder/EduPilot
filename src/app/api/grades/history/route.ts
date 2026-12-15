@@ -47,20 +47,32 @@ export const GET = createApiHandler(
 
         const byEvaluation = new Map(evaluations.map((e) => [e.id, e]));
         const ids = [...byEvaluation.keys()];
-        const beforeDate = before && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
+        // Curseur « date|id » : un enregistrement de notes écrit toute une classe avec la même date,
+        // une pagination sur la seule date sauterait les lignes qui partagent la dernière date.
+        const [beforeAt, beforeId] = (before ?? "").split("|");
+        const beforeDate = beforeAt && !Number.isNaN(Date.parse(beforeAt)) ? new Date(beforeAt) : null;
+        const cursor: Prisma.AuditLogWhereInput | null = beforeDate
+            ? beforeId
+                ? { OR: [{ createdAt: { lt: beforeDate } }, { createdAt: beforeDate, id: { lt: beforeId } }] }
+                : { createdAt: { lt: beforeDate } }
+            : null;
         const where: Prisma.AuditLogWhereInput = {
             schoolId,
             entity: "Grade",
             action: { in: GRADE_ACTIONS },
-            ...(beforeDate ? { createdAt: { lt: beforeDate } } : {}),
-            OR: ids.flatMap((id) => [
-                { newValues: { path: ["evaluationId"], equals: id } },
-                { oldValues: { path: ["evaluationId"], equals: id } },
-            ]),
+            AND: [
+                {
+                    OR: ids.flatMap((id) => [
+                        { newValues: { path: ["evaluationId"], equals: id } },
+                        { oldValues: { path: ["evaluationId"], equals: id } },
+                    ]),
+                },
+                ...(cursor ? [cursor] : []),
+            ],
         };
         const rows = await prisma.auditLog.findMany({
             where,
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             take: PAGE + 1,
             select: { id: true, action: true, createdAt: true, oldValues: true, newValues: true, user: { select: { firstName: true, lastName: true } } },
         });
@@ -95,7 +107,7 @@ export const GET = createApiHandler(
                     reason: after?.reason ?? null,
                 };
             }),
-            nextBefore: rows.length > PAGE ? page[page.length - 1].createdAt : null,
+            nextBefore: rows.length > PAGE ? `${page[page.length - 1].createdAt.toISOString()}|${page[page.length - 1].id}` : null,
         });
     },
     { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR", "TEACHER"] },

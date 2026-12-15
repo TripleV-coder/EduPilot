@@ -58,6 +58,29 @@ describe("GET /api/grades/history (guide 6.3)", () => {
     expect(vi.mocked(prisma.auditLog.findMany).mock.calls[0][0]?.where).toMatchObject({ schoolId: FIXTURES.schoolA, entity: "Grade" });
   });
 
+  it("pagine sur (date, id) : des lignes de même date ne sont pas sautées d'une page à l'autre", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.evaluation.findMany).mockResolvedValue([
+      { id: "e1", title: "Devoir 1", date: new Date("2026-11-02"), type: { name: "Devoir" }, classSubject: { subject: { name: "Mathématiques" } } },
+    ] as never);
+    const at = new Date("2026-12-01T10:00:00Z");
+    const rows = Array.from({ length: 101 }, (_, i) => ({
+      id: `a${String(200 - i).padStart(3, "0")}`, action: "GRADE_CHANGED", createdAt: at, oldValues: null,
+      newValues: { value: 10, evaluationId: "e1", studentId: "s1" }, user: null,
+    }));
+    vi.mocked(prisma.auditLog.findMany).mockResolvedValue(rows as never);
+    vi.mocked(prisma.studentProfile.findMany).mockResolvedValue([] as never);
+
+    const body = await (await GET(url("?classId=c1"))).json();
+    expect(body.data).toHaveLength(100);
+    expect(body.nextBefore).toBe(`${at.toISOString()}|a101`);
+    expect(vi.mocked(prisma.auditLog.findMany).mock.calls[0][0]?.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
+
+    await GET(url(`?classId=c1&before=${encodeURIComponent(body.nextBefore)}`));
+    const where = vi.mocked(prisma.auditLog.findMany).mock.calls[1][0]?.where as { AND: unknown[] };
+    expect(where.AND).toContainEqual({ OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: "a101" } }] });
+  });
+
   it("enseignant : seulement les évaluations de ses matières", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("TEACHER"));
     vi.mocked(prisma.evaluation.findMany).mockResolvedValue([] as never);
