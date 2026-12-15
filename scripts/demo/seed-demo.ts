@@ -83,6 +83,11 @@ function schoolDays(start: Date, end: Date): Date[] {
   return days;
 }
 
+/** Niveau propre à chaque élève, de 7 à 17 (les enfants du parent de démonstration dans la moyenne). */
+function studentLevel(draftIndex: number): number {
+  return 7 + ((draftIndex * 37 + 53) % 101) / 10;
+}
+
 /** PNG RGBA minimal (zlib de Node), pour dessiner la signature et le cachet sans dépendance. */
 function encodePng(width: number, height: number, pixel: (x: number, y: number) => [number, number, number, number]): Buffer {
   const chunk = (type: string, data: Buffer) => {
@@ -365,7 +370,9 @@ async function main(): Promise<void> {
         level: spec.level,
         offeredLevels: spec.offeredLevels,
         enabledModules: [...ALL_MODULE_IDS],
-        siteType: spec.key === "SEC" ? "MAIN" : "ANNEXE",
+        // Deux écoles distinctes du même réseau (pas une annexe : la direction d'un site principal
+        // voit ses annexes). Seul le responsable du réseau voit les deux.
+        siteType: "MAIN",
         address: spec.key === "SEC" ? "Quartier Fidjrossè, Cotonou" : "Quartier Fidjrossè, Cotonou",
         city: "Cotonou",
         region: "Littoral",
@@ -385,7 +392,6 @@ async function main(): Promise<void> {
         subscriptionStatus: "ACTIVE",
         trialEndsAt: addDays(DEMO_TODAY, 365),
         subscriptionPeriodEndsAt: addDays(DEMO_TODAY, 365),
-        parentSchoolId: spec.key === "PRI" ? schoolByKey.get("SEC")?.id ?? null : null,
       },
     });
     schoolByKey.set(spec.key, school);
@@ -696,7 +702,7 @@ async function main(): Promise<void> {
 
   const studentProfileRows: Prisma.StudentProfileCreateManyInput[] = drafts.map((d) => ({
     userId: studentUserByEmail.get(d.email)!.id,
-    matricule: `DEMO-${schoolCodeByKey.get(d.schoolKey)}-${String(d.draftIndex + 1).padStart(3, "0")}`,
+    matricule: `${schoolCodeByKey.get(d.schoolKey)}-${String(d.draftIndex + 1).padStart(3, "0")}`,
     schoolId: d.schoolId,
     dateOfBirth: d.birthDate,
     gender: d.gender,
@@ -836,12 +842,14 @@ async function main(): Promise<void> {
     for (const [dayIndex, date] of attendanceDays.entries()) {
       if (student.classId === liveCallClassId && date.getTime() === today.getTime()) continue;
       let status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" = "PRESENT";
+      // Les élèves en difficulté s'absentent davantage : ils ressortent parmi les élèves à suivre.
+      const struggling = studentLevel(student.draftIndex) < 9;
       if (student.indexInClass === 0 && dayIndex === 2) status = "ABSENT";
       else if (student.indexInClass === 0 && dayIndex === 7) status = "EXCUSED";
       else {
         const draw = random();
-        if (draw < 0.04) status = "ABSENT";
-        else if (draw < 0.07) status = "LATE";
+        if (draw < (struggling ? 0.16 : 0.03)) status = "ABSENT";
+        else if (draw < (struggling ? 0.22 : 0.06)) status = "LATE";
       }
       const excused = status === "EXCUSED";
       attendanceRows.push({
@@ -850,7 +858,7 @@ async function main(): Promise<void> {
         date,
         timeSlot: null,
         status,
-        reason: excused ? "Maladie" : status === "ABSENT" ? "Absence non justifiée" : status === "LATE" ? "Retard de transport" : null,
+        reason: excused ? "Maladie" : null,
         justificationSubmittedAt: excused ? addDays(date, 1) : null,
         justificationSubmittedById: excused ? student.parentUserId ?? demoParent.id : null,
         recordedById,
@@ -921,7 +929,7 @@ async function main(): Promise<void> {
         const gradeRows: Prisma.GradeCreateManyInput[] = students.map((student) => {
           // Niveau propre à l'élève (7 à 17) et forces ou faiblesses selon la matière (± 2) :
           // une classe réaliste, avec quelques élèves en difficulté à suivre (film F5).
-          const level = 7 + ((student.draftIndex * 37) % 101) / 10;
+          const level = studentLevel(student.draftIndex);
           const aptitude = level + ((student.draftIndex * 7 + subjectIndex * 5) % 9) / 2 - 2;
           const jitter = [0, -1, 0.5, 1, -0.5][(student.draftIndex + evaluationSpec.periodSequence + evaluationIndex) % 5];
           const value = Math.max(0, Math.min(20, Math.round((aptitude + jitter) * 2) / 2));
@@ -1057,7 +1065,8 @@ async function main(): Promise<void> {
       });
     }
 
-    if (index % 10 === 0) {
+    // Paiement mobile en attente : seulement pour une scolarité qui n'est pas encore soldée.
+    if (index % 10 === 0 && paidCount < 3) {
       paymentRows.push({
         studentId: student.profileId,
         feeId: tuition.id,

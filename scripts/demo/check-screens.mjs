@@ -24,7 +24,8 @@ const SCENES = [
   {
     who: "direction (F0, F1, F5)", email: "directeur.demo", viewport: DESKTOP,
     paths: ["/dashboard", "/dashboard/students", "/dashboard/attendance", "/dashboard/grades", "/dashboard/grades/councils",
-      "/dashboard/grades/bulletins", "/dashboard/settings/bulletins", "/dashboard/finance", "/dashboard/analytics", "/dashboard/messages"],
+      "/dashboard/grades/bulletins", "/dashboard/settings/bulletins", "/dashboard/finance", "/dashboard/analytics", "/dashboard/messages",
+      "/dashboard/risks/failure"],
   },
   {
     who: "enseignant (F0, F2)", email: "prof.demo", viewport: PHONE,
@@ -52,7 +53,8 @@ const SCENES = [
   },
 ];
 
-const TECHNICAL = /\bundefined\b|\bNaN\b|Invalid Date|\[object Object\]/;
+// Texte technique, ou note écrite à l'anglaise (« 8.1/20 » au lieu de « 8,1/20 »).
+const TECHNICAL = /\bundefined\b|\bNaN\b|Invalid Date|\[object Object\]|\b\d+\.\d+\s?\/\s?20\b/;
 // « Aucun élève en difficulté détecté » est un message rassurant, pas une page vide.
 const EMPTY_STATE = /Aucune donnée|Aucun élève(?! en difficulté)|Aucune note|Aucun paiement|Aucune classe|Aucun résultat|Aucune évaluation|Pas encore de données|Rien à afficher/i;
 const ERROR_PAGE = /Une erreur est survenue|Application error|Internal Server Error|Page introuvable|Accès refusé/i;

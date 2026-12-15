@@ -120,8 +120,10 @@ export async function buildTemplatePdf(options: FixtureOptions = {}): Promise<{ 
     const logo = await doc.embedPng(logoPng());
     page.drawImage(logo, { x: 40, y: H - 30 - 50, width: 50, height: 50 });
     centered("RÉPUBLIQUE DU BÉNIN", 24, 12);
-    if (options.ministry !== false) centered(MINISTRY.slice(0, 60), 40, 8);
-    if (options.ministry !== false) centered(MINISTRY.slice(60), 50, 8);
+    // Deux lignes coupées entre deux mots (« … DE LA / FORMATION PROFESSIONNELLE »).
+    const cut = MINISTRY.lastIndexOf(" ", 60);
+    if (options.ministry !== false) centered(MINISTRY.slice(0, cut), 40, 8);
+    if (options.ministry !== false) centered(MINISTRY.slice(cut + 1), 50, 8);
     const schoolName = options.schoolName ?? SCHOOL_NAME;
     centered(schoolName, 66, 11);
     centered("BULLETIN DE NOTES", 100, 14);
