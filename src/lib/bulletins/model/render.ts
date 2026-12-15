@@ -11,9 +11,9 @@
  *   réduite si besoin, jamais de débordement.
  * - Le PDF produit est relu (pdf.js) : valeurs dans la bonne case, plus aucune ancienne valeur.
  */
-import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { packageDir } from "./package-dir";
 import { PDFDocument, PDFName, PDFStream, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { DecodeBudget, UnsafePdfError, decodeStreamSafely } from "./safe-decode";
 import sharp from "sharp";
@@ -43,8 +43,7 @@ export type RenderResult = { ok: true; pdf: Uint8Array; warnings: string[]; plac
 let fontBytes: Uint8Array | null = null;
 function fontData(): Uint8Array {
     if (!fontBytes) {
-        const require = createRequire(import.meta.url);
-        fontBytes = new Uint8Array(readFileSync(join(dirname(require.resolve("pdfjs-dist/package.json")), "standard_fonts", "LiberationSans-Regular.ttf")));
+        fontBytes = new Uint8Array(readFileSync(join(packageDir("pdfjs-dist"), "standard_fonts", "LiberationSans-Regular.ttf")));
     }
     return fontBytes;
 }

@@ -5,8 +5,8 @@
  * Choix du côté serveur : le fichier ne quitte jamais le serveur de l'école et
  * aucun worker navigateur n'est nécessaire (la CSP `worker-src` reste inchangée).
  */
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { packageDir } from "./package-dir";
 import type { Box, ReadFill, ReadLine, ReadPage, ReadWord } from "./types";
 
 type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -20,8 +20,7 @@ export function loadPdfJs(): Promise<PdfJs> {
 
 /** Dossier des polices standard de pdf.js (lues sur le disque, jamais téléchargées). */
 export function standardFontsUrl(): string {
-    const require = createRequire(import.meta.url);
-    return join(dirname(require.resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
+    return join(packageDir("pdfjs-dist"), "standard_fonts") + "/";
 }
 
 export class PdfReadError extends Error {}
