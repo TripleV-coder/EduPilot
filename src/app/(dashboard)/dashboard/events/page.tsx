@@ -185,11 +185,11 @@ function EventsPageContent() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title,
-                    description: description || undefined,
+                    description: description || (editing ? null : undefined),
                     type,
                     startDate: new Date(startDate).toISOString(),
                     endDate: endDate ? new Date(endDate).toISOString() : editing ? null : undefined,
-                    location: location || undefined,
+                    location: location || (editing ? null : undefined),
                     maxParticipants: maxParticipants
                         ? parseInt(maxParticipants)
                         : editing ? null : undefined,

@@ -11,11 +11,11 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 /** Mêmes champs et mêmes types que la création (POST /api/events) ; tous facultatifs en modification. */
 const eventSchema = z.object({
   title: z.string().min(3, "Le titre doit contenir au moins 3 caractères"),
-  description: z.string().optional(),
+  description: z.string().nullable().optional(), // null : effacer la description
   type: z.enum(["GENERAL", "SPORTS", "CULTURAL", "ACADEMIC", "FIELD_TRIP", "ASSEMBLY", "PARENT_MEETING", "GRADUATION", "COMPETITION", "WORKSHOP"]),
   startDate: z.string().datetime(),
   endDate: z.string().datetime().nullable(),
-  location: z.string().optional(),
+  location: z.string().nullable().optional(), // null : effacer le lieu
   maxParticipants: z.number().int().positive().nullable(),
   fee: z.number().nonnegative().nullable(),
   requiresPermission: z.boolean(),

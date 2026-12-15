@@ -15184,7 +15184,7 @@
     "/api/orientation/batch-analyze": {
       "post": {
         "summary": "POST /api/orientation/batch-analyze",
-        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR.",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "orientation"
         ],

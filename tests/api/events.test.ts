@@ -169,6 +169,15 @@ describe("PATCH /api/events/[id]", () => {
     expect((await PATCH(makeRequest("http://localhost/api/events/e1", { method: "PATCH", body: { type: "CEREMONY" } }), { params: Promise.resolve({ id: "e1" }) })).status).toBe(400);
   });
 
+  it("efface la description et le lieu quand la direction les vide (null)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
+    vi.mocked(prisma.schoolEvent.findUnique).mockResolvedValue({ id: "e1", schoolId: FIXTURES.schoolA, startDate: new Date("2027-01-10T08:00:00Z"), endDate: null } as never);
+    vi.mocked(prisma.schoolEvent.update).mockResolvedValue({ id: "e1" } as never);
+    const res = await PATCH(makeRequest("http://localhost/api/events/e1", { method: "PATCH", body: { description: null, location: null } }), { params: Promise.resolve({ id: "e1" }) });
+    expect(res.status).toBe(200);
+    expect(vi.mocked(prisma.schoolEvent.update).mock.calls[0][0].data).toMatchObject({ description: null, location: null });
+  });
+
   it("refuse une fin avant le début", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
     vi.mocked(prisma.schoolEvent.findUnique).mockResolvedValue({ id: "e1", schoolId: FIXTURES.schoolA, startDate: new Date("2027-01-10T08:00:00Z"), endDate: null } as never);
