@@ -11,6 +11,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/layout/page-shell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetcher } from "@/lib/fetcher";
+import { formatDecimal } from "@/lib/utils/formatters";
 import { useSchoolThresholds } from "@/hooks/use-school-thresholds";
 import { assessRisk } from "@/lib/schools/school-parameters";
 import type { SchoolThresholds } from "@/lib/schools/school-thresholds";
@@ -214,7 +215,7 @@ export function StudentRiskBoard({ mode, title, description, breadcrumbLabel }: 
                 accessorKey: "averageGrade",
                 header: "Moyenne",
                 cell: ({ row }) => (
-                    <span className="font-medium">{row.original.averageGrade == null ? "—" : `${row.original.averageGrade.toFixed(1)}/20`}</span>
+                    <span className="font-medium">{row.original.averageGrade == null ? "—" : `${formatDecimal(row.original.averageGrade)}/20`}</span>
                 ),
             },
             {
@@ -255,7 +256,7 @@ export function StudentRiskBoard({ mode, title, description, breadcrumbLabel }: 
     const loading = analyticsLoading || incidentsLoading;
     const leadingMetric = mode === "dropout"
         ? { title: "Assiduité moyenne", value: averageAttendance === null ? "—" : `${averageAttendance} %`, icon: UserX }
-        : { title: "Moyenne moyenne", value: averageGrade === null ? "—" : `${String(averageGrade).replace(".", ",")}/20`, icon: BookX };
+        : { title: "Moyenne des élèves", value: averageGrade === null ? "—" : `${formatDecimal(averageGrade)}/20`, icon: BookX };
 
     return (
         <div className="space-y-6">
