@@ -81,6 +81,18 @@ describe("POST /api/admin/curriculum-config", () => {
     );
   });
 
+  it("n'écrit le programme que dans l'école active, pas dans une autre école accessible à un autre titre", async () => {
+    // Directeur à sc1, aussi enseignant rattaché à sc2 : sc2 lui est accessible, mais pas pour la direction
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR", { schoolId: "sc1", accessibleSchoolIds: ["sc1", "sc2"] }));
+    vi.mocked(prisma.school.findUnique).mockResolvedValue({ id: "sc2" } as never);
+    const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=create-subject", {
+      method: "POST",
+      body: { schoolId: "sc2", name: "Mathématiques", code: "mat" },
+    }));
+    expect(res.status).toBe(403);
+    expect(prisma.subject.create).not.toHaveBeenCalled();
+  });
+
   it("should return 404 when school not found", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     vi.mocked(prisma.school.findUnique).mockResolvedValue(null);

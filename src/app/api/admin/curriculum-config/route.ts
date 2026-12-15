@@ -9,7 +9,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { createApiHandler, type TranslationFn } from "@/lib/api/api-helpers";
-import { canAccessSchool, getAccessibleSchoolIds } from "@/lib/api/tenant-isolation";
+import { getActiveSchoolId, getAccessibleSchoolIds } from "@/lib/api/tenant-isolation";
+
+/** Écriture du programme : seulement dans l'école active, celle où le rôle de direction est exercé
+ *  (pas une autre école accessible au titre d'un autre rôle, par exemple enseignant). */
+const isActiveSchool = (session: Parameters<typeof getActiveSchoolId>[0], schoolId: string | null | undefined) =>
+  Boolean(schoolId) && schoolId === getActiveSchoolId(session);
 import { logger } from "@/lib/utils/logger";
 import { z } from "zod";
 import { validateCoefficient } from "@/lib/benin-curriculum-system";
@@ -97,7 +102,7 @@ export const POST = createApiHandler(
       }
 
       const { schoolId, name, code, category } = parsed.data;
-      if (!canAccessSchool(session, schoolId)) {
+      if (!isActiveSchool(session, schoolId)) {
         return NextResponse.json({ error: "Accès refusé : établissement hors périmètre autorisé." }, { status: 403 });
       }
 
@@ -174,7 +179,7 @@ export const POST = createApiHandler(
           { status: 404 }
         );
       }
-      if (!canAccessSchool(session, classExists.schoolId)) {
+      if (!isActiveSchool(session, classExists.schoolId)) {
         return NextResponse.json({ error: "Accès refusé : cette classe n'appartient pas à votre établissement." }, { status: 403 });
       }
 
@@ -283,7 +288,7 @@ export const PATCH = createApiHandler(
         { status: 404 }
       );
     }
-    if (!canAccessSchool(session, existingAssignment.class.schoolId)) {
+    if (!isActiveSchool(session, existingAssignment.class.schoolId)) {
       return NextResponse.json({ error: "Accès refusé : cette classe n'appartient pas à votre établissement." }, { status: 403 });
     }
 
@@ -337,7 +342,7 @@ export const DELETE = createApiHandler(
         { status: 404 }
       );
     }
-    if (!canAccessSchool(session, existingAssignment.class.schoolId)) {
+    if (!isActiveSchool(session, existingAssignment.class.schoolId)) {
       return NextResponse.json({ error: "Accès refusé : cette classe n'appartient pas à votre établissement." }, { status: 403 });
     }
 
