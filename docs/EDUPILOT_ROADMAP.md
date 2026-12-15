@@ -74,6 +74,20 @@ béninoise n'est plus une expansion : elle est obligatoire pour les écoles priv
 | Guide : « le premier visiteur devient administrateur » corrigé (jeton d'installation exigé) | ✅ 2026-12-13 |
 | Autorisations parentales et contrats à signer | ✅ 2026-12-13 — le parent signe l'autorisation de l'inscription à l'événement (consentement = signature, pas une case) ; la direction rédige le contrat du personnel en texte libre, l'établissement et la personne le signent |
 
+## Lot phases 06 à 10 — recette, démonstration, présentation, revue finale (2026-12-14 → 15)
+
+| Sujet | État |
+|---|---|
+| Recette complète (9 rôles, 1440 et 390 px, LCP < 1,3 s en 4G lente simulée) | ✅ 2026-12-14 (`docs/reprise/etat/recette-06.md`) |
+| Environnement de démonstration jetable (« École de démonstration EduPilot ») et 7 films | ✅ 2026-12-14/15 (phases 07 et 08) |
+| Primaire et secondaire étanches jusqu'entre un site et ses annexes | ✅ 2026-12-15 |
+| Dossier de présentation 1.1, diapositives, fiche, grille, déroulé, questions, kit de démo | ✅ 2026-12-15 (hors git, `docs/presentation/`) |
+| Revue de code (high) : 12 défauts corrigés (historique des notes, contrats, opérateur, signatures parentales, événements, orientation, campagnes vocales, images du bulletin) | ✅ 2026-12-15 |
+| Revue de sécurité : secrets de compte hors des réponses d'API, écriture du programme bornée à l'école active | ✅ 2026-12-15 |
+| Élève sans adresse électronique (TD-031) | 🔴 À décider avant un pilote en collège |
+| Écritures de direction bornées à l'école active dans toutes les routes (TD-034) | 🟡 Balayage à faire |
+| SEC-04 tranche C (mode assistance tracé) | 🟡 À faire avant un second opérateur |
+
 ## Ordre conseillé des prochaines sessions
 
 > **Remplacé le 2026-12-07 par [`PLAN_LANCEMENT_2026-12.md`](PLAN_LANCEMENT_2026-12.md)** : plan jour

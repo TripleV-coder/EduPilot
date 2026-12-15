@@ -86,7 +86,7 @@ Démarches **à délai** à lancer immédiatement. Rien de code.
 
 **Critères de sortie J1**
 - [ ] PR #46 : **toutes** les vérifications vertes (CI, Lighthouse, PR Validation).
-- [ ] 0 erreur #418 sur les 155 pages × 3 rôles du scénario « démarrage à vide ».
+- [x] 0 erreur #418 sur les 155 pages × 3 rôles du scénario « démarrage à vide ». *(phases 01, 04 et 06 : 157 pages × 3 rôles sans anomalie)*
 
 ---
 
@@ -108,7 +108,7 @@ Démarches **à délai** à lancer immédiatement. Rien de code.
 
 **Critères de sortie J2**
 - [ ] `main` vert, protégé ; aucune PR ouverte en rouge.
-- [ ] Un modèle vierge avec un logo et une photo passe par l'étape « garder / effacer ».
+- [x] Un modèle vierge avec un logo et une photo passe par l'étape « garder / effacer ». *(phase 03)*
 
 ---
 
@@ -232,6 +232,20 @@ Sur `recette.`, avec les **vraies données de l'école pilote** (V6) dans une é
 | Couverture `src/lib` de 55 % à 60 % | — | Qualité interne, sans effet pour l'école |
 
 ---
+
+## 10 bis. Point au 2026-12-15 (fin de la reprise, phases 00 à 10)
+
+| Jour | Côté code | Reste (actions humaines) |
+|---|---|---|
+| J1 | ✅ Erreur #418 corrigée et protégée par `e2e/hydration.spec.ts` | Pousser la branche, vérifier la CI GitHub |
+| J2 | ✅ PR #46 fusionnée (2026-12-13) ; bulletin « rien gardé sans accord » | Ouvrir la PR des 42 commits suivants ; protéger `main` |
+| J3 | ✅ CD : migrations avec la version de Prisma verrouillée | Serveur, domaine, secrets GitHub, première exécution CD verte, restauration d'une sauvegarde |
+| J4 | — | Recette FedaPay en mode test, WhatsApp/SMS sur vrai téléphone |
+| J5 | ✅ 0a à 0g, SEC-04 tranche B, post-BAC, historique, notifications par type, 9 routes testées, TD-026, guide | SEC-04 tranche C (mode assistance) |
+| J6 | ✅ Recette complète par rôle (phase 06), revue finale (phase 10) | Grille Go / No-Go : tout ce qui dépend du serveur et de la recette réelle |
+| J7 | — | Mise en production, école pilote, déclaration APDP |
+
+Le détail, les notes sur 100 et l'ordre des actions humaines sont dans `docs/reprise/RAPPORT_FINAL.md`.
 
 ## 11. Suivi
 

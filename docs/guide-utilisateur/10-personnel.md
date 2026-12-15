@@ -52,6 +52,7 @@ Le bulletin de paie peut ensuite être édité.
 ## 10.4 Contrats du personnel ✅ (module « Signature électronique » à activer)
 *Personnel → Contrats* : la direction **rédige** un contrat en texte libre (titre, fonctions, durée, rémunération, clauses), pour un membre du personnel de son école. La personne reçoit une notification et retrouve le contrat dans le même écran.
 - **Deux signatures** : le membre du personnel signe son contrat, la direction signe pour l'établissement (tracé ou nom saisi). Chacun ne signe qu'une fois ; le texte signé est scellé par une empreinte.
+- Le contrat n'est indiqué « Signé » que lorsque **la personne concernée et un membre de la direction** l'ont signé ; deux signatures de la direction ne suffisent pas.
 - Chaque personne ne voit **que ses propres contrats** ; la direction voit tous les contrats de l'école et l'état des signatures.
 - Un contrat signé n'est jamais effacé par l'application.
 

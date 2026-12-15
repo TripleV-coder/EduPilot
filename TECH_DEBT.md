@@ -1,6 +1,6 @@
 # Registre de dette technique — EduPilot
 
-> Mis à jour le **2026-12-13** (phase 05) ; référence détaillée du **2026-09-18** conservée.
+> Mis à jour le **2026-12-15** (phase 10, revue finale) ; référence détaillée du **2026-09-18** conservée.
 > Chiffres **mesurés** sur le dépôt, pas estimés.
 
 ## Méthode
@@ -9,6 +9,16 @@
 - **Impact** : 1 (cosmétique) → 5 (bloque la croissance)
 - **Risque** : 1 (négligeable) → 5 (sécurité / intégrité des données)
 - **Priorité** = Impact × Risque ÷ Effort
+
+## Mesure du 2026-12-15 (phase 10)
+
+| Indicateur | Valeur |
+|---|---|
+| Routes d'API | **359** ; hors `createApiHandler` : les 3 mêmes (`setup`, `auth/[...nextauth]`, `metrics`) |
+| `tsc --noEmit`, `tsc -p tsconfig.scripts.json`, `eslint src` | 0 erreur (le contrôle des scripts échouait sur une machine neuve, masqué par un `.tsbuildinfo` périmé : corrigé) |
+| Tests | 4 947 unitaires ; intégration sur base neuve (voir `docs/reprise/RAPPORT_FINAL.md`) ; E2E 96 passés, 15 ignorés |
+| `npm audit --omit=dev` | 0 vulnérabilité (15 dans les dépendances de développement seulement) |
+| Revue de code (high) + revue de sécurité | 12 + 2 constats confirmés, corrigés avec tests (TD-032 à TD-034) |
 
 ## Mesure du 2026-12-13 (phase 05)
 
@@ -89,6 +99,10 @@ d'échecs de connexion).
 | TD-028 | Tables `benchmark_snapshots` / `benchmark_snapshot_indicators` conservées sans usage (module retiré le 2026-11-06) | 0,5j | 1 | 1 | 2,0 | ✅ **Corrigé 2026-12-13** — supprimées par migration avec `subject_group_analyses` et `voice_campaign_translations` (projet jamais déployé, aucune donnée réelle) |
 | TD-029 | Push web : réglage par appareil seulement (tout ou rien), pas de choix par type de notification | 1j | 2 | 1 | 2,0 | ✅ **Corrigé 2026-12-13** — thèmes × canaux (`CommunicationPreference.mutedTopics`), les messages de sécurité ne sont jamais coupés |
 | TD-030 | Icônes d'installation en SVG seulement (`manifest.json`, `apple-touch-icon.svg`) : iOS exige un PNG pour l'icône d'écran d'accueil — or le push sur iPhone passe par l'application installée | 0,5j | 3 | 2 | 6,0 | ✅ **Corrigé 2026-11-06** (PNG 192/512/maskable + apple-touch-icon.png, tirés du logo) |
+| TD-031 | **Adresse électronique obligatoire pour chaque élève** (`User.email` unique, inscription et import) : la plupart des collégiens n'en ont pas, et en inventer contredit « zéro donnée factice » (audit collège A-03) | 2j | 5 | 2 | 5,0 | 🔴 **Ouvert** — décision produit à prendre avant un pilote en collège (compte élève facultatif, ou identifiant sans e-mail) |
+| TD-032 | `include: { user: true }` renvoyé au navigateur : la création d'un dossier d'orientation exposait l'empreinte du mot de passe et le secret 2FA de l'élève | 0,5j | 4 | 5 | 40,0 | ✅ **Corrigé 2026-12-15** (`USER_SECRETS_OMIT`, test d'intégration). Une exclusion globale (`omit` du client Prisma) serait plus sûre mais heurte le typage du client à contexte d'école : à reprendre |
+| TD-033 | Écran Orientation : liste d'élèves limitée aux 100 premiers (`/api/students?limit=100`), sans pagination | 0,5j | 2 | 1 | 4,0 | 🟡 Ouvert |
+| TD-034 | Pages et API dont la donnée suit l'école désignée par la requête (`canAccessSchool` sur un `schoolId` du corps) plutôt que l'école active : avec un cumul de rôles entre écoles, le rôle de direction pourrait s'exercer dans l'école où la personne n'est qu'enseignante. Corrigé pour `curriculum-config` ; le motif existe dans d'autres routes (≈ 99, antérieures) | 3j | 3 | 3 | 3,0 | 🟡 Ouvert — à balayer (comparer à `getActiveSchoolId` pour les écritures de direction) |
 
 ---
 

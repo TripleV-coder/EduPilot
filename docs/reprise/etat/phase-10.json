@@ -1,0 +1,34 @@
+{
+  "phase": "10",
+  "statut": "ok",
+  "date": "2026-12-16",
+  "preuves": [
+    "Revue de code niveau high sur d2c67f13..HEAD (44 commits, 256 fichiers) → 12 constats ; chacun vérifié dans le code, confirmé et corrigé avec un test : historique des notes (curseur date|id), contrats (liste du personnel filtrée par le serveur et paginée, « Signé » exige la personne, RLS forcée sur staff_contracts), opérateur (ses notifications et demandes RGPD, accueil de la console), signature tracée d'un parent réservée à lui et à la direction, effacement de la description et du lieu d'un événement, orientation (page qui ne pouvait créer aucun dossier, Terminale, analyse groupée sans restriction de rôle, contrôle d'école, reprise d'un dossier vide), texte diffusé des campagnes vocales, images partagées du bulletin (test rouge avant la correction)",
+    "Revue de sécurité (security-review) : aucune vulnérabilité à haute confiance introduite par la reprise ; deux défauts antérieurs corrigés : réponses d'API qui emportaient l'empreinte du mot de passe et les secrets 2FA (USER_SECRETS_OMIT ; tests/integration-db/no-account-secrets.test.ts rouge sans la correction), écriture du programme bornée à l'école active (test du cumul de rôles)",
+    "npm run type-check → 0 ; npm run lint → 0",
+    "npx vitest run → 473 fichiers, 4 947 tests verts",
+    "npm run test:integration (PostgreSQL neuf) → 123 fichiers, 1 171 tests verts",
+    "npm run build → 0, contrôle des secrets de l'artefact : aucun secret",
+    "npx playwright test (build de production final, base edupilot_recette seedée, rôle edupilot_app sous RLS) → 96 passés, 15 ignorés, 0 échec",
+    "npx playwright test -c playwright.fresh.config.ts (base neuve, aucun seed) → 2 passés ; 157 pages × 3 rôles, 0 anomalie",
+    "npm audit --omit=dev → 0 vulnérabilité",
+    "TECH_DEBT.md (mesure du 15/12, TD-031 à TD-034), EDUPILOT_ROADMAP.md, EDUPILOT_CHANGELOG.md, PLAN_LANCEMENT_2026-12.md (§ 10 bis, cases prouvées cochées) et guides 07, 08, 10, 13 à jour",
+    "docs/reprise/RAPPORT_FINAL.md : ce qui est fait, ce qui reste, note 60/100 par dimension, actions humaines ordonnées",
+    "Rien n'a été poussé : git rev-list origin/feat/parcours-ux-mobile..HEAD → commits locaux seulement"
+  ],
+  "reste": [
+    "TD-031 : élève sans adresse électronique (décision produit, bloquant pour un collège)",
+    "TD-034 : balayer les écritures de direction qui suivent l'école de la requête plutôt que l'école active",
+    "SEC-04 tranche C : mode assistance tracé de l'opérateur",
+    "Exclusion globale des secrets de compte dans le client Prisma (heurte le typage du client à contexte d'école)",
+    "15 vulnérabilités signalées par npm audit dans les dépendances de développement seulement"
+  ],
+  "actions_humaines": [
+    "Pousser la branche feat/parcours-ux-mobile et ouvrir la PR ; vérifier la CI GitHub",
+    "Répondre à docs/reprise/QUESTIONS_PROPRIETAIRE.md et trancher TD-031",
+    "Serveur, domaine, secrets GitHub, première CD verte, restauration d'une sauvegarde",
+    "Recette FedaPay en mode test, WhatsApp, SMS, courrier électronique",
+    "Hébergement, déclaration APDP, accès e-MECeF, validation des taux de paie",
+    "Préparer la séance avec les cadres (docs/presentation/) et l'école pilote"
+  ]
+}

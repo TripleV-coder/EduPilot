@@ -32,7 +32,7 @@ Les journaux de passage sont effacés après la durée fixée par l'école (chap
 ## 13.7 Signature électronique ✅ (module à activer)
 Signature des documents et attestations par les personnes habilitées. Chaque signature est horodatée et scellée par une empreinte du document : toute modification ultérieure est détectable.
 - **Bulletins** et **certificats** : signés par la direction.
-- **Autorisations parentales** : le parent signe, depuis l'écran *Agenda & événements*, l'autorisation de participation de son enfant (voir 8.7). L'inscription seule ne vaut pas autorisation.
+- **Autorisations parentales** : le parent signe, depuis l'écran *Agenda & événements*, l'autorisation de participation de son enfant (voir 8.7). L'inscription seule ne vaut pas autorisation. La signature tracée d'un parent n'est visible que de lui et de la direction.
 - **Contrats du personnel** : la direction rédige le contrat en texte libre (*Personnel → Contrats*), puis l'établissement et la personne concernée le signent (voir chapitre 10).
 
 ## 13.8 Anciens élèves ✅ (module à activer)
