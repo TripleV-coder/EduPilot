@@ -146,11 +146,36 @@ function stripRanks(content: Uint8Array, resources: PDFDict | undefined, ranks: 
     return { bytes, removedNames, usedNames, removed };
 }
 
-/** Retire de la liste des ressources les objets images qui ne sont plus peints : ils ne seront plus recopiés. */
-function dropUnused(resources: PDFDict | undefined, removedNames: Set<string>, usedNames: Set<string>) {
+/**
+ * Noms peints (après réécriture) par TOUS les flux qui lisent ce dictionnaire de ressources : les pages qui
+ * l'utilisent et les formulaires sans ressources propres qu'il contient (ils héritent de celles de l'appelant).
+ */
+function namesPaintedFrom(doc: PDFDocument, resources: PDFDict, budget: DecodeBudget): Set<string> {
+    const used = new Set<string>();
+    const scan = (bytes: Uint8Array) => {
+        for (const op of parseOperations(bytes)) if (op.op === "Do" && op.names.length) used.add(op.names[op.names.length - 1]);
+    };
+    for (const page of doc.getPages()) if (page.node.Resources() === resources) scan(pageContent(doc, page));
+    const seen = new Set<PDFStream>();
+    for (const [, raw] of xobjectsOf(resources)?.entries() ?? []) {
+        const object = doc.context.lookup(raw);
+        if (!(object instanceof PDFStream) || seen.has(object) || subtypeOf(object) !== "Form") continue;
+        seen.add(object);
+        if (object.dict.lookup(PDFName.of("Resources")) instanceof PDFDict) continue; // ressources propres : autre dictionnaire
+        scan(decodeStreamSafely(object, budget));
+    }
+    return used;
+}
+
+/**
+ * Retire de la liste des ressources les objets images qui ne sont plus peints : ils ne seront plus recopiés.
+ * Un nom n'est retiré que si AUCUN flux qui partage ce dictionnaire ne le peint encore (un logo gardé reste).
+ */
+function dropUnused(doc: PDFDocument, resources: PDFDict | undefined, removedNames: Set<string>, budget: DecodeBudget) {
     const xobjects = xobjectsOf(resources);
-    if (!xobjects) return;
-    for (const name of removedNames) if (!usedNames.has(name)) xobjects.delete(PDFName.of(name));
+    if (!xobjects || !resources || removedNames.size === 0) return;
+    const stillPainted = namesPaintedFrom(doc, resources, budget);
+    for (const name of removedNames) if (!stillPainted.has(name)) xobjects.delete(PDFName.of(name));
 }
 
 /**
@@ -176,7 +201,7 @@ export function removeImagesFromPage(doc: PDFDocument, page: PDFPage, keys: stri
         if (segments.length === 0) {
             const result = stripRanks(pageContent(doc, page), resources, ranks);
             page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(result.bytes)));
-            dropUnused(resources, result.removedNames, result.usedNames);
+            dropUnused(doc, resources, result.removedNames, budget);
             removed += result.removed;
             continue;
         }
@@ -198,7 +223,7 @@ export function removeImagesFromPage(doc: PDFDocument, page: PDFPage, keys: stri
         dict.set(PDFName.of("Filter"), PDFName.of("FlateDecode"));
         dict.delete(PDFName.of("DecodeParms"));
         doc.context.assign(ref, PDFRawStream.of(dict, deflateSync(result.bytes)));
-        dropUnused(resources, result.removedNames, result.usedNames);
+        dropUnused(doc, resources, result.removedNames, budget);
         removed += result.removed;
     }
     return removed;
