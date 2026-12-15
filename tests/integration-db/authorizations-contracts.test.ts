@@ -182,4 +182,11 @@ describe("contrat du personnel en texte libre", () => {
         });
         expect(res.status).toBe(404);
     });
+
+    it("la base elle-même isole les contrats par école (RLS forcée)", async () => {
+        const rows = await prisma.$queryRawUnsafe<Array<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>>(
+            `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'staff_contracts'`,
+        );
+        expect(rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+    });
 });

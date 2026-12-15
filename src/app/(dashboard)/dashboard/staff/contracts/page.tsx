@@ -46,13 +46,28 @@ interface StaffUser {
 
 const HR_MANAGER_ROLES = ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"];
 
+async function fetchAllStaff(url: string): Promise<{ data: StaffUser[] }> {
+    const all: StaffUser[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 50; page++) {
+        const res: { data: StaffUser[]; pagination?: { nextCursor: string | null } } = await fetcher(
+            cursor ? `${url}&cursor=${encodeURIComponent(cursor)}` : url,
+        );
+        all.push(...res.data);
+        cursor = res.pagination?.nextCursor ?? null;
+        if (!cursor) break;
+    }
+    return { data: all };
+}
+
 function ContractsContent() {
     const { data: session } = useSession();
     const isManager = HR_MANAGER_ROLES.includes(session?.user?.role ?? "");
     const { data, error, isLoading, mutate } = useSWR<ContractsResponse>("/api/staff/contracts", fetcher);
+    // Le personnel seulement, filtré par le serveur, toutes pages lues (une école peut compter plus de 100 comptes).
     const { data: usersData } = useSWR<{ data: StaffUser[] }>(
-        isManager ? "/api/users?limit=100" : null,
-        fetcher,
+        isManager ? `/api/users?limit=100&role=${STAFF_MEMBER_ROLES.join(",")}` : null,
+        fetchAllStaff,
     );
 
     const [title, setTitle] = useState("");
@@ -164,7 +179,10 @@ function ContractsContent() {
                 />
             ) : (
                 contracts.map((contract) => {
-                    const signed = contract.signatures.length;
+                    // Signé = la personne concernée ET un membre de la direction, jamais deux signatures de la direction.
+                    const employeeSigned = contract.signatures.some((s) => s.signerId === contract.userId);
+                    const directionSigned = contract.signatures.some((s) => s.signerId !== contract.userId);
+                    const signed = Number(employeeSigned) + Number(directionSigned);
                     const canSign = isManager || contract.userId === session?.user?.id;
                     return (
                         <Card key={contract.id} padding={0}>
