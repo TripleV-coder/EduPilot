@@ -57,6 +57,7 @@ export const POST = createApiHandler(
                 authorUserId: session.user.id,
                 templateKind: data.templateKind,
                 lang: data.lang,
+                text,
                 textFr,
                 status: "DISPATCHED",
                 audienceSize: recipients.length,

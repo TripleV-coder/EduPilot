@@ -320,7 +320,7 @@ describe("campagnes vocales et WhatsApp", () => {
         const { id, queued } = res.body as { id: string; queued: number };
         expect(queued).toBe(1);
         const campaign = await prisma.voiceCampaign.findUniqueOrThrow({ where: { id } });
-        expect(campaign).toMatchObject({ status: "DISPATCHED", audienceSize: 1, textFr: "Réunion des parents jeudi", lang: "FON" });
+        expect(campaign).toMatchObject({ status: "DISPATCHED", audienceSize: 1, text: "Texte en fon", textFr: "Réunion des parents jeudi", lang: "FON" });
 
         const job = await prisma.backgroundJob.findFirstOrThrow({ where: { type: "voice.send", schoolId: g.schoolId } });
         expect(job.payload).toMatchObject({ to: "2290197000001", lang: "FON", campaignId: id });

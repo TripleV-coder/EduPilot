@@ -3330,6 +3330,8 @@ model VoiceCampaign {
   templateKind  VoiceTemplateKind   @default(LIBRE)
   /// Langue de diffusion de la campagne (FR, FON, YOR, BAR, DIN)
   lang          VoiceLang           @default(FR)
+  /// Texte effectivement diffusé, dans la langue de la campagne
+  text          String              @default("")
   textFr        String
   status        VoiceCampaignStatus @default(DRAFT)
   audienceSize  Int                 @default(0)
