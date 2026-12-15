@@ -74,6 +74,31 @@ export const POST = createApiHandler(async (request, context) => {
         const body = await request.json();
         const data = studentOrientationSchema.parse(body);
 
+        // L'élève, l'année et le niveau doivent appartenir à l'école active (les clés étrangères ne sont pas filtrées par la RLS).
+        const schoolId = getActiveSchoolId(session);
+        if (!schoolId) return NextResponse.json({ error: "Aucun établissement actif" }, { status: 403 });
+        const [student, year, level] = await Promise.all([
+            prisma.studentProfile.findFirst({ where: { id: data.studentId, schoolId }, select: { id: true } }),
+            prisma.academicYear.findFirst({ where: { id: data.academicYearId, schoolId }, select: { id: true } }),
+            prisma.classLevel.findFirst({ where: { id: data.classLevelId, schoolId }, select: { id: true } }),
+        ]);
+        if (!student || !year || !level) {
+            return NextResponse.json({ error: "Élève, année ou niveau introuvable dans cet établissement." }, { status: 404 });
+        }
+
+        // Un dossier par élève et par année : un dossier encore vide (essai précédent interrompu) est repris, pas recréé.
+        const existing = await prisma.studentOrientation.findUnique({
+            where: { studentId_academicYearId: { studentId: data.studentId, academicYearId: data.academicYearId } },
+            include: { _count: { select: { recommendations: true } }, student: { include: { user: true } }, academicYear: true, classLevel: true },
+        });
+        if (existing) {
+            if (existing.status === "PENDING" && existing._count.recommendations === 0) {
+                const { _count: _ignored, ...reused } = existing;
+                return NextResponse.json(reused, { status: 200 });
+            }
+            return NextResponse.json({ error: "Un dossier d'orientation existe déjà pour cet élève cette année." }, { status: 409 });
+        }
+
         const orientation = await prisma.studentOrientation.create({
             data: {
                 studentId: data.studentId,

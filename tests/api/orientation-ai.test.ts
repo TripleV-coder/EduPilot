@@ -45,6 +45,22 @@ describe("POST /api/orientation/batch-analyze", () => {
     expect(res.status).toBe(401);
   });
 
+  it("réservé à la direction : élève, parent et enseignant refusés (403), rien n'est analysé", async () => {
+    for (const role of ["STUDENT", "PARENT", "TEACHER"]) {
+      vi.mocked(auth).mockResolvedValue(makeSession(role));
+      const res = await POST_BATCH(makeRequest("http://localhost/api/orientation/batch-analyze", { method: "POST", body: { academicYearId: "ay1" } }), { session: makeSession(role) });
+      expect(res.status, role).toBe(403);
+    }
+    expect(prisma.enrollment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("exclut les élèves de Terminale de l'analyse des séries", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([]);
+    await POST_BATCH(makeRequest("http://localhost/api/orientation/batch-analyze", { method: "POST", body: { academicYearId: "ay1" } }), { session: makeSession("DIRECTOR") });
+    expect(vi.mocked(prisma.enrollment.findMany).mock.calls[0][0]?.where).toMatchObject({ class: { classLevel: { code: { not: "TLE" } } } });
+  });
+
   it("should return 400 when academicYearId missing", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
     const res = await POST_BATCH(makeRequest("http://localhost/api/orientation/batch-analyze", { method: "POST", body: {} }), { session: makeSession("DIRECTOR") });

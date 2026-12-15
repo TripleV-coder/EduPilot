@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { HIGHER_EDUCATION_TRACKS, higherEducationLabel } from "@/lib/benin/higher-education";
+import { HIGHER_EDUCATION_TRACKS, higherEducationLabel, isPostBacLevel } from "@/lib/benin/higher-education";
 import { OFFICIAL_SERIES, seriesFullLabel } from "@/lib/benin/series";
 import { PageGuard } from "@/components/guard/page-guard";
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
@@ -56,8 +56,16 @@ type Orientation = {
 type StudentRecord = {
     id: string;
     user: { firstName: string; lastName: string; };
-    enrollments: { academicYearId: string; classLevelId: string; }[];
+    // Forme renvoyée par GET /api/students (inscription active)
+    enrollments: { class: { classLevel: { id: string; code?: string | null } }; academicYear: { id: string } }[];
 };
+
+/** Année, niveau et code du niveau de l'inscription active ; null si l'élève n'est pas inscrit. */
+function activeEnrollment(student: StudentRecord | undefined) {
+    const e = student?.enrollments?.[0];
+    if (!e?.academicYear?.id || !e.class?.classLevel?.id) return null;
+    return { academicYearId: e.academicYear.id, classLevelId: e.class.classLevel.id, levelCode: e.class.classLevel.code ?? null };
+}
 
 type BatchResult = {
     studentId: string;
@@ -144,8 +152,8 @@ function OrientationPageContent() {
 
         setIsGeneratingAI(true);
         try {
-            const student = students.find(s => s.id === selectedStudent);
-            if (!student || !student.enrollments?.[0]) {
+            const enrollment = activeEnrollment(students.find(s => s.id === selectedStudent));
+            if (!enrollment) {
                 throw new Error("Données de l'élève incomplètes.");
             }
 
@@ -154,7 +162,7 @@ function OrientationPageContent() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     studentId: selectedStudent,
-                    academicYearId: student.enrollments[0].academicYearId
+                    academicYearId: enrollment.academicYearId
                 })
             });
 
@@ -182,8 +190,7 @@ function OrientationPageContent() {
         
         setIsBatchAnalyzing(true);
         try {
-            const firstStudent = students[0];
-            const academicYearId = firstStudent.enrollments?.[0]?.academicYearId;
+            const academicYearId = activeEnrollment(students.find(s => activeEnrollment(s)))?.academicYearId;
             
             if (!academicYearId) throw new Error("Année académique introuvable");
 
@@ -215,8 +222,9 @@ function OrientationPageContent() {
         let successCount = 0;
         try {
             for (const res of batchResults.filter(r => r.success)) {
-                const student = students.find(s => s.id === res.studentId);
-                if (!student || !student.enrollments?.[0]) continue;
+                const enrollment = activeEnrollment(students.find(s => s.id === res.studentId));
+                // Série du lycée : jamais pour un élève de Terminale (le serveur les exclut aussi de l'analyse)
+                if (!enrollment || isPostBacLevel(enrollment.levelCode)) continue;
 
                 // Create base
                 const baseRes = await fetch("/api/orientation", {
@@ -224,8 +232,8 @@ function OrientationPageContent() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         studentId: res.studentId,
-                        academicYearId: student.enrollments[0].academicYearId,
-                        classLevelId: student.enrollments[0].classLevelId
+                        academicYearId: enrollment.academicYearId,
+                        classLevelId: enrollment.classLevelId
                     })
                 });
 
@@ -263,9 +271,16 @@ function OrientationPageContent() {
     const handleCreateOrientation = async () => {
         setIsSubmitting(true);
         try {
-            const student = students.find(s => s.id === selectedStudent);
-            if (!student || !student.enrollments?.[0]) {
+            const enrollment = activeEnrollment(students.find(s => s.id === selectedStudent));
+            if (!enrollment) {
                 throw new Error("Étudiant invalide ou sans inscription active.");
+            }
+            // Le choix suit le niveau réel de l'élève : filière du supérieur en Terminale, série du lycée sinon
+            const postBac = isPostBacLevel(enrollment.levelCode);
+            if (postBac !== (orientationType === "BAC")) {
+                throw new Error(postBac
+                    ? "Cet élève est en Terminale : choisissez « Post-BAC » et une filière d'études supérieures."
+                    : "Une filière d'études supérieures ne concerne que les élèves de Terminale : choisissez « Post-BEPC ».");
             }
 
             // 1. Create Orientation Base
@@ -274,8 +289,8 @@ function OrientationPageContent() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     studentId: selectedStudent,
-                    academicYearId: student.enrollments[0].academicYearId,
-                    classLevelId: student.enrollments[0].classLevelId
+                    academicYearId: enrollment.academicYearId,
+                    classLevelId: enrollment.classLevelId
                 })
             });
 
@@ -288,7 +303,7 @@ function OrientationPageContent() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     // Post-BAC : filière d'études supérieures, jamais mélangée aux séries du lycée
-                    ...(orientationType === "BAC" ? { higherEducationTrack: selectedSeries } : { recommendedSeries: selectedSeries }),
+                    ...(postBac ? { higherEducationTrack: selectedSeries } : { recommendedSeries: selectedSeries }),
                     rank: 1,
                     score: 0,
                     justification: justification || "Avis favorable suite aux résultats annuels."

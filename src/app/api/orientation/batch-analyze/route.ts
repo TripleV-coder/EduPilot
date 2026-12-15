@@ -5,6 +5,7 @@ import { logger } from "@/lib/utils/logger";
 import { getErrorMessage } from "@/lib/utils/error-message";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { createApiHandler } from "@/lib/api/api-helpers";
+import { POST_BAC_LEVEL_CODE } from "@/lib/benin/higher-education";
 
 export const POST = createApiHandler(async (request, context) => {
     try {
@@ -22,6 +23,9 @@ export const POST = createApiHandler(async (request, context) => {
                 academicYearId,
                 status: "ACTIVE",
                 ...(classId ? { classId } : {}),
+                // L'analyse groupée propose une série du lycée : les élèves de Terminale (post-BAC) en sont exclus,
+                // leur filière du supérieur se choisit au cas par cas.
+                class: { classLevel: { code: { not: POST_BAC_LEVEL_CODE } } },
                 student: {
                     schoolId: getActiveSchoolId(session) || undefined
                 }
@@ -47,7 +51,7 @@ export const POST = createApiHandler(async (request, context) => {
                     return e.student.studentOrientations[0].status === "PENDING";
                 }
                 return true;
-            }, { allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"] })
+            })
             .map(e => e.student);
 
         if (studentsToAnalyze.length === 0) {
@@ -107,4 +111,4 @@ export const POST = createApiHandler(async (request, context) => {
         return NextResponse.json({ error: "Erreur lors de l'analyse globale" }, { status: 500 });
     }
 
-});
+}, { allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR"] });

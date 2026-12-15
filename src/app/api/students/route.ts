@@ -182,6 +182,7 @@ export const GET = createApiHandler(
                       id: true,
                       name: true,
                       level: true,
+                      code: true,
                     }
                   }
                 },
@@ -212,7 +213,7 @@ export const GET = createApiHandler(
         class: {
           id: string;
           name: string;
-          classLevel: { id: string; name: string; level: string; }
+          classLevel: { id: string; name: string; level: string; code: string; }
         };
         academicYear: { id: string; name: string; isCurrent: boolean; }
       }>;
