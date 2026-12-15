@@ -63,6 +63,15 @@ describe("GET /api/signatures", () => {
     const ok = await GET(makeRequest(`${url}?docType=PARENT_AUTHORIZATION&docId=${PARTICIPATION_ID}`));
     expect(ok.status).toBe(200);
   });
+  it("la signature tracée d'un parent n'est lue que par la direction, pas par le reste du personnel", async () => {
+    for (const role of ["TEACHER", "STAFF", "ACCOUNTANT"]) {
+      vi.mocked(auth).mockResolvedValue(makeSession(role, { schoolId: FIXTURES.schoolA }));
+      expect((await GET(makeRequest(`${url}?docType=PARENT_AUTHORIZATION&docId=${PARTICIPATION_ID}`))).status, role).toBe(403);
+    }
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR", { schoolId: FIXTURES.schoolA }));
+    vi.mocked(prisma.documentSignature.findMany).mockResolvedValueOnce([] as never);
+    expect((await GET(makeRequest(`${url}?docType=PARENT_AUTHORIZATION&docId=${PARTICIPATION_ID}`))).status).toBe(200);
+  });
 });
 
 describe("POST /api/signatures", () => {

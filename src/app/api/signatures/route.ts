@@ -113,9 +113,10 @@ async function resolveDocument(
     }
 }
 
-/** Lecture des signatures : un parent ne lit que l'autorisation de son enfant,
- *  un membre du personnel que son propre contrat. */
+/** Lecture des signatures : un parent ne lit que l'autorisation de son enfant (la signature tracée d'un
+ *  parent n'est montrée qu'à lui et à la direction), un membre du personnel que son propre contrat. */
 async function canReadSignatures(docType: DocType, docId: string, schoolId: string, user: SessionUser): Promise<boolean> {
+    if (docType === "PARENT_AUTHORIZATION" && user.role !== "PARENT") return isDirectionRole(user.role);
     if (docType === "PARENT_AUTHORIZATION" && user.role === "PARENT") {
         const participation = await prisma.eventParticipation.findFirst({
             where: { id: docId, event: { schoolId }, student: { schoolId } },
