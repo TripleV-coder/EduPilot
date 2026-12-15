@@ -5,6 +5,7 @@ import { validateRecommendationSchema } from "@/lib/validations/orientation";
 import { logger } from "@/lib/utils/logger";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { createApiHandler } from "@/lib/api/api-helpers";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 /**
  * POST /api/orientation/[id]/validate
@@ -26,7 +27,7 @@ export const POST = createApiHandler(async (request, context) => {
           include: {
             student: {
               include: {
-                user: true,
+                user: { omit: USER_SECRETS_OMIT },
               },
             },
           },

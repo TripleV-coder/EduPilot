@@ -9,6 +9,7 @@ import { CACHE_TTL_SHORT, generateCacheKey, withCache, cacheScope } from "@/lib/
 import { withHttpCache } from "@/lib/api/cache-http";
 import { roleSatisfies } from "@/lib/rbac/permissions";
 import { createApiHandler, clientInputError } from "@/lib/api/api-helpers";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 /**
  * GET /api/analytics/students
@@ -317,7 +318,7 @@ export const POST = createApiHandler(async (request, context) => {
     // Vérifier l'accès
     const student = await prisma.studentProfile.findUnique({
       where: { id: studentId },
-      include: { user: true },
+      include: { user: { omit: USER_SECRETS_OMIT } },
     });
 
     if (!student || !canAccessSchool(session, student.user.schoolId)) {

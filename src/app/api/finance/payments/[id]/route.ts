@@ -18,6 +18,7 @@ import { logger } from "@/lib/utils/logger";
 import { z } from "zod";
 import { fcfaAmountSchema } from "@/lib/finance/money";
 import { MANUAL_PAYMENT_STATUSES, manualStatusRefusal } from "@/lib/finance/payment-state";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 const paymentUpdateSchema = z.object({
     amount: fcfaAmountSchema.optional(),
@@ -112,7 +113,7 @@ export const PUT = createApiHandler(
                                     : undefined,
                     },
                     include: {
-                        student: { include: { user: true } },
+                        student: { include: { user: { omit: USER_SECRETS_OMIT } } },
                         fee: true
                     }
                 });

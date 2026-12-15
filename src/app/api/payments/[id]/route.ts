@@ -11,6 +11,7 @@ import { canAccessSchool, getAccessibleSchoolIds } from "@/lib/api/tenant-isolat
 import { superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
 import { refundedTotal } from "@/lib/finance/refunds";
 import { logger } from "@/lib/utils/logger";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 const paymentUpdateSchema = z.object({
   amount: fcfaAmountSchema.optional(),
@@ -92,7 +93,7 @@ export const PATCH = createApiHandler(
         include: {
           student: {
             include: {
-              user: true,
+              user: { omit: USER_SECRETS_OMIT },
             },
           },
         },
@@ -186,7 +187,7 @@ export const DELETE = createApiHandler(
         include: {
           student: {
             include: {
-              user: true,
+              user: { omit: USER_SECRETS_OMIT },
             },
           },
         },

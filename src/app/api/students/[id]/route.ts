@@ -10,6 +10,7 @@ import { invalidateByPath, CACHE_PATHS } from "@/lib/api/cache-helpers";
 import { API_ERRORS } from "@/lib/constants/api-messages";
 import { canAccessSchool } from "@/lib/api/tenant-isolation";
 import { teacherTeachesStudent } from "@/lib/teachers/taught-classes";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 /**
  * Super-admin (S6) : la fiche d'un élève se lit, se modifie et se supprime
@@ -138,7 +139,7 @@ export const PATCH = createApiHandler(
 
     const student = await prisma.studentProfile.findUnique({
       where: { id },
-      include: { user: true },
+      include: { user: { omit: USER_SECRETS_OMIT } },
     });
 
     if (!student) {
@@ -289,7 +290,7 @@ export const DELETE = createApiHandler(
 
     const student = await prisma.studentProfile.findUnique({
       where: { id },
-      include: { user: true },
+      include: { user: { omit: USER_SECRETS_OMIT } },
     });
 
     if (!student) {

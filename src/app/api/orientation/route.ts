@@ -7,6 +7,7 @@ import { logger } from "@/lib/utils/logger";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { createApiHandler } from "@/lib/api/api-helpers";
 import { getOwnStudentIds } from "@/lib/auth/family-scope";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 export const GET = createApiHandler(async (request, context) => {
     try {
@@ -89,7 +90,7 @@ export const POST = createApiHandler(async (request, context) => {
         // Un dossier par élève et par année : un dossier encore vide (essai précédent interrompu) est repris, pas recréé.
         const existing = await prisma.studentOrientation.findUnique({
             where: { studentId_academicYearId: { studentId: data.studentId, academicYearId: data.academicYearId } },
-            include: { _count: { select: { recommendations: true } }, student: { include: { user: true } }, academicYear: true, classLevel: true },
+            include: { _count: { select: { recommendations: true } }, student: { include: { user: { omit: USER_SECRETS_OMIT } } }, academicYear: true, classLevel: true },
         });
         if (existing) {
             if (existing.status === "PENDING" && existing._count.recommendations === 0) {
@@ -107,7 +108,7 @@ export const POST = createApiHandler(async (request, context) => {
                 status: "PENDING"
             },
             include: {
-                student: { include: { user: true } },
+                student: { include: { user: { omit: USER_SECRETS_OMIT } } },
                 academicYear: true,
                 classLevel: true,
             }
