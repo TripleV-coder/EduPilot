@@ -65,13 +65,12 @@ describe("GET /api/analytics/dashboard", () => {
     expect(res.status).toBe(403);
   });
 
-  it("should serve global data for SUPER_ADMIN without school", async () => {
+  it("should serve global data for SUPER_ADMIN without school — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     vi.mocked(getGlobalDashboardData).mockResolvedValue({ platform: "ok" } as never);
     const res = await GET(makeRequest("http://localhost/api/analytics/dashboard"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ platform: "ok" });
-    expect(getGlobalDashboardData).toHaveBeenCalledWith(undefined, undefined, undefined, undefined);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 400 when no academic year is found", async () => {

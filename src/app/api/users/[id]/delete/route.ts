@@ -28,10 +28,11 @@ export const POST = createApiHandler(
       const validatedData = deleteAccountSchema.parse(body);
 
       // Check permissions
-      const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+      // Chacun ne supprime que son propre compte ; la gestion des comptes d'une école passe par l'école
+      // (SUPER_ADMIN compris : SEC-04 tranche B)
       const isOwnAccount = session.user.id === id;
 
-      if (!isSuperAdmin && !isOwnAccount) {
+      if (!isOwnAccount) {
         return NextResponse.json(
           { error: "Vous ne pouvez supprimer que votre propre compte" },
           { status: 403 }
@@ -73,29 +74,11 @@ export const POST = createApiHandler(
         );
       }
 
-      // Only SUPER_ADMIN can hard delete
-      if (validatedData.deleteType === "HARD" && !isSuperAdmin) {
+      // Suppression complète : jamais par cette route (suppressions prudentes, DECISIONS §2)
+      if (validatedData.deleteType === "HARD") {
         return NextResponse.json(
-          { error: "Seul le super administrateur peut effectuer une suppression complète" },
+          { error: "La suppression complète d'un compte n'est pas possible ici : le compte est anonymisé (suppression douce)." },
           { status: 403 }
-        );
-      }
-
-      // Pièces comptables et historique scolaire à conserver : un élève qui a
-      // une inscription, une note ou un paiement ne s'efface jamais, il s'anonymise.
-      const student = userToDelete.studentProfile;
-      if (
-        validatedData.deleteType === "HARD" &&
-        student &&
-        (student.enrollments.length > 0 || student.grades.length > 0 || student.payments.length > 0)
-      ) {
-        return NextResponse.json(
-          {
-            error:
-              "Suppression définitive refusée : cet élève a un historique scolaire ou des paiements à conserver. Utilisez l'anonymisation.",
-            code: "HARD_DELETE_HAS_RECORDS",
-          },
-          { status: 409 }
         );
       }
 

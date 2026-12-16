@@ -201,7 +201,7 @@ describe("GET /api/analytics/class/[classId]", () => {
     ]);
   });
 
-  it("should allow SUPER_ADMIN without session school", async () => {
+  it("should allow SUPER_ADMIN without session school — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     vi.mocked(prisma.class.findUnique).mockResolvedValue({
       id: CLASS_ID,
@@ -217,10 +217,8 @@ describe("GET /api/analytics/class/[classId]", () => {
       session: makeSession("SUPER_ADMIN", { schoolId: null }),
       params: Promise.resolve({ classId: CLASS_ID }),
     });
-    expect(res.status).toBe(200);
-    expect(prisma.academicYear.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ schoolId: FIXTURES.schoolA }) })
-    );
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 500 when a query fails", async () => {

@@ -36,13 +36,13 @@ describe("GET /api/admin/curriculum-config", () => {
   });
 
   it("should return 400 when classId missing", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     const res = await GET(makeRequest("http://localhost/api/admin/curriculum-config"));
     expect(res.status).toBe(400);
   });
 
   it("should list class subjects with the total coefficient", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     vi.mocked(prisma.classSubject.findMany).mockResolvedValue([
       { id: "cs1", coefficient: 3, subject: { id: "s1", name: "Maths" } },
       { id: "cs2", coefficient: 2, subject: { id: "s2", name: "Français" } },
@@ -60,13 +60,13 @@ describe("POST /api/admin/curriculum-config", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("should return 400 when action is missing", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config", { method: "POST", body: {} }));
     expect(res.status).toBe(400);
   });
 
   it("should create a subject (create-subject)", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     vi.mocked(prisma.school.findUnique).mockResolvedValue({ id: "sc1" } as never);
     vi.mocked(prisma.subject.findFirst).mockResolvedValue(null);
     vi.mocked(prisma.subject.create).mockResolvedValue({ id: "s1", code: "MAT" } as never);
@@ -81,8 +81,20 @@ describe("POST /api/admin/curriculum-config", () => {
     );
   });
 
+  it("n'écrit le programme que dans l'école active, pas dans une autre école accessible à un autre titre", async () => {
+    // Directeur à sc1, aussi enseignant rattaché à sc2 : sc2 lui est accessible, mais pas pour la direction
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR", { schoolId: "sc1", accessibleSchoolIds: ["sc1", "sc2"] }));
+    vi.mocked(prisma.school.findUnique).mockResolvedValue({ id: "sc2" } as never);
+    const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=create-subject", {
+      method: "POST",
+      body: { schoolId: "sc2", name: "Mathématiques", code: "mat" },
+    }));
+    expect(res.status).toBe(403);
+    expect(prisma.subject.create).not.toHaveBeenCalled();
+  });
+
   it("should return 404 when school not found", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     vi.mocked(prisma.school.findUnique).mockResolvedValue(null);
     const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=create-subject", {
       method: "POST",
@@ -92,7 +104,7 @@ describe("POST /api/admin/curriculum-config", () => {
   });
 
   it("should return 409 for a duplicate subject code", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     vi.mocked(prisma.school.findUnique).mockResolvedValue({ id: "sc1" } as never);
     vi.mocked(prisma.subject.findFirst).mockResolvedValue({ id: "s1" } as never);
     const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=create-subject", {
@@ -103,9 +115,9 @@ describe("POST /api/admin/curriculum-config", () => {
   });
 
   it("should assign a subject to a class (assign-subject)", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.class.findUnique).mockResolvedValue({ id: "cl1" } as never);
-    vi.mocked(prisma.subject.findUnique).mockResolvedValue({ id: "s1" } as never);
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.class.findUnique).mockResolvedValue({ id: "cl1", schoolId: "sc1" } as never);
+    vi.mocked(prisma.subject.findUnique).mockResolvedValue({ id: "s1", schoolId: "sc1" } as never);
     vi.mocked(prisma.classSubject.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.classSubject.create).mockResolvedValue({ id: "cs1" } as never);
 
@@ -120,7 +132,7 @@ describe("POST /api/admin/curriculum-config", () => {
   });
 
   it("should return 400 for an invalid coefficient", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=assign-subject", {
       method: "POST",
       body: { classId: "cl1", subjectId: "s1", coefficient: 12 },
@@ -129,9 +141,9 @@ describe("POST /api/admin/curriculum-config", () => {
   });
 
   it("should return 409 when already assigned", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.class.findUnique).mockResolvedValue({ id: "cl1" } as never);
-    vi.mocked(prisma.subject.findUnique).mockResolvedValue({ id: "s1" } as never);
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.class.findUnique).mockResolvedValue({ id: "cl1", schoolId: "sc1" } as never);
+    vi.mocked(prisma.subject.findUnique).mockResolvedValue({ id: "s1", schoolId: "sc1" } as never);
     vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1" } as never);
 
     const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=assign-subject", {
@@ -146,8 +158,8 @@ describe("PATCH /api/admin/curriculum-config", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("should update a coefficient", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1", coefficient: 2 } as never);
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1", coefficient: 2, class: { schoolId: "sc1" } } as never);
     vi.mocked(prisma.classSubject.update).mockResolvedValue({ id: "cs1", coefficient: 5 } as never);
 
     const res = await PATCH(makeRequest("http://localhost/api/admin/curriculum-config", { method: "PATCH", body: { classSubjectId: "cs1", coefficient: 5 } }));
@@ -158,7 +170,7 @@ describe("PATCH /api/admin/curriculum-config", () => {
   });
 
   it("should return 404 when assignment missing", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     vi.mocked(prisma.classSubject.findUnique).mockResolvedValue(null);
     const res = await PATCH(makeRequest("http://localhost/api/admin/curriculum-config", { method: "PATCH", body: { classSubjectId: "cs1", coefficient: 5 } }));
     expect(res.status).toBe(404);
@@ -169,14 +181,14 @@ describe("DELETE /api/admin/curriculum-config", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("should return 400 when classSubjectId missing", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
     const res = await DELETE(makeRequest("http://localhost/api/admin/curriculum-config", { method: "DELETE" }));
     expect(res.status).toBe(400);
   });
 
   it("should return 409 when the class subject has grades", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1" } as never);
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1", class: { schoolId: "sc1" } } as never);
     vi.mocked(prisma.grade.findFirst).mockResolvedValue({ id: "g1" } as never);
 
     const res = await DELETE(makeRequest("http://localhost/api/admin/curriculum-config?classSubjectId=cs1", { method: "DELETE" }));
@@ -184,12 +196,42 @@ describe("DELETE /api/admin/curriculum-config", () => {
   });
 
   it("should delete the class subject", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1" } as never);
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs1", class: { schoolId: "sc1" } } as never);
     vi.mocked(prisma.grade.findFirst).mockResolvedValue(null);
 
     const res = await DELETE(makeRequest("http://localhost/api/admin/curriculum-config?classSubjectId=cs1", { method: "DELETE" }));
     expect(res.status).toBe(200);
     expect(prisma.classSubject.delete).toHaveBeenCalledWith({ where: { id: "cs1" } });
+  });
+});
+describe("SEC-04 tranche B : la direction configure SON école ; l'opérateur de la plateforme n'y a plus accès", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("SUPER_ADMIN : lecture et écritures refusées (403 PLATFORM_OPERATOR)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+    const read = await GET(makeRequest("http://localhost/api/admin/curriculum-config?classId=c1"));
+    expect(read.status).toBe(403);
+    expect((await read.json()).code).toBe("PLATFORM_OPERATOR");
+    const write = await PATCH(makeRequest("http://localhost/api/admin/curriculum-config", { method: "PATCH", body: { classSubjectId: "cs1", coefficient: 5 } }));
+    expect(write.status).toBe(403);
+    expect(prisma.classSubject.update).not.toHaveBeenCalled();
+  });
+
+  it("classe d'une autre école : refus, rien n'est écrit", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.classSubject.findUnique).mockResolvedValue({ id: "cs9", coefficient: 2, class: { schoolId: "autre" } } as never);
+    const res = await PATCH(makeRequest("http://localhost/api/admin/curriculum-config", { method: "PATCH", body: { classSubjectId: "cs9", coefficient: 5 } }));
+    expect(res.status).toBe(403);
+    expect(prisma.classSubject.update).not.toHaveBeenCalled();
+  });
+
+  it("matière d'une autre école : refus de l'affectation", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: "sc1" }));
+    vi.mocked(prisma.class.findUnique).mockResolvedValue({ id: "cl1", schoolId: "sc1" } as never);
+    vi.mocked(prisma.subject.findUnique).mockResolvedValue({ id: "s9", schoolId: "autre" } as never);
+    const res = await POST(makeRequest("http://localhost/api/admin/curriculum-config?action=assign-subject", { method: "POST", body: { classId: "cl1", subjectId: "s9", coefficient: 2 } }));
+    expect(res.status).toBe(400);
+    expect(prisma.classSubject.create).not.toHaveBeenCalled();
   });
 });

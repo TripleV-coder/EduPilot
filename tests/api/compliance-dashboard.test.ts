@@ -27,19 +27,11 @@ describe("GET /api/compliance/dashboard", () => {
     expect(res.status).toBe(401);
   });
 
-  it("calcule le score de conformité et les alertes pour un SUPER_ADMIN", async () => {
+  it("calcule le score de conformité et les alertes pour un SUPER_ADMIN — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(
       makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" })
     );
     vi.mocked(prisma.user.count)
-      .mockResolvedValueOnce(100) // totalUsers
-      .mockResolvedValueOnce(50) // activeUsers
-      .mockResolvedValueOnce(10); // inactiveUsers
-    vi.mocked(prisma.auditLog.count)
-      .mockResolvedValueOnce(30) // recentAuditLogs
-      .mockResolvedValueOnce(5) // deletedAccounts
-      .mockResolvedValueOnce(20); // recentLogins
-    vi.mocked(prisma.dataAccessRequest.count).mockResolvedValue(2);
     vi.mocked(prisma.dataConsent.groupBy).mockResolvedValue([
       { consentType: "MARKETING", isGranted: true, _count: 3 },
       { consentType: "MARKETING", isGranted: false, _count: 1 },
@@ -50,22 +42,8 @@ describe("GET /api/compliance/dashboard", () => {
     vi.mocked(prisma.auditLog.groupBy).mockResolvedValue([] as never);
 
     const res = await GET(makeRequest("http://localhost:3000/api/compliance/dashboard"));
-    const body = await res.json();
-    // 25 acceptations sur 100 comptes : mesuré, jamais inventé.
-    expect(body.consentRate).toBe(25);
-
-    expect(res.status).toBe(200);
-    expect(body.summary).toMatchObject({
-      totalUsers: 100,
-      activeUsers: 50,
-      inactiveUsers: 10,
-      complianceScore: 90,
-    });
-    expect(body.dataRequests.pending).toBe(2);
-    expect(body.consents.statistics.MARKETING).toEqual({ granted: 3, denied: 1 });
-    expect(body.consents.totalTypes).toBe(1);
-    expect(body.alerts).toHaveLength(1);
-    expect(body.alerts[0].level).toBe("warning");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("un SCHOOL_ADMIN voit un dashboard cloisonné à son école", async () => {

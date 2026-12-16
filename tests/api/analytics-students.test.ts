@@ -104,7 +104,7 @@ describe("GET /api/analytics/students", () => {
   });
 
   it("should dedupe by default and merge attendance", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
     vi.mocked(prisma.studentAnalytics.findMany).mockResolvedValue([
       makeAnalytics({ id: cuid("an1"), periodId: cuid("p1"), period: { name: "S1", sequence: 1 } }),
       makeAnalytics({ id: cuid("an2"), periodId: cuid("p2"), period: { name: "S2", sequence: 2 } }),
@@ -117,7 +117,7 @@ describe("GET /api/analytics/students", () => {
         { studentId: FIXTURES.studentA, status: "ABSENT", _count: 3 },
       ] as never);
 
-    const res = await GET(makeRequest("http://localhost/api/analytics/students"), { session: makeSession("SUPER_ADMIN") });
+    const res = await GET(makeRequest("http://localhost/api/analytics/students"), { session: makeSession("SCHOOL_ADMIN") });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toHaveLength(1);
@@ -127,13 +127,13 @@ describe("GET /api/analytics/students", () => {
   });
 
   it("should apply explicit filters and limit", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
     vi.mocked(prisma.studentAnalytics.findMany).mockResolvedValue([
       makeAnalytics(),
       makeAnalytics({ studentId: FIXTURES.studentB, period: { name: "S1", sequence: 1 } }),
     ]);
     vi.mocked(prisma.attendance.groupBy).mockResolvedValue([] as never);
-    const res = await GET(makeRequest(`http://localhost/api/analytics/students?studentId=${FIXTURES.studentA}&latestOnly=false&limit=1`), { session: makeSession("SUPER_ADMIN") });
+    const res = await GET(makeRequest(`http://localhost/api/analytics/students?studentId=${FIXTURES.studentA}&latestOnly=false&limit=1`), { session: makeSession("SCHOOL_ADMIN") });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toHaveLength(1);

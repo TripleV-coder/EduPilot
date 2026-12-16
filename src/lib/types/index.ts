@@ -45,7 +45,6 @@ import type {
   PublicHoliday,
   StudentOrientation,
   OrientationRecommendation,
-  SubjectGroupAnalysis,
   Fee,
   Payment,
   PaymentPlan,
@@ -328,11 +327,10 @@ export interface PaymentPlanWithDetails {
 // TYPES ORIENTATION
 // ============================================
 
-export type { StudentOrientation, OrientationRecommendation, SubjectGroupAnalysis };
+export type { StudentOrientation, OrientationRecommendation };
 
 export interface OrientationWithDetails extends StudentOrientation {
   recommendations: OrientationRecommendation[];
-  subjectAnalyses: SubjectGroupAnalysis[];
   student: { user: User };
 }
 

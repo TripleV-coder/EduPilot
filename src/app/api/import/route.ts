@@ -21,13 +21,11 @@ import { importStudentsAllOrNothing } from "@/lib/import/student-import";
  */
 export const POST = createApiHandler(
   async (request, { session }) => {
-    const { type, data, schoolId: requestedSchoolId } = await request.json();
+    const { type, data } = await request.json();
 
-    // Seul le SUPER_ADMIN choisit l'établissement ; les autres rôles importent dans le leur.
+    // Chacun importe dans son école active (le SUPER_ADMIN n'en a aucune : SEC-04 tranche B).
     const targetSchoolId =
-      session.user.role === "SUPER_ADMIN"
-        ? requestedSchoolId || getActiveSchoolId(session)
-        : getActiveSchoolId(session);
+      getActiveSchoolId(session);
 
     if (!targetSchoolId) {
       return NextResponse.json({ error: "Établissement requis" }, { status: 400 });

@@ -267,7 +267,7 @@ describe("POST /api/users", () => {
     );
   });
 
-  it("mappe les erreurs métier de provisioning d'école", async () => {
+  it("mappe les erreurs métier de provisioning d'école — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     authMock.mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null, accessibleSchoolIds: [] }));
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
     createSchoolWithDefaultsMock.mockRejectedValue(new Error("ORGANIZATION_NOT_FOUND"));
@@ -290,7 +290,7 @@ describe("POST /api/users", () => {
     );
     const body = await response.json();
 
-    expect(response.status).toBe(400);
-    expect(body.error).toContain("Organisation introuvable");
+    expect(response.status).toBe(403);
+    expect(body.code).toBe("PLATFORM_OPERATOR");
   });
 });

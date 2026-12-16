@@ -36,7 +36,7 @@ export const GET = createApiHandler(
       maxLimit: 200,
     });
 
-    if (session.user.role !== "SUPER_ADMIN" && !schoolId) {
+    if (!schoolId) {
       return NextResponse.json(translateError(API_ERRORS.INVALID_DATA, t), { status: 400 });
     }
 
@@ -125,7 +125,7 @@ export const POST = createApiHandler(
     const validatedData = classSchema.parse(body);
 
     // Get schoolId - SUPER_ADMIN must get it from classLevel
-    let schoolId: string | null = getActiveSchoolId(session) ?? null;
+    const schoolId: string | null = getActiveSchoolId(session) ?? null;
 
     // Récupérer le classLevel une seule fois (évite la double requête)
     const classLevel = await prisma.classLevel.findUnique({
@@ -133,14 +133,7 @@ export const POST = createApiHandler(
       select: { schoolId: true, level: true },
     });
 
-    if (session.user.role === "SUPER_ADMIN" && !schoolId) {
-      schoolId = classLevel?.schoolId || null;
-    }
-
     if (!schoolId) {
-      if (session.user.role === "SUPER_ADMIN") {
-        return NextResponse.json([]);
-      }
       return NextResponse.json(translateError(API_ERRORS.MISSING_PERMISSIONS, t), { status: 400 });
     }
 

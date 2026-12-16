@@ -275,7 +275,7 @@ function PromotionEngineContent() {
                 >
                   <div className="flex flex-col">
                     <span className="text-sm font-bold">{c.name}</span>
-                    <span className={cn("text-xs font-medium opacity-70", selectedClassId === c.id ? "text-white" : "text-muted-foreground")}>
+                    <span className={cn("text-xs font-medium", selectedClassId === c.id ? "text-white" : "text-muted-foreground")}>
                       {c.classLevel?.level ? cycleLabel(c.classLevel.level as SchoolLevel) : ""}
                     </span>
                   </div>

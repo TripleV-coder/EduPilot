@@ -47,7 +47,7 @@ export const GET = createApiHandler(async (request, context) => {
     let where: { isActive: boolean; isPublic?: boolean; id?: string } = { isActive: true };
     if (anonymous) {
       where = { ...where, isPublic: true };
-    } else if (session.user.role !== "SUPER_ADMIN" && session.user.schoolId) {
+    } else if (session.user.schoolId) {
       where = { ...where, id: getActiveSchoolId(session) ?? undefined };
     }
 

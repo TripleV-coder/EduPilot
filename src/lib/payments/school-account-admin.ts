@@ -4,7 +4,6 @@ import type { Session } from "next-auth";
 import { Prisma, type PaymentAccountEnvironment, type SchoolPaymentAccount } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { canAccessSchool } from "@/lib/api/tenant-isolation";
-import { resolveFinanceSchool } from "@/lib/finance/finance-scope";
 import { createAuditLog } from "@/lib/security/audit-log";
 import { isLivePaymentsEnabled } from "@/lib/payments/live-mode";
 import { encryptPaymentSecret, lastFour } from "@/lib/payments/secret-box";
@@ -31,12 +30,7 @@ export async function authorizePaymentAccountAccess(
     mode: AccountAccessMode,
 ): Promise<NextResponse | null> {
     const forbidden = () => NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-    if (session.user.role === "SUPER_ADMIN") {
-        // École explicitement sélectionnée et existante (S6) : jamais une autre
-        const scope = await resolveFinanceSchool(session, schoolId, `payment-accounts:${mode}`);
-        if (!scope.ok) return scope.response;
-        return scope.schoolId === schoolId ? null : forbidden();
-    }
+    // Les clés d'une école ne sont accessibles qu'à l'école (ADR-0011), SUPER_ADMIN compris (SEC-04 tranche B)
     if (!canAccessSchool(session, schoolId)) return forbidden();
     if (mode === "write") return session.user.role === "SCHOOL_ADMIN" ? null : forbidden();
     return READ_ROLES.has(session.user.role) ? null : forbidden();

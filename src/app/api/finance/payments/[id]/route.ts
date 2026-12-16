@@ -18,6 +18,7 @@ import { logger } from "@/lib/utils/logger";
 import { z } from "zod";
 import { fcfaAmountSchema } from "@/lib/finance/money";
 import { MANUAL_PAYMENT_STATUSES, manualStatusRefusal } from "@/lib/finance/payment-state";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 const paymentUpdateSchema = z.object({
     amount: fcfaAmountSchema.optional(),
@@ -57,7 +58,6 @@ export const PUT = createApiHandler(
             }
 
             if (
-                session.user.role !== "SUPER_ADMIN" &&
                 (
                     !canAccessSchool(session, existingPayment.student.schoolId) ||
                     !canAccessSchool(session, existingPayment.fee.schoolId)
@@ -68,7 +68,7 @@ export const PUT = createApiHandler(
             const outOfScope = await superAdminTargetOutOfScope(session, existingPayment.fee.schoolId, "finance-payments:update");
             if (outOfScope) return outOfScope;
 
-            if (["VERIFIED", "RECONCILED"].includes(existingPayment.status) && session.user.role !== "SUPER_ADMIN") {
+            if (["VERIFIED", "RECONCILED"].includes(existingPayment.status)) {
                 return NextResponse.json({ error: "Ce paiement est verrouillé (Vérifié/Réconcilié) et ne peut être modifié." }, { status: 403 });
             }
             const providerRefusal = providerBoundEditRefusal(existingPayment, validatedData);
@@ -81,7 +81,7 @@ export const PUT = createApiHandler(
             const result = await runFeeMutation(existingPayment.studentId, existingPayment.feeId, async (tx, balance) => {
                 const current = await tx.payment.findUnique({ where: { id } });
                 if (!current) return refuse(404, "Paiement introuvable");
-                if (["VERIFIED", "RECONCILED"].includes(current.status) && session.user.role !== "SUPER_ADMIN") {
+                if (["VERIFIED", "RECONCILED"].includes(current.status)) {
                     refuse(403, "Ce paiement est verrouillé (Vérifié/Réconcilié) et ne peut être modifié.");
                 }
                 // FIN-06 : jamais de retour « en attente », jamais de validation
@@ -113,7 +113,7 @@ export const PUT = createApiHandler(
                                     : undefined,
                     },
                     include: {
-                        student: { include: { user: true } },
+                        student: { include: { user: { omit: USER_SECRETS_OMIT } } },
                         fee: true
                     }
                 });
@@ -167,7 +167,6 @@ export const DELETE = createApiHandler(
             }
 
             if (
-                session.user.role !== "SUPER_ADMIN" &&
                 (
                     !canAccessSchool(session, payment.student.schoolId) ||
                     !canAccessSchool(session, payment.fee.schoolId)
@@ -178,7 +177,7 @@ export const DELETE = createApiHandler(
             const outOfScope = await superAdminTargetOutOfScope(session, payment.fee.schoolId, "finance-payments:delete");
             if (outOfScope) return outOfScope;
 
-            if (["VERIFIED", "RECONCILED"].includes(payment.status) && session.user.role !== "SUPER_ADMIN") {
+            if (["VERIFIED", "RECONCILED"].includes(payment.status)) {
                 return NextResponse.json({ error: "Impossible de supprimer un paiement déjà vérifié ou réconcilié." }, { status: 403 });
             }
 
@@ -186,7 +185,7 @@ export const DELETE = createApiHandler(
             const result = await runFeeMutation(payment.studentId, payment.feeId, async (tx) => {
                 const current = await tx.payment.findUnique({ where: { id }, select: { status: true } });
                 if (!current) return refuse(404, "Paiement introuvable");
-                if (["VERIFIED", "RECONCILED"].includes(current.status) && session.user.role !== "SUPER_ADMIN") {
+                if (["VERIFIED", "RECONCILED"].includes(current.status)) {
                     refuse(403, "Impossible de supprimer un paiement déjà vérifié ou réconcilié.");
                 }
                 return tx.payment.update({ where: { id }, data: { status: "CANCELLED", cancellationSource: "MANUAL" } });

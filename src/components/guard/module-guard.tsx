@@ -24,7 +24,6 @@ export function ModuleGuard({ children }: { children: React.ReactNode }) {
     const { enabledModules } = useSchool();
     const { data: session } = useSession();
 
-    if (session?.user?.role === "SUPER_ADMIN") return <>{children}</>;
     if (!enabledModules || enabledModules.length === 0) return <>{children}</>;
 
     const required = moduleForPagePath(pathname);

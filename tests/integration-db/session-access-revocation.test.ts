@@ -151,12 +151,13 @@ describe("Retrait d'une école pendant une session ouverte", () => {
         expect(after.schoolId).toBe(A.schoolId);
     });
 
-    it("plateforme (SUPER_ADMIN) : l'école choisie n'est pas remplacée", async () => {
+    it("plateforme (SUPER_ADMIN) : jamais d'école active, même si le jeton en portait une (SEC-04 tranche B)", async () => {
         const user = await prisma.user.create({
             data: { email: `${uniqueCode("rev-root")}@integration.test`, password: "x", firstName: "Root", lastName: "Revocation", role: "SUPER_ADMIN", schoolId: null },
         });
         const after = await jwt({ token: loginToken(user.id, "SUPER_ADMIN", A.schoolId, B.schoolId, []) });
-        expect(after.schoolId).toBe(B.schoolId);
+        expect(after.schoolId).toBeNull();
+        expect(after.accessibleSchoolIds).toEqual([]);
         expect(after.invalidated).toBeUndefined();
     });
 
@@ -196,7 +197,7 @@ describe("Rattachement actif obligatoire : les cours ne rouvrent pas une école"
         expect(classNames(own.body)).toContain("Classe-ALPHA");
     });
 
-    it("fiche enseignant : retrait de B refusé tant que des cours y sont confiés, rattachement intact", async () => {
+    it("fiche enseignant : le SUPER_ADMIN ne modifie plus les rattachements (403), rattachement intact", async () => {
         const t = await teacherInAandB();
         const root = await prisma.user.create({
             data: { email: `${uniqueCode("rev-root-fiche")}@integration.test`, password: "x", firstName: "Root", lastName: "Fiche", role: "SUPER_ADMIN", schoolId: null },
@@ -206,7 +207,7 @@ describe("Rattachement actif obligatoire : les cours ne rouvrent pas une école"
             method: "PATCH", path: `/api/teachers/${t.teacherId}`, params: { id: t.teacherId },
             body: { primarySchoolId: A.schoolId, additionalSchoolIds: [] },
         });
-        expect(res.status).toBe(400);
+        expect(res.status).toBe(403);
         const assignment = await prisma.teacherSchoolAssignment.findUniqueOrThrow({ where: { teacherId_schoolId: { teacherId: t.teacherId, schoolId: B.schoolId } } });
         expect(assignment.status).toBe("ACTIVE");
     });
@@ -217,15 +218,8 @@ describe("Rattachement actif obligatoire : les cours ne rouvrent pas une école"
         const token = loginToken(t.userId, "TEACHER", A.schoolId, B.schoolId, [A.schoolId, B.schoolId]);
         expect((await jwt({ token: { ...token } })).accessibleSchoolIds).toContain(B.schoolId);
 
-        const root = await prisma.user.create({
-            data: { email: `${uniqueCode("rev-root-fiche2")}@integration.test`, password: "x", firstName: "Root", lastName: "Fiche", role: "SUPER_ADMIN", schoolId: null },
-        });
-        actAs(sessionFor("SUPER_ADMIN", null, root.id));
-        const res = await callRoute(patchTeacher, {
-            method: "PATCH", path: `/api/teachers/${t.teacherId}`, params: { id: t.teacherId },
-            body: { primarySchoolId: A.schoolId, additionalSchoolIds: [] },
-        });
-        expect(res.status).toBe(200);
+        // Rattachement à B retiré (le SUPER_ADMIN ne le fait plus par la fiche : SEC-04 tranche B)
+        await prisma.teacherSchoolAssignment.updateMany({ where: { teacherId: t.teacherId, schoolId: B.schoolId }, data: { status: "INACTIVE" } });
 
         const after = await jwt({ token: { ...token } });
         expect(after.accessibleSchoolIds).toEqual([A.schoolId]);

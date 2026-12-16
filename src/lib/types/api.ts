@@ -11,7 +11,7 @@ import { Prisma, UserRole } from "@prisma/client";
 
 export interface UserWhereFilter {
   schoolId?: string | null;
-  role?: UserRole;
+  role?: UserRole | { in: UserRole[] };
   isActive?: boolean;
   email?: { contains: string; mode: "insensitive" };
   OR?: Array<{

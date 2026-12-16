@@ -27,7 +27,6 @@ export const GET = createApiHandler(async (request, context) => {
     }
     const { entry, data: fileBuffer } = found;
 
-    const isSuperAdmin = session.user.role === "SUPER_ADMIN";
     const isOwner = entry.uploaderId === session.user.id;
     const sameSchool = entry.schoolId && session.user.schoolId === entry.schoolId;
 
@@ -37,9 +36,7 @@ export const GET = createApiHandler(async (request, context) => {
     const isTeacher = session.user.role === "TEACHER";
 
     let hasAccess = false;
-    if (isSuperAdmin) {
-      hasAccess = true;
-    } else if (isOwner) {
+    if (isOwner) {
       hasAccess = true;
     } else if (isAdmin && sameSchool) {
       hasAccess = true; // Admins/directors can access all school files

@@ -105,20 +105,18 @@ describe("GET /api/class-subjects", () => {
     expect(prisma.classSubject.findMany).not.toHaveBeenCalled();
   });
 
-  it("super-admin avec une école choisie : seules les matières de cette école (souveraineté)", async () => {
+  it("super-admin avec une école choisie : seules les matières de cette école (souveraineté) — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: FIXTURES.schoolA }));
     vi.mocked(prisma.classSubject.findMany).mockResolvedValue([]);
     const res = await GET(makeRequest("http://localhost/api/class-subjects"));
-    expect(res.status).toBe(200);
-    expect(prisma.classSubject.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ class: { schoolId: FIXTURES.schoolA } }) }),
-    );
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
-  it("super-admin sans école : 400, jamais la liste mélangée de toutes les écoles", async () => {
+  it("super-admin sans école : 400, jamais la liste mélangée de toutes les écoles — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null, accessibleSchoolIds: [] }));
     const res = await GET(makeRequest("http://localhost/api/class-subjects"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     expect(prisma.classSubject.findMany).not.toHaveBeenCalled();
   });
 

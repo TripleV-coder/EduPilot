@@ -122,5 +122,9 @@ Une répartition par famille de séries (A, B, C, D, E, F, G, DT) aide à prépa
 ### L'élève : « Mon orientation » ✅
 L'élève voit ses moyennes par matière de l'année et, tant que le conseil n'a pas statué, un **aperçu indicatif** des séries qui lui correspondent. En cours d'année, cet aperçu s'appuie sur la moyenne provisoire.
 
-### Problème connu 🔧
-Sur la page d'orientation, les choix **post-BAC** (FAST, EPAC, ENS…) ne peuvent pas être enregistrés : ils ne font pas partie de la liste des séries. À corriger.
+### Orientation après le BAC ✅
+Pour un élève de **Terminale**, l'avis d'orientation propose une **filière d'études supérieures** (FAST, FSS, FLLAC, FASHS, FADESP, FASEG, FSA, EPAC, ENS, ENAM, ENEAM) au lieu d'une série du lycée.
+- Une filière du supérieur ne se propose qu'à un élève de Terminale ; une série du lycée ne se propose plus à un élève de Terminale. L'écran le rappelle si le choix « Post-BEPC » ou « Post-BAC » ne correspond pas à la classe de l'élève.
+- L'**analyse groupée** (proposition de séries pour toute une classe) est réservée à la direction et ne concerne pas les élèves de Terminale.
+- Un dossier resté vide après une interruption est repris au prochain enregistrement, sans doublon.
+- Un avis porte soit une série, soit une filière, jamais les deux.

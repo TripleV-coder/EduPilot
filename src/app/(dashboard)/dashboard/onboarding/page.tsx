@@ -37,6 +37,7 @@ export default function OnboardingPage() {
     if (role === "TEACHER") return <PageShell><TeacherOnboarding user={user} /></PageShell>;
     if (role === "PARENT") return <PageShell><ParentOnboarding user={user} /></PageShell>;
     if (role === "STUDENT") return <PageShell><StudentOnboarding user={user} /></PageShell>;
+    // Type b (SEC-04 tranche B) : prise en main de la console
     if (role === "SUPER_ADMIN") return <PageShell><SuperAdminOnboarding user={user} /></PageShell>;
     // Director / school admin / accountant / staff fall back to the director
     // wizard handled elsewhere (settings/academic-config + import wizard).

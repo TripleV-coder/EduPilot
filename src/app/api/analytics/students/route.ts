@@ -9,6 +9,7 @@ import { CACHE_TTL_SHORT, generateCacheKey, withCache, cacheScope } from "@/lib/
 import { withHttpCache } from "@/lib/api/cache-http";
 import { roleSatisfies } from "@/lib/rbac/permissions";
 import { createApiHandler, clientInputError } from "@/lib/api/api-helpers";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 /**
  * GET /api/analytics/students
@@ -140,7 +141,7 @@ export const GET = createApiHandler(async (request, context) => {
       });
 
       allowedStudentIds = enrollments.map((e) => e.studentId);
-    } else if (session.user.role !== "SUPER_ADMIN") {
+    } else {
       // Pour les admins d'école
       const activeSchoolId = getActiveSchoolId(session);
       if (!activeSchoolId) {
@@ -315,16 +316,15 @@ export const POST = createApiHandler(async (request, context) => {
     }
 
     // Vérifier l'accès
-    if (session.user.role !== "SUPER_ADMIN") {
-      const student = await prisma.studentProfile.findUnique({
-        where: { id: studentId },
-        include: { user: true },
-      });
+    const student = await prisma.studentProfile.findUnique({
+      where: { id: studentId },
+      include: { user: { omit: USER_SECRETS_OMIT } },
+    });
 
-      if (!student || !canAccessSchool(session, student.user.schoolId)) {
-        return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-      }
+    if (!student || !canAccessSchool(session, student.user.schoolId)) {
+      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
+  
 
     const fullAnalytics = await persistStudentAnalyticsSnapshot(
       studentId,

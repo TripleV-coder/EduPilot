@@ -32,6 +32,12 @@ const SECTIONS: { href: string; title: string; description: string; icon: IconNa
         description: "Fiches de paie, validation comptable OHADA et bulletins.",
         icon: "money",
     },
+    {
+        href: "/dashboard/staff/contracts",
+        title: "Contrats",
+        description: "Rédaction en texte libre, puis signature de l'établissement et de la personne.",
+        icon: "pencil",
+    },
 ];
 
 export default function StaffHubPage() {

@@ -85,8 +85,8 @@ describe("getOrganizationAccessForUser", () => {
 });
 
 describe("getAccessibleSchoolIdsForUser", () => {
-  it("SUPER_ADMIN : uniquement son école principale, ou aucune restriction", async () => {
-    expect(await getAccessibleSchoolIdsForUser({ userId: "sa", role: "SUPER_ADMIN", primarySchoolId: "s1" })).toEqual(["s1"]);
+  it("SUPER_ADMIN : aucune école, même rattaché en base (SEC-04 tranche B)", async () => {
+    expect(await getAccessibleSchoolIdsForUser({ userId: "sa", role: "SUPER_ADMIN", primarySchoolId: "s1" })).toEqual([]);
     expect(await getAccessibleSchoolIdsForUser({ userId: "sa", role: "SUPER_ADMIN", primarySchoolId: null })).toEqual([]);
   });
 
@@ -134,8 +134,13 @@ describe("getAccessibleSchoolIdsForUser", () => {
     expect(await getAccessibleSchoolIdsForUser({ userId: "n", role: "NETWORK_ADMIN" as never, primarySchoolId: "s8" })).toEqual(["s8", "s9"]);
   });
 
-  it("SCHOOL_ADMIN d'un site principal : inclut les annexes", async () => {
-    vi.mocked(prisma.school.findUnique).mockResolvedValueOnce({ siteType: "MAIN", childSchools: [{ id: "a1" }] } as never);
+  it("SCHOOL_ADMIN d'un site principal : inclut les annexes du même couloir", async () => {
+    vi.mocked(prisma.school.findUnique).mockResolvedValueOnce({
+      siteType: "MAIN",
+      level: "PRIMARY",
+      offeredLevels: ["PRIMARY"],
+      childSchools: [{ id: "a1", level: "PRIMARY", offeredLevels: ["PRIMARY"] }],
+    } as never);
     expect(await getAccessibleSchoolIdsForUser({ userId: "d", role: "SCHOOL_ADMIN", primarySchoolId: "m" })).toEqual(["m", "a1"]);
   });
 

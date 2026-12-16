@@ -39,7 +39,6 @@ export const GET = createApiHandler(
     const activeSchoolId = getActiveSchoolId(session);
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       (!activeSchoolId || !(await isTeacherAssignedToSchool(id, activeSchoolId)))
     ) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
@@ -109,7 +108,6 @@ export const POST = createApiHandler(
       const activeSchoolId = getActiveSchoolId(session);
 
       if (
-        session.user.role !== "SUPER_ADMIN" &&
         (!activeSchoolId || !(await isTeacherAssignedToSchool(id, activeSchoolId)))
       ) {
         return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
@@ -215,7 +213,6 @@ export const DELETE = createApiHandler(
     const activeSchoolId = getActiveSchoolId(session);
 
     if (
-      session.user.role !== "SUPER_ADMIN" &&
       (!activeSchoolId || !(await isTeacherAssignedToSchool(id, activeSchoolId)))
     ) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });

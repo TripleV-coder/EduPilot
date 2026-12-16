@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { type Session } from "next-auth";
 import { type AuthUser } from "@/lib/auth/config";
+import { PLATFORM_REFUSAL } from "@/lib/security/platform-scope";
 
 /**
  * Ensures that the user has access to the requested school resource.
  * 
  * Rules:
- * 1. SUPER_ADMIN has access to everything.
+ * 1. SUPER_ADMIN (opérateur de la plateforme) n'accède à AUCUNE donnée d'école (SEC-04 tranche B,
+ *    invariant n° 1 de docs/DECISIONS.md) : refus systématique.
  * 2. Other users must have a schoolId in their session.
  * 3. The user's schoolId must match the resource's schoolId.
  * 
@@ -21,9 +23,9 @@ export function ensureSchoolAccess(session: Session | null, resourceSchoolId?: s
 
     const user = session.user as AuthUser;
 
-    // SUPER_ADMIN has global access
+    // Opérateur de la plateforme : jamais dans les données d'une école
     if (user.role === "SUPER_ADMIN") {
-        return null;
+        return NextResponse.json({ error: PLATFORM_REFUSAL, code: "PLATFORM_OPERATOR" }, { status: 403 });
     }
 
     const activeSchoolId = getActiveSchoolId(session);
@@ -52,6 +54,7 @@ export function getAccessibleSchoolIds(session: Session | null): string[] {
 
     const user = session.user as AuthUser;
 
+    // Opérateur de la plateforme : aucune école (SEC-04 tranche B)
     if (user.role === "SUPER_ADMIN") {
         return [];
     }
@@ -71,11 +74,7 @@ export function getAccessibleSchoolIds(session: Session | null): string[] {
 export function canAccessSchool(session: Session | null, targetSchoolId: string | null | undefined): boolean {
     if (!session?.user || !targetSchoolId) return false;
 
-    const user = session.user as AuthUser;
-    if (user.role === "SUPER_ADMIN") {
-        return true;
-    }
-
+    // SUPER_ADMIN : getAccessibleSchoolIds rend [] — aucune école (SEC-04 tranche B)
     return getAccessibleSchoolIds(session).includes(targetSchoolId);
 }
 
@@ -84,11 +83,6 @@ export function ensureRequestedSchoolAccess(
     requestedSchoolId?: string | null
 ): NextResponse | null {
     if (!requestedSchoolId || !session?.user) {
-        return null;
-    }
-
-    const user = session.user as AuthUser;
-    if (user.role === "SUPER_ADMIN") {
         return null;
     }
 
@@ -114,7 +108,7 @@ export function getSchoolFilter(session: Session | null) {
     const user = session.user as AuthUser;
 
     if (user.role === "SUPER_ADMIN") {
-        return {}; // No filter for super admin
+        return { schoolId: "NO_ACCESS" }; // opérateur de la plateforme : aucune école (SEC-04 tranche B)
     }
 
     const activeSchoolId = getActiveSchoolId(session);
@@ -137,6 +131,8 @@ export function getSchoolFilter(session: Session | null) {
 export function getActiveSchoolId(session: Session | null): string | undefined {
     if (!session?.user) return undefined;
     const user = session.user as AuthUser;
+    // Opérateur de la plateforme : aucune école active, même rattaché en base (SEC-04 tranche B)
+    if (user.role === "SUPER_ADMIN") return undefined;
 
     // The active school is currently stored directly in session.user.schoolId.
     return user.schoolId || undefined;

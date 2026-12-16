@@ -44,6 +44,10 @@ export interface ReadPage {
     words: ReadWord[];
     lines: ReadLine[];
     fills: ReadFill[];
+    /** PDF : zone de chaque tracé peint (traits, courbes, formes), pour repérer un dessin dans une case. */
+    marks?: Box[];
+    /** PDF : images peintes sur la page (logo, photo, tampon…), avec leur clé dans le fichier. */
+    images?: Array<{ key: string; box: Box }>;
 }
 
 export type ColumnKind = "subject" | "coef" | "mi" | "dev1" | "dev2" | "avg" | "ignored";
@@ -119,12 +123,23 @@ export interface TemplateLayout {
     keepOut?: Box[];
     /** Modèle rempli : zone de CHAQUE valeur d'origine de l'exemple ; elle doit rester couverte par une zone nettoyée. */
     sampleValueBoxes?: Array<{ text: string; box: Box }>;
-    /** Modèle rempli : textes hors des cases de valeurs, à garder ou à effacer, validés par une personne. */
+    /**
+     * Textes hors des cases de valeurs ET images du modèle (vierge ou rempli), à garder ou à effacer, validés
+     * une fois par une personne. Seuls les intitulés reconnus et les matières exactes n'y figurent pas.
+     */
     textReview?: { items: ReviewText[]; validated?: { at: string; by: string | null; hash: string } };
+    /** Version des règles d'analyse (2 = « rien gardé sans accord », textes et images, 2026-12-08). Absente : à analyser de nouveau. */
+    reviewVersion?: number;
 }
+
+export const REVIEW_VERSION = 2;
 
 export interface ReviewText {
     id: string;
+    /** « text » par défaut ; « image » : un objet image du PDF, retiré réellement du fichier s'il est effacé. */
+    kind?: "text" | "image";
+    /** Image : clé de l'objet dans le fichier du modèle (voir images.ts). */
+    imageKey?: string;
     text: string;
     box: Box;
     suggested: "keep" | "erase";

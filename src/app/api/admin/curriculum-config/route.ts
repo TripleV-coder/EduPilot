@@ -1,13 +1,20 @@
 /**
  * API Endpoint: Configuration des Matières et Coefficients
  *
- * Seul le SuperAdmin peut configurer ces paramètres.
- * Les données se synchronisent automatiquement aux directeurs et profs.
+ * La direction de l'école configure ses matières et coefficients, dans SON école seulement.
+ * Le SUPER_ADMIN (opérateur de la plateforme) n'y a plus accès (SEC-04 tranche B, 2026-12-13) :
+ * les écritures lui étaient réservées, sans contrôle d'école.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { createApiHandler, type TranslationFn } from "@/lib/api/api-helpers";
+import { getActiveSchoolId, getAccessibleSchoolIds } from "@/lib/api/tenant-isolation";
+
+/** Écriture du programme : seulement dans l'école active, celle où le rôle de direction est exercé
+ *  (pas une autre école accessible au titre d'un autre rôle, par exemple enseignant). */
+const isActiveSchool = (session: Parameters<typeof getActiveSchoolId>[0], schoolId: string | null | undefined) =>
+  Boolean(schoolId) && schoolId === getActiveSchoolId(session);
 import { logger } from "@/lib/utils/logger";
 import { z } from "zod";
 import { validateCoefficient } from "@/lib/benin-curriculum-system";
@@ -52,8 +59,9 @@ export const GET = createApiHandler(
       );
     }
 
+    // Seules les classes des écoles de la personne (une autre école : liste vide)
     const classSubjects = await prisma.classSubject.findMany({
-      where: { classId },
+      where: { classId, class: { schoolId: { in: getAccessibleSchoolIds(session) } } },
       include: { subject: true },
       orderBy: { subject: { name: "asc" } },
     });
@@ -67,7 +75,7 @@ export const GET = createApiHandler(
       count: classSubjects.length,
     });
   },
-  { requireAuth: true, allowedRoles: ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"] }
+  { requireAuth: true, allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR"] }
 );
 
 // ============================================
@@ -77,13 +85,6 @@ export const GET = createApiHandler(
 
 export const POST = createApiHandler(
   async (request: NextRequest, { session }, _t: TranslationFn) => {
-    // Seul SuperAdmin peut configurer
-    if (session.user.role !== "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "Seul le SuperAdmin peut configurer les matières" },
-        { status: 403 }
-      );
-    }
 
     const url = new URL(request.url);
     const action = url.searchParams.get("action");
@@ -101,6 +102,9 @@ export const POST = createApiHandler(
       }
 
       const { schoolId, name, code, category } = parsed.data;
+      if (!isActiveSchool(session, schoolId)) {
+        return NextResponse.json({ error: "Accès refusé : établissement hors périmètre autorisé." }, { status: 403 });
+      }
 
       // Vérifier l'école existe
       const school = await prisma.school.findUnique({
@@ -175,6 +179,9 @@ export const POST = createApiHandler(
           { status: 404 }
         );
       }
+      if (!isActiveSchool(session, classExists.schoolId)) {
+        return NextResponse.json({ error: "Accès refusé : cette classe n'appartient pas à votre établissement." }, { status: 403 });
+      }
 
       // Vérifier que la matière existe et appartient à la même école
       const subject = await prisma.subject.findUnique({
@@ -187,6 +194,9 @@ export const POST = createApiHandler(
           { error: "Matière non trouvée" },
           { status: 404 }
         );
+      }
+      if (subject.schoolId !== classExists.schoolId) {
+        return NextResponse.json({ error: "Cette matière n'appartient pas à l'établissement de la classe." }, { status: 400 });
       }
 
       // Vérifier que la matière n'est pas déjà assignée à cette classe
@@ -234,7 +244,7 @@ export const POST = createApiHandler(
       );
     }
   },
-  { requireAuth: true, allowedRoles: ["SUPER_ADMIN"] }
+  { requireAuth: true, allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR"] }
 );
 
 // ============================================
@@ -244,13 +254,6 @@ export const POST = createApiHandler(
 
 export const PATCH = createApiHandler(
   async (request: NextRequest, { session }, _t: TranslationFn) => {
-    // Seul SuperAdmin peut configurer
-    if (session.user.role !== "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "Seul le SuperAdmin peut configurer les coefficients" },
-        { status: 403 }
-      );
-    }
 
     const body = await request.json();
     const parsed = updateCoefficientSchema.safeParse(body);
@@ -285,6 +288,9 @@ export const PATCH = createApiHandler(
         { status: 404 }
       );
     }
+    if (!isActiveSchool(session, existingAssignment.class.schoolId)) {
+      return NextResponse.json({ error: "Accès refusé : cette classe n'appartient pas à votre établissement." }, { status: 403 });
+    }
 
     const updatedAssignment = await prisma.classSubject.update({
       where: { id: classSubjectId },
@@ -303,7 +309,7 @@ export const PATCH = createApiHandler(
 
     return NextResponse.json(updatedAssignment);
   },
-  { requireAuth: true, allowedRoles: ["SUPER_ADMIN"] }
+  { requireAuth: true, allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR"] }
 );
 
 // ============================================
@@ -313,13 +319,6 @@ export const PATCH = createApiHandler(
 
 export const DELETE = createApiHandler(
   async (request: NextRequest, { session }, _t: TranslationFn) => {
-    // Seul SuperAdmin peut configurer
-    if (session.user.role !== "SUPER_ADMIN") {
-      return NextResponse.json(
-        { error: "Seul le SuperAdmin peut supprimer des matières" },
-        { status: 403 }
-      );
-    }
 
     const url = new URL(request.url);
     const classSubjectId = url.searchParams.get("classSubjectId");
@@ -342,6 +341,9 @@ export const DELETE = createApiHandler(
         { error: "Assignation matière-classe non trouvée" },
         { status: 404 }
       );
+    }
+    if (!isActiveSchool(session, existingAssignment.class.schoolId)) {
+      return NextResponse.json({ error: "Accès refusé : cette classe n'appartient pas à votre établissement." }, { status: 403 });
     }
 
     // Vérifier s'il y a des notes pour cette matière dans cette classe
@@ -374,6 +376,6 @@ export const DELETE = createApiHandler(
 
     return NextResponse.json({ success: true });
   },
-  { requireAuth: true, allowedRoles: ["SUPER_ADMIN"] }
+  { requireAuth: true, allowedRoles: ["SCHOOL_ADMIN", "DIRECTOR"] }
 );
 

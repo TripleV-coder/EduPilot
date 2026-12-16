@@ -13,6 +13,10 @@ Il gère EduPilot pour toutes les écoles clientes : ouverture d'un établisseme
 
 Il **ne saisit pas de notes** (voir « Qui touche aux notes » plus bas).
 
+✅ **Il n'ouvre aucune donnée d'une école** : ni élèves, ni notes, ni paiements, ni messages, ni dossiers de santé, ni réglages de l'école. Il ne peut pas « se placer » dans une école. Il travaille seulement dans sa console (écoles et réseaux, formules et abonnements, intégrations, maintenance, statistiques d'ensemble) et sur son propre compte. S'il ouvre une page d'école, il est renvoyé vers sa console. Les matières et coefficients d'une école sont réglés par la direction de l'école elle-même.
+
+🔧 Un accès d'assistance temporaire, accordé et tracé, pour aider une école qui le demande, est prévu plus tard.
+
 ### Responsable de réseau
 Pour un groupe d'écoles (une école principale et ses annexes). Il a les mêmes droits qu'un administrateur d'école, sur **toutes** les écoles de son réseau — y compris **encaisser** un paiement au guichet de l'école ouverte. Chaque encaissement est tracé. Il ne peut jamais encaisser hors de son réseau. Il peut en plus ouvrir une nouvelle annexe.
 
@@ -31,6 +35,8 @@ Il gère son établissement de bout en bout : configuration, comptes des utilisa
 
 ### Direction (directeur, directeur des études ou censeur)
 Mêmes droits de consultation et de gestion que l'administrateur de l'école, **sans les suppressions** listées ci-dessus.
+
+✅ **Chacun dans son couloir** : l'administrateur et la direction d'une école principale voient aussi ses annexes, mais **seulement celles du même niveau d'enseignement**. La direction d'un collège ou d'un lycée ne voit jamais une annexe primaire, et la direction d'une école primaire ne voit jamais une annexe de collège ou de lycée. Seul le responsable de réseau voit toutes les écoles du réseau.
 
 Le directeur des études (censeur) :
 - **valide le conseil de classe** ;

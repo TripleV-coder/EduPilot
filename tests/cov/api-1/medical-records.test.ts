@@ -157,7 +157,7 @@ describe("POST /api/medical-records", () => {
   });
 
   it("conserve traitements et pathologies fournis", async () => {
-    asRole("SUPER_ADMIN", null);
+    asRole("SCHOOL_ADMIN", FIXTURES.schoolB);
     vi.mocked(prisma.studentProfile.findUnique).mockResolvedValueOnce({ id: STUDENT_ID, schoolId: FIXTURES.schoolB, userId: "u" } as never);
     vi.mocked(prisma.medicalRecord.upsert).mockResolvedValueOnce({ id: RECORD_ID } as never);
     await post({ studentId: STUDENT_ID, medications: ["Ventoline"], conditions: ["Asthme"] });

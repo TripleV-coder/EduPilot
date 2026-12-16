@@ -136,7 +136,7 @@ describe("POST /api/import/schedules", () => {
     expect(prisma.schedule.create).not.toHaveBeenCalled();
   });
 
-  it("should report invalid days and missing hours as row errors", async () => {
+  it("tout ou rien : jours invalides et heures manquantes refusent tout l'import (422), rien n'est écrit", async () => {
     vi.mocked(auth).mockResolvedValue(ADMIN);
     const body = makeBody(CLASS_ID, [
       { jour: "dimanche", heure_debut: "08:00", heure_fin: "09:00" },
@@ -146,25 +146,44 @@ describe("POST /api/import/schedules", () => {
     const res = await POST(makeRequest("http://localhost/api/import/schedules", { method: "POST", body }));
     const result = await res.json();
 
-    expect(res.status).toBe(200);
-    expect(result.imported).toBe(1);
+    expect(res.status).toBe(422);
     expect(result.errors).toHaveLength(2);
     expect(result.errors[0].message).toContain('Jour invalide: "dimanche"');
-    expect(result.errors[1].message).toBe("Heures de début et fin requises");
-    expect(prisma.schedule.create).toHaveBeenCalledTimes(1);
+    expect(result.errors[1].message).toBe("Heures de début et de fin requises, au format 08:00 ou 8h00");
+    expect(prisma.schedule.create).not.toHaveBeenCalled();
+    expect(prisma.schedule.update).not.toHaveBeenCalled();
   });
 
-  it("should map unknown subjects to null classSubjectId", async () => {
+  it("refuse une matière inconnue de la classe au lieu de la deviner (422)", async () => {
     vi.mocked(auth).mockResolvedValue(ADMIN);
     const body = makeBody(CLASS_ID, [{ jour: "jeudi", heure_debut: "09:00", heure_fin: "10:00", matiere: "Inconnue" }]);
     const res = await POST(makeRequest("http://localhost/api/import/schedules", { method: "POST", body }));
     const result = await res.json();
 
-    expect(res.status).toBe(200);
-    expect(result.imported).toBe(1);
-    expect(prisma.schedule.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ classSubjectId: null }),
+    expect(res.status).toBe(422);
+    expect(result.errors[0]).toMatchObject({ row: 1, field: "matiere" });
+    expect(result.errors[0].message).toContain("inconnue pour cette classe");
+    expect(prisma.schedule.create).not.toHaveBeenCalled();
+  });
+
+  it("accepte une heure écrite « 8h » ou « 14h30 » et vérifie l'ordre des heures", async () => {
+    vi.mocked(auth).mockResolvedValue(ADMIN);
+    const ok = await POST(makeRequest("http://localhost/api/import/schedules", {
+      method: "POST",
+      body: makeBody(CLASS_ID, [{ jour: "lundi", heure_debut: "8h", heure_fin: "9h30", matiere: "Maths" }]),
     }));
+    expect(ok.status).toBe(200);
+    expect(prisma.schedule.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ startTime: "08:00", endTime: "09:30" }),
+    }));
+
+    vi.clearAllMocks();
+    const reversed = await POST(makeRequest("http://localhost/api/import/schedules", {
+      method: "POST",
+      body: makeBody(CLASS_ID, [{ jour: "lundi", heure_debut: "10:00", heure_fin: "09:00" }]),
+    }));
+    expect(reversed.status).toBe(422);
+    expect((await reversed.json()).errors[0].field).toBe("heure_fin");
   });
 
   it("should return 500 on unexpected database failure", async () => {

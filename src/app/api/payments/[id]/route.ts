@@ -11,6 +11,7 @@ import { canAccessSchool, getAccessibleSchoolIds } from "@/lib/api/tenant-isolat
 import { superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
 import { refundedTotal } from "@/lib/finance/refunds";
 import { logger } from "@/lib/utils/logger";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 const paymentUpdateSchema = z.object({
   amount: fcfaAmountSchema.optional(),
@@ -39,7 +40,7 @@ export const GET = createApiHandler(
         ownershipFilter.studentId = { in: childrenIds };
       } else if (session.user.role === "STUDENT") {
         ownershipFilter.student = { userId: session.user.id };
-      } else if (session.user.role !== "SUPER_ADMIN") {
+      } else {
         ownershipFilter.student = {
           user: { schoolId: { in: getAccessibleSchoolIds(session) } },
         };
@@ -92,7 +93,7 @@ export const PATCH = createApiHandler(
         include: {
           student: {
             include: {
-              user: true,
+              user: { omit: USER_SECRETS_OMIT },
             },
           },
         },
@@ -103,7 +104,6 @@ export const PATCH = createApiHandler(
       }
 
       if (
-        session.user.role !== "SUPER_ADMIN" &&
         !canAccessSchool(session, existingPayment.student.schoolId)
       ) {
         return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
@@ -187,7 +187,7 @@ export const DELETE = createApiHandler(
         include: {
           student: {
             include: {
-              user: true,
+              user: { omit: USER_SECRETS_OMIT },
             },
           },
         },
@@ -198,7 +198,6 @@ export const DELETE = createApiHandler(
       }
 
       if (
-        session.user.role !== "SUPER_ADMIN" &&
         !canAccessSchool(session, existingPayment.student.schoolId)
       ) {
         return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });

@@ -87,7 +87,6 @@ const ROUTES: SweptRoute[] = [
   { route: "grades/[id]", load: () => import("@/app/api/grades/[id]/route"), params: id("grade"), target: t("grade", "grade"), body: () => ({ value: 20 }) },
   { route: "homework/[id]", load: () => import("@/app/api/homework/[id]/route"), params: id("homework"), target: t("homework", "homework"), body: () => ({ title: "Piraté" }) },
   { route: "homework/submissions/[id]/grade", load: () => import("@/app/api/homework/submissions/[id]/grade/route"), params: id("submission"), target: t("homeworkSubmission", "submission"), body: () => ({ grade: 20 }) },
-  { route: "import/templates/[id]", load: () => import("@/app/api/import/templates/[id]/route"), params: id("importTemplate"), target: t("importTemplate", "importTemplate"), body: () => ({ name: "Piraté" }) },
   { route: "incidents/[id]", load: () => import("@/app/api/incidents/[id]/route"), params: id("incident"), target: t("behaviorIncident", "incident"), body: () => ({ description: "Piraté" }) },
   { route: "incidents/[id]/sanctions", load: () => import("@/app/api/incidents/[id]/sanctions/route"), params: id("incident"), target: t("behaviorIncident", "incident"), body: () => ({ type: "WARNING", description: "x" }) },
   { route: "lessons/[id]/complete", load: () => import("@/app/api/lessons/[id]/complete/route"), params: id("lesson"), target: t("lesson", "lesson"), query: (i) => `studentId=${i.student}` },
@@ -119,7 +118,6 @@ const ROUTES: SweptRoute[] = [
   { route: "students/[id]/profile-360", load: () => import("@/app/api/students/[id]/profile-360/route"), params: id("student") },
   { route: "students/[id]", load: () => import("@/app/api/students/[id]/route"), params: id("student"), target: t("studentProfile", "student"), body: () => ({ address: "Piraté" }) },
   { route: "subject-categories/[id]", load: () => import("@/app/api/subject-categories/[id]/route"), params: id("subjectCategory"), target: t("subjectCategory", "subjectCategory"), body: () => ({ name: "Piraté" }) },
-  { route: "subjects/categories/[id]", load: () => import("@/app/api/subjects/categories/[id]/route"), params: id("subjectCategory"), target: t("subjectCategory", "subjectCategory"), body: () => ({ name: "Piraté" }) },
   { route: "teachers/[id]/availability", load: () => import("@/app/api/teachers/[id]/availability/route"), params: id("teacher"), target: t("teacherAvailability", "availability"), body: () => ({ dayOfWeek: 2, startTime: "08:00", endTime: "09:00" }), query: (i) => `availabilityId=${i.availability}` },
   { route: "teachers/[id]", load: () => import("@/app/api/teachers/[id]/route"), params: id("teacher"), target: t("teacherProfile", "teacher"), body: () => ({ specialization: "Piraté" }) },
   { route: "users/[id]/delete", load: () => import("@/app/api/users/[id]/delete/route"), params: id("teacherUser"), target: t("user", "teacherUser"), body: () => ({ confirmEmail: schoolA.teacherEmail, deleteType: "SOFT" }) },
@@ -179,6 +177,8 @@ const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 let schoolA: TenantGraph;
 let foreignSession: ReturnType<typeof sessionFor>;
 let ownerSession: ReturnType<typeof sessionFor>;
+/** SEC-04 tranche B : opérateur de la plateforme, sans école, puis « rattaché » à l'école A (ancien compte). */
+let operatorSessions: Array<{ label: string; session: ReturnType<typeof sessionFor> }> = [];
 const report: Array<{ route: string; method: string; étranger: number | string; propriétaire?: number }> = [];
 
 const pathOf = (route: string, params: Record<string, string>) =>
@@ -200,6 +200,13 @@ beforeAll(async () => {
   });
   foreignSession = sessionFor("SCHOOL_ADMIN", schoolB.id, adminB.id);
   ownerSession = sessionFor("SCHOOL_ADMIN", schoolA.schoolId, schoolA.adminId);
+  const operator = await prisma.user.create({
+    data: { email: `${uniqueCode("iso-root")}@integration.test`, password: "x", firstName: "Opérateur", lastName: "Plateforme", role: "SUPER_ADMIN", schoolId: null },
+  });
+  operatorSessions = [
+    { label: "sans école", session: sessionFor("SUPER_ADMIN", null, operator.id) },
+    { label: "rattaché à l'école A", session: sessionFor("SUPER_ADMIN", schoolA.schoolId, operator.id) },
+  ];
 }, 180_000);
 
 afterAll(() => {
@@ -262,5 +269,46 @@ describe("Lot 4 — isolation des routes [id] : admin d'une autre école", () =>
     }
 
     expect(failures, `${entry.route} :\n${failures.join("\n")}`).toEqual([]);
+  });
+});
+
+describe("SEC-04 tranche B — le SUPER_ADMIN n'entre dans aucune donnée d'école", () => {
+  it.each(ROUTES.map((r) => [r.route, r] as const))("%s", async (_name, entry) => {
+    const mod = (await entry.load()) as RouteModule;
+    const params = entry.params(schoolA.ids);
+    const base = pathOf(entry.route, params);
+    const path = entry.query ? `${base}?${entry.query(schoolA.ids)}` : base;
+    const failures: string[] = [];
+
+    for (const { label, session } of operatorSessions) {
+      for (const method of METHODS) {
+        const handler = mod[method];
+        if (!handler) continue;
+        const before = WRITE.has(method) ? await snapshot(entry.target) : null;
+        actAs(session);
+        const res = await callRoute(handler, {
+          method,
+          path,
+          params,
+          body: WRITE.has(method) && method !== "DELETE" ? (entry.body?.(schoolA.ids) ?? {}) : undefined,
+        });
+        // Refus explicite attendu (403) : un 404 laisserait croire à une absence de donnée
+        if (res.status !== 403) failures.push(`${label} ${method} → ${res.status} ${toJson(res.body).slice(0, 160)}`);
+        if (WRITE.has(method) && entry.target && (await snapshot(entry.target)) !== before) {
+          failures.push(`${label} ${method} → ressource de l'école A MODIFIÉE`);
+        }
+      }
+    }
+    expect(failures, `${entry.route} :\n${failures.join("\n")}`).toEqual([]);
+  });
+
+  it("la console de la plateforme reste ouverte au SUPER_ADMIN (liste des écoles)", async () => {
+    const root = (await import("@/app/api/root/schools/route")) as RouteModule;
+    // Console root : l'e-mail doit figurer dans ROOT_USER_EMAILS quand la liste est définie
+    const rootEmail = (process.env.ROOT_USER_EMAILS ?? "").split(",")[0]?.trim();
+    const base = operatorSessions[0].session;
+    actAs(rootEmail ? { ...base, user: { ...base.user, email: rootEmail } } : base);
+    const res = await callRoute(root.GET as Handler, { method: "GET", path: "/api/root/schools" });
+    expect(res.status).toBe(200);
   });
 });

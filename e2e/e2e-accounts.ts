@@ -18,6 +18,7 @@ export const E2E_PASSWORD = "E2eTestPass!2026";
 
 export const E2E_USERS = {
     SUPER_ADMIN: "e2e.root@edupilot-e2e.test",
+    NETWORK_ADMIN_1: "e2e.reseau1@edupilot-e2e.test",
     SCHOOL_ADMIN_1: "e2e.admin1@edupilot-e2e.test",
     SCHOOL_ADMIN_2: "e2e.admin2@edupilot-e2e.test",
     DIRECTOR_1: "e2e.directeur1@edupilot-e2e.test",
@@ -25,6 +26,7 @@ export const E2E_USERS = {
     TEACHER_1: "e2e.enseignant1@edupilot-e2e.test",
     STUDENT_1: "e2e.eleve1@edupilot-e2e.test",
     PARENT_1: "e2e.parent1@edupilot-e2e.test",
+    STAFF_1: "e2e.viescolaire1@edupilot-e2e.test",
 } as const;
 
 /** Écoles du seed de démonstration, retrouvées par leur code (prisma/seeds/seed-foundation.ts). */

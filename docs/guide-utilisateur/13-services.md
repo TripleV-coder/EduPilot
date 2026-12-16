@@ -30,12 +30,13 @@ Les journaux de passage sont effacés après la durée fixée par l'école (chap
 - L'**attestation de bonne conduite** exige une inscription et **aucun incident** de la gravité choisie par l'école (paramètres › *Discipline*, par défaut « majeur ») sur l'année scolaire. Sinon, l'application explique le refus et le nombre d'incidents en cause. Le texte de l'attestation dit exactement ce qui a été vérifié.
 
 ## 13.7 Signature électronique ✅ (module à activer)
-Signature des documents et attestations par les personnes habilitées. Chaque signature est horodatée et vérifiable.
-- Se signent aujourd'hui : les **bulletins** et les **certificats** (direction).
-- 🔧 Les **autorisations parentales** et les **contrats du personnel** ne se signent pas encore : aucun écran ne les crée. L'application refuse de sceller une signature sur un document qui n'existe pas.
+Signature des documents et attestations par les personnes habilitées. Chaque signature est horodatée et scellée par une empreinte du document : toute modification ultérieure est détectable.
+- **Bulletins** et **certificats** : signés par la direction.
+- **Autorisations parentales** : le parent signe, depuis l'écran *Agenda & événements*, l'autorisation de participation de son enfant (voir 8.7). L'inscription seule ne vaut pas autorisation. La signature tracée d'un parent n'est visible que de lui et de la direction.
+- **Contrats du personnel** : la direction rédige le contrat en texte libre (*Personnel → Contrats*), puis l'établissement et la personne concernée le signent (voir chapitre 10).
 
 ## 13.8 Anciens élèves ✅ (module à activer)
-*Réseau Alumni* : annuaire et suivi des anciens élèves.
+*Réseau Alumni* : annuaire et suivi des anciens élèves. Une fiche se **modifie** (direction et vie scolaire) ou se **retire** de l'annuaire (direction) : elle est alors archivée, jamais effacée.
 
 ## 13.9 Inscriptions
 *Nouvelle inscription* : dossier de l'élève, responsables légaux, classe. Le **matricule** est unique dans l'établissement. ✅ Le **matricule EducMaster** (identifiant national imprimé sur le bulletin officiel) se saisit sur la fiche de l'élève (*Modifier*) ou par la colonne « Matricule EducMaster » de l'import ; il est unique dans l'établissement et sert à rapprocher les listes avec EducMaster. Un parent peut relier son compte à son enfant avec un **code de liaison** fourni par l'école ; ce lien est vérifié. Le code est valable 14 jours par défaut (réglable dans les paramètres de l'établissement).

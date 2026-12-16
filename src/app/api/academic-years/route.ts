@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { withTenantRls } from "@/lib/db/tenant-rls";
 import { academicYearSchema } from "@/lib/validations/school";
 import { createApiHandler, translateError } from "@/lib/api/api-helpers";
@@ -19,16 +18,6 @@ export const GET = createApiHandler(
     const schoolId = requestedSchoolId || activeSchoolId;
 
     if (!schoolId) {
-      if (session.user.role === "SUPER_ADMIN") {
-        const allYears = await prisma.academicYear.findMany({
-          orderBy: { startDate: "desc" },
-          include: {
-            periods: { orderBy: { sequence: "asc" } },
-            _count: { select: { enrollments: true } },
-          },
-        });
-        return NextResponse.json(allYears);
-      }
       return NextResponse.json(translateError(API_ERRORS.MISSING_PERMISSIONS, t), { status: 400 });
     }
 
@@ -57,12 +46,8 @@ export const GET = createApiHandler(
 
 export const POST = createApiHandler(
   async (request, { session }, t) => {
-    let schoolId = getActiveSchoolId(session);
+    const schoolId = getActiveSchoolId(session);
     const body = await request.json();
-
-    if (session.user.role === "SUPER_ADMIN" && body.schoolId) {
-      schoolId = body.schoolId;
-    }
 
     if (!schoolId) {
       return NextResponse.json(translateError(API_ERRORS.INVALID_DATA, t), { status: 400 });

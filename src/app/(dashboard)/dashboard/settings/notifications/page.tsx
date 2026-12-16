@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PushDeviceCard } from "@/components/settings/push-device-card";
+import { NotificationTopicsCard } from "@/components/settings/notification-topics-card";
 import { AUTHENTICATED_DASHBOARD_ROLES } from "@/lib/rbac/permissions";
 import { fetcher } from "@/lib/fetcher";
 
@@ -51,6 +52,8 @@ function NotificationsSettingsPageContent() {
       />
 
       <PushDeviceCard />
+
+      <NotificationTopicsCard />
 
       <Card className="border-border shadow-sm">
         <CardHeader className="border-b border-border bg-muted/10">

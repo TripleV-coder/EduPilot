@@ -506,7 +506,6 @@ function CyclePills({
                             style={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                opacity: active ? 0.85 : 0.6,
                             }}
                         >
                             ({count})

@@ -251,7 +251,6 @@ function AcademicPeriodsPageContent() {
                                         <SelectContent>
                                             <SelectItem value="TRIMESTER">Trimestre</SelectItem>
                                             <SelectItem value="SEMESTER">Semestre</SelectItem>
-                                            <SelectItem value="HYBRID">Hybride</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -328,7 +327,7 @@ function AcademicPeriodsPageContent() {
                                                     <CalendarRange className="w-4 h-4" /> {weeks} Semaines
                                                 </span>
                                                 <span>Séquence: <strong className="text-foreground">{period.sequence}</strong></span>
-                                                <span>Type: <strong className="text-foreground">{period.type === "TRIMESTER" ? "Trimestre" : period.type === "SEMESTER" ? "Semestre" : "Hybride"}</strong></span>
+                                                <span>Type: <strong className="text-foreground">{period.type === "SEMESTER" ? "Semestre" : "Trimestre"}</strong></span>
                                             </div>
                                         </div>
                                         <div className="flex gap-2">

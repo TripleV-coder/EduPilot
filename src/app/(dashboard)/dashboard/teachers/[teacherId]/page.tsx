@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
 import useSWR, { useSWRConfig } from "swr";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import * as z from "zod";
 import Link from "next/link";
 import {
@@ -27,7 +26,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -37,7 +35,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils/error-message";
@@ -62,11 +59,6 @@ type TeacherDetail = {
   schools?: { id: string; name: string; code: string }[];
 };
 
-type SchoolOption = {
-  id: string;
-  name: string;
-  code: string;
-};
 
 function toDateInputValue(value?: string | Date | null) {
   if (!value) return "";
@@ -86,7 +78,6 @@ function TeacherDetailPageContent() {
   const params = useParams<{ teacherId: string }>();
   const teacherId = params?.teacherId;
   const router = useRouter();
-  const { data: session } = useSession();
   const { mutate } = useSWRConfig();
   const { toast } = useToast();
 
@@ -99,14 +90,6 @@ function TeacherDetailPageContent() {
     fetcher
   );
 
-  const { data: schoolsResponse } = useSWR<SchoolOption[] | { data: SchoolOption[]; pagination?: unknown }>(
-    session?.user?.role === "SUPER_ADMIN" ? "/api/schools?limit=100" : null,
-    fetcher
-  );
-
-  const schoolOptions: SchoolOption[] = Array.isArray(schoolsResponse)
-    ? schoolsResponse
-    : schoolsResponse?.data || [];
 
   // hireDate (coerce) rend le type d'entrée ≠ type de sortie : trois
   // génériques au lieu d'un cast.
@@ -126,8 +109,6 @@ function TeacherDetailPageContent() {
     },
   });
 
-  const watchedPrimarySchoolId = useWatch({ control: form.control, name: "primarySchoolId" });
-  const watchedAdditionalSchoolIds = useWatch({ control: form.control, name: "additionalSchoolIds" }) || [];
 
   useEffect(() => {
     if (!teacher) return;
@@ -149,39 +130,6 @@ function TeacherDetailPageContent() {
     });
   }, [teacher, form]);
 
-  const selectedSchoolIds = useMemo(() => {
-    return Array.from(new Set([watchedPrimarySchoolId, ...watchedAdditionalSchoolIds].filter(Boolean))) as string[];
-  }, [watchedAdditionalSchoolIds, watchedPrimarySchoolId]);
-
-  const toggleSchool = (schoolId: string, checked: boolean) => {
-    const primarySchoolId = form.getValues("primarySchoolId");
-    const additionalSchoolIds = form.getValues("additionalSchoolIds") || [];
-
-    if (checked) {
-      if (!primarySchoolId) {
-        form.setValue("primarySchoolId", schoolId, { shouldDirty: true });
-        return;
-      }
-
-      if (schoolId !== primarySchoolId && !additionalSchoolIds.includes(schoolId)) {
-        form.setValue("additionalSchoolIds", [...additionalSchoolIds, schoolId], { shouldDirty: true });
-      }
-      return;
-    }
-
-    if (primarySchoolId === schoolId) {
-      const [nextPrimary, ...rest] = additionalSchoolIds;
-      form.setValue("primarySchoolId", nextPrimary, { shouldDirty: true });
-      form.setValue("additionalSchoolIds", rest, { shouldDirty: true });
-      return;
-    }
-
-    form.setValue(
-      "additionalSchoolIds",
-      additionalSchoolIds.filter((id) => id !== schoolId),
-      { shouldDirty: true }
-    );
-  };
 
   const onSubmit = async (values: TeacherFormValues) => {
     if (!teacherId) return;
@@ -199,10 +147,6 @@ function TeacherDetailPageContent() {
         isActive: values.isActive,
       };
 
-      if (session?.user?.role === "SUPER_ADMIN") {
-        payload.primarySchoolId = values.primarySchoolId;
-        payload.additionalSchoolIds = values.additionalSchoolIds || [];
-      }
 
       const response = await fetch(`/api/teachers/${teacherId}`, {
         method: "PATCH",
@@ -421,74 +365,7 @@ function TeacherDetailPageContent() {
                         />
                       </div>
 
-                      {session?.user?.role === "SUPER_ADMIN" ? (
-                        <div className="space-y-4 rounded-lg border p-4">
-                          <div>
-                            <h2 className="text-sm font-semibold">Affectations établissements</h2>
-                            <p className="text-sm text-muted-foreground">
-                              Choisissez les établissements accessibles par cet enseignant et définissez l’école principale.
-                            </p>
-                          </div>
-
-                          <div className="grid gap-3 md:grid-cols-2">
-                            {schoolOptions.map((school) => {
-                              const checked = selectedSchoolIds.includes(school.id);
-                              return (
-                                <label
-                                  key={school.id}
-                                  className="flex items-start gap-3 rounded-md border p-3 cursor-pointer"
-                                >
-                                  <Checkbox
-                                    checked={checked}
-                                    onCheckedChange={(value) => toggleSchool(school.id, value === true)}
-                                  />
-                                  <div className="space-y-1">
-                                    <div className="text-sm font-medium">{school.name}</div>
-                                    <div className="text-xs text-muted-foreground">{school.code}</div>
-                                  </div>
-                                </label>
-                              );
-                            })}
-                          </div>
-
-                          <FormField
-                            control={form.control}
-                            name="primarySchoolId"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Établissement principal</FormLabel>
-                                <Select
-                                  value={field.value}
-                                  onValueChange={(value) => {
-                                    const others = selectedSchoolIds.filter((id) => id !== value);
-                                    field.onChange(value);
-                                    form.setValue("additionalSchoolIds", others, { shouldDirty: true });
-                                  }}
-                                  disabled={selectedSchoolIds.length === 0}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Choisir l’établissement principal" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {selectedSchoolIds.map((schoolId) => {
-                                      const school = schoolOptions.find((option) => option.id === schoolId);
-                                      if (!school) return null;
-                                      return (
-                                        <SelectItem key={school.id} value={school.id}>
-                                          {school.name}
-                                        </SelectItem>
-                                      );
-                                    })}
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-                      ) : null}
+                      
 
                       <div className="flex items-center justify-between">
                         <div className="flex gap-3">

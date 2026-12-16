@@ -90,7 +90,8 @@ export function SchoolProvider({
     const [isSwitchingSchool, setIsSwitchingSchool] = useState(false);
     const previousSchoolIdRef = useRef<string | null | undefined>(undefined);
 
-    const isGlobalMode = session?.user?.role === "SUPER_ADMIN" && !session.user.schoolId;
+    // Opérateur de la plateforme : jamais d'école (SEC-04 tranche B)
+    const isGlobalMode = session?.user?.role === "SUPER_ADMIN";
 
     // L'école active fait partie de la clé : après un changement d'école, le
     // contexte (nom, modules, années) est rechargé au lieu de rester en cache.
@@ -100,7 +101,7 @@ export function SchoolProvider({
         session?.user?.mustChangePassword === true ||
         (session?.user?.isTwoFactorEnabled === true && session.user.isTwoFactorAuthenticated !== true);
     const { data: schoolContextData, error: contextError } = useSWR<SchoolContextData>(
-        session?.user && !sessionConfined ? `/api/schools/context?schoolId=${session.user.schoolId ?? ""}` : null,
+        session?.user && !sessionConfined && !isGlobalMode ? `/api/schools/context?schoolId=${session.user.schoolId ?? ""}` : null,
         fetcher,
         {
             revalidateOnFocus: false,
@@ -139,13 +140,9 @@ export function SchoolProvider({
         }
     }, [session?.user?.schoolId]);
 
-    // Années : la vue réseau du super-admin lit toutes les années ; les autres
-    // rôles lisent celles de leur école dans le contexte (les routes
-    // d'administration leur répondaient 403 : aucune année, aucune période).
-    const { error: yearsError } = useSWR<AcademicYear[]>(
-        isGlobalMode ? `/api/academic-years` : null,
-        fetcher
-    );
+    // Les années viennent du contexte de l'école active (lisible par tous les
+    // rôles). L'opérateur de la plateforme n'en charge aucune : SEC-04 tranche B
+    // lui refuse les données d'une école, et sa console n'en a pas besoin.
     // Uniquement les années de l'école ACTIVE (audit R-CA-05) : pendant un
     // changement d'école, les données encore en cache sont celles de l'école
     // précédente ; les lire réimposait son année courante à la nouvelle école.
@@ -208,7 +205,8 @@ export function SchoolProvider({
 
     const setActiveSchoolId = async (id: string | null) => {
         if (!session?.user) return;
-        if (session.user.role !== "SUPER_ADMIN" && !id) return;
+        // Opérateur de la plateforme : pas de changement d'école (SEC-04 tranche B)
+        if (session.user.role === "SUPER_ADMIN" || !id) return;
         if ((session.user.schoolId || null) === id) return;
 
         setIsSwitchingSchool(true);
@@ -243,7 +241,7 @@ export function SchoolProvider({
         enabledModules: schoolContextData?.enabledModules ?? [],
         isLoading: status === "loading",
         isSwitchingSchool,
-        error: contextError || yearsError || periodsError,
+        error: contextError || periodsError,
         isOffline,
     };
 

@@ -2,6 +2,7 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 import prisma from "@/lib/prisma";
 import { computeStudentFeeDues } from "@/lib/finance/expected-fees";
 import { PAYMENT_METHOD_LABELS } from "@/lib/types/finance";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 /** Paiements qui soldent réellement une dette (même règle que le tableau de bord finance). */
 const SETTLED_STATUSES = ["VERIFIED", "RECONCILED"] as const;
@@ -27,7 +28,7 @@ export const GET = createApiHandler(
                     include: {
                         student: {
                             include: {
-                                user: true,
+                                user: { omit: USER_SECRETS_OMIT },
                                 paymentPlans: {
                                     include: {
                                         fee: true,

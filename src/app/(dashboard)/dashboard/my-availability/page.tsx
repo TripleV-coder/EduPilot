@@ -11,9 +11,19 @@ import { AvailabilityGrid } from "@/components/teachers/availability-grid";
  * « Mes disponibilités » (enseignant) : une seule grille pour toutes ses
  * écoles, sans nommer d'école. Chaque école la consulte pour son emploi du temps.
  */
-export default function MyAvailabilityPage() {
+function AvailabilityContent() {
     const { data, error, isLoading, mutate } = useSWR<{ teacherId: string }>("/api/me/schools", fetcher);
 
+    return isLoading ? (
+        <PageLoading label="Chargement…" />
+    ) : error || !data?.teacherId ? (
+        <PageError message="Votre profil enseignant est introuvable." onRetry={() => void mutate()} />
+    ) : (
+        <AvailabilityGrid teacherId={data.teacherId} />
+    );
+}
+
+export default function MyAvailabilityPage() {
     return (
         <PageGuard roles={["TEACHER"]}>
             <PageShell className="max-w-5xl">
@@ -22,13 +32,7 @@ export default function MyAvailabilityPage() {
                     description="Indiquez une fois vos jours et heures disponibles. Toutes vos écoles les voient pour construire leur emploi du temps ; aucune ne voit les autres."
                     breadcrumbs={[{ label: "Tableau de bord", href: "/dashboard" }, { label: "Mes disponibilités" }]}
                 />
-                {isLoading ? (
-                    <PageLoading label="Chargement…" />
-                ) : error || !data?.teacherId ? (
-                    <PageError message="Votre profil enseignant est introuvable." onRetry={() => void mutate()} />
-                ) : (
-                    <AvailabilityGrid teacherId={data.teacherId} />
-                )}
+                <AvailabilityContent />
             </PageShell>
         </PageGuard>
     );

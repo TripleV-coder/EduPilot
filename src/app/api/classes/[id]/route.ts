@@ -32,7 +32,7 @@ export const GET = createApiHandler(
         const classData = await prisma.class.findFirst({
             where: {
                 id: classId as string,
-                ...(session.user.role === "SUPER_ADMIN" ? {} : { schoolId }),
+                ...({ schoolId }),
             },
             include: {
                 classLevel: true,
@@ -111,7 +111,7 @@ export const GET = createApiHandler(
         }
 
         // Security check
-        if (session.user.role !== "SUPER_ADMIN" && classData.schoolId !== schoolId) {
+        if (classData.schoolId !== schoolId) {
             return NextResponse.json(translateError(API_ERRORS.FORBIDDEN, t), { status: 403 });
         }
 

@@ -20,7 +20,7 @@ export const POST = createApiHandler(
         const session = context.session;
 
         const body = await request.json();
-        const { data, schoolId: bodySchoolId } = body;
+        const { data } = body;
 
         if (!Array.isArray(data)) {
             return NextResponse.json({ error: "Format de données invalide" }, { status: 400 });
@@ -34,10 +34,6 @@ export const POST = createApiHandler(
         }
 
         let schoolId = getActiveSchoolId(session) || null;
-        if (session.user.role === "SUPER_ADMIN") {
-            const { searchParams } = new URL(request.url);
-            schoolId = bodySchoolId || searchParams.get("schoolId") || null;
-        }
 
         if (!schoolId) {
             const userFull = await prisma.user.findUnique({ where: { id: session.user.id } });

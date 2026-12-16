@@ -1,3 +1,30 @@
+# EduPilot — Reprise du 2026-12-07 au 2026-12-15 (phases 00 à 10)
+
+Branche `feat/parcours-ux-mobile` ; PR #46 fusionnée le 2026-12-13 ; les commits suivants ne sont **pas poussés**.
+Preuves phase par phase : `docs/reprise/etat/phase-NN.json` ; synthèse : `docs/reprise/RAPPORT_FINAL.md`.
+
+## Fonctions
+- Abonnement des écoles géré dans la console (activer, prolonger l'essai, suspendre) ; échéancier depuis la fiche élève ; cours ouverts à la classe dès leur publication ; bourses modifiables ; vacances gérées par l'école ; menus Enseignants, Classes, Imports.
+- Bulletin sur le modèle de l'école : aucun texte ni aucune image du modèle n'est gardé sans l'accord de l'école.
+- L'opérateur de la plateforme (SUPER_ADMIN) n'ouvre plus les données d'aucune école (SEC-04 tranche B).
+- Orientation post-BAC, historique des réclamations, notifications par thème et par canal, archivage des événements et anciens élèves, modules de cours, import d'emploi du temps, liste des factures e-MECeF, autorisations parentales et contrats du personnel signés.
+- Primaire et secondaire étanches, y compris entre un site principal et ses annexes.
+- Environnement de démonstration jetable, contrôle des écrans et sept films de démonstration.
+
+## Correctifs de la revue finale (2026-12-15)
+- Historique des notes : pagination sur (date, id), plus aucune ligne sautée.
+- Contrats : tout le personnel proposé (filtre serveur, toutes les pages) ; « Signé » exige la personne concernée ; RLS forcée sur `staff_contracts`.
+- Opérateur : ses propres notifications et demandes RGPD ; accueil de la console sur les routes de la console.
+- Signature tracée d'un parent visible seulement de lui et de la direction.
+- Événements : vider la description ou le lieu les efface.
+- Orientation : dossiers de nouveau enregistrables depuis l'écran ; Terminale à part ; analyse groupée réservée à la direction (elle était ouverte à tous les rôles) ; élève, année et niveau de l'école active exigés.
+- Campagnes vocales : le texte diffusé dans la langue choisie est conservé.
+- Bulletin : effacer une image ne retire plus une image gardée qui partage ses ressources.
+- Sécurité : aucune réponse d'API n'emporte l'empreinte du mot de passe ni les secrets 2FA ; le programme ne s'écrit que dans l'école active.
+- Outillage : scripts compilés en ES2020 (contrôle de types rouge sur une machine neuve).
+
+---
+
 # EduPilot — Modifications effectivement apportées (mission du 2026-11-24)
 
 Branche `feat/parcours-ux-mobile`, **non commité** à la date de rédaction.

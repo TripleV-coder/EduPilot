@@ -239,12 +239,9 @@ export default function SettingsPage() {
     const { data: session } = useSession();
     const [search, setSearch] = useState("");
 
-    const isGlobalSuperAdmin =
-        session?.user?.role === "SUPER_ADMIN" && !session?.user?.schoolId;
     // NETWORK_ADMIN hérite de la vue Admin de SCHOOL_ADMIN via roleSatisfies.
     const isAdmin =
-        roleSatisfies(session?.user?.role, ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"]) &&
-        !isGlobalSuperAdmin;
+        roleSatisfies(session?.user?.role, ["SCHOOL_ADMIN", "DIRECTOR"]);
 
     const personalFiltered = useMemo(() => filterByQuery(PERSONAL_SETTINGS, search), [search]);
     const adminFiltered = useMemo(() => filterByQuery(ADMIN_SETTINGS, search), [search]);

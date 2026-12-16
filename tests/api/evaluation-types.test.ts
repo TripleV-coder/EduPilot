@@ -53,10 +53,11 @@ describe("GET /api/evaluation-types", () => {
     expect(res.status).toBe(401);
   });
 
-  it("retourne 400 pour un SUPER_ADMIN sans schoolId", async () => {
+  it("refuse le SUPER_ADMIN (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET_LIST(makeRequest(typeRoute));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("refuse un schoolId hors périmètre (403)", async () => {
@@ -79,15 +80,6 @@ describe("GET /api/evaluation-types", () => {
     });
   });
 
-  it("liste les types pour un SUPER_ADMIN avec schoolId fourni", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
-    vi.mocked(prisma.evaluationType.findMany).mockResolvedValue([typeFixture()] as never);
-
-    const res = await GET_LIST(makeRequest(`${typeRoute}?schoolId=${FIXTURES.schoolA}`));
-    expect(res.status).toBe(200);
-    const args = vi.mocked(prisma.evaluationType.findMany).mock.calls[0][0];
-    expect(args.where.schoolId).toBe(FIXTURES.schoolA);
-  });
 });
 
 describe("POST /api/evaluation-types", () => {
@@ -107,13 +99,13 @@ describe("POST /api/evaluation-types", () => {
     expect(res.status).toBe(403);
   });
 
-  it("retourne 400 pour un SUPER_ADMIN sans école", async () => {
+  it("refuse la création au SUPER_ADMIN (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST_CREATE(
       makeRequest(typeRoute, { method: "POST", body: { name: "Devoir", code: "DEV" } })
     );
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBeDefined();
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("rejette un code déjà existant (400)", async () => {
@@ -150,21 +142,6 @@ describe("POST /api/evaluation-types", () => {
     });
   });
 
-  it("utilise le schoolId du body pour un SUPER_ADMIN", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
-    vi.mocked(prisma.evaluationType.findFirst).mockResolvedValue(null);
-    vi.mocked(prisma.evaluationType.create).mockResolvedValue(typeFixture() as never);
-
-    const res = await POST_CREATE(
-      makeRequest(typeRoute, {
-        method: "POST",
-        body: { name: "Devoir", code: "DEV", schoolId: FIXTURES.schoolB },
-      })
-    );
-    expect(res.status).toBe(201);
-    const createArgs = vi.mocked(prisma.evaluationType.create).mock.calls[0][0];
-    expect(createArgs.data.schoolId).toBe(FIXTURES.schoolB);
-  });
 
   // Audit M3 : exigeait 500 — l'erreur de validation remontait en erreur
   // serveur. createApiHandler la convertit désormais en 400 détaillé.

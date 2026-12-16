@@ -38,13 +38,12 @@ export function SuperAdminOnboarding({ user }: { user: string }) {
     useEffect(() => {
         const load = async () => {
             try {
-                const res = await fetch("/api/schools");
+                // Console de la plateforme : /api/schools est une API d'école, refusée à l'opérateur.
+                const res = await fetch("/api/root/schools");
                 if (res.ok) {
                     const d = await res.json();
-                    const list: SchoolRow[] = Array.isArray(d)
-                        ? d
-                        : d.data || d.schools || [];
-                    setSchools(list);
+                    const rows: Array<SchoolRow & { stats?: { students?: number } }> = Array.isArray(d) ? d : d.data || [];
+                    setSchools(rows.map((r) => ({ ...r, studentCount: r.studentCount ?? r.stats?.students ?? null })));
                 }
             } catch {
                 /* keep empty */

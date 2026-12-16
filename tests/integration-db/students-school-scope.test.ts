@@ -20,8 +20,10 @@ import { GET as rootSummary } from "@/app/api/root/analytics/summary/route";
  * filtrait aucune école pour le super-admin : avec une école sélectionnée ou
  * un ?schoolId=, il recevait les élèves de TOUS les établissements, paginés
  * ensemble. Les autres rôles voyaient leur ?schoolId= ignoré au profit de
- * l'école active. Désormais même règle que les finances (S6) : école choisie,
- * vérifiée, jamais substituée ; la console racine reste la vue globale.
+ * l'école active. Depuis SEC-04 tranche B (2026-12-13), le super-administrateur
+ * n'ouvre plus aucun élève, avec ou sans école « choisie » : refus 403, aucune
+ * donnée, refus journalisé. Seule la console racine garde une vue globale sans
+ * liste nominative.
  */
 let A: TenantGraph;
 let B: TenantGraph;
@@ -73,62 +75,34 @@ beforeAll(async () => {
     })).id;
 });
 
-describe("Liste des élèves — super-admin", () => {
-    it("école A sélectionnée : toutes les pages ne contiennent que des élèves de A", async () => {
-        actAs(root(A.schoolId));
-        const rows = await allPages("");
-        expect(rows.length).toBeGreaterThanOrEqual(4);
-        expect(rows.map((r) => r.id)).toContain(A.ids.student);
-        expect(new Set(rows.map((r) => r.user.schoolId))).toEqual(new Set([A.schoolId]));
-    });
-
-    it("recherche du matricule d'un élève de B depuis A : aucun résultat", async () => {
-        actAs(root(A.schoolId));
-        const res = await callRoute(listStudents, { path: `/api/students?search=${encodeURIComponent(matriculeB)}` });
-        expect(res.status).toBe(200);
-        expect((res.body as Page).data).toEqual([]);
-        // Le même filtre trouve bien l'élève de A (la recherche fonctionne)
-        const own = await callRoute(listStudents, { path: `/api/students?search=${encodeURIComponent(matriculeA)}` });
-        expect((own.body as Page).data.map((r) => r.id)).toEqual([A.ids.student]);
-    });
-
-    it("école B demandée alors que A est sélectionnée : 403 SCHOOL_MISMATCH, aucune donnée", async () => {
-        actAs(root(A.schoolId));
-        const res = await callRoute(listStudents, { path: `/api/students?schoolId=${B.schoolId}` });
-        expect(res.status).toBe(403);
-        expect(res.body).toMatchObject({ code: "SCHOOL_MISMATCH" });
-        expect(text(res.body)).not.toContain(B.ids.student);
-    });
-
-    it("aucune école sélectionnée : 400 SCHOOL_REQUIRED (plus de liste de toutes les écoles)", async () => {
-        actAs(root(null));
-        const res = await callRoute(listStudents, { path: "/api/students" });
-        expect(res.status).toBe(400);
-        expect(res.body).toMatchObject({ code: "SCHOOL_REQUIRED" });
-        expect(text(res.body)).not.toContain(A.ids.student);
-    });
-
-    it("identifiant d'école inexistant ou malformé : 404", async () => {
-        actAs(root(null));
-        for (const id of ["cl0000000000000000000000", "x' OR 1=1 --"]) {
-            const res = await callRoute(listStudents, { path: `/api/students?schoolId=${encodeURIComponent(id)}` });
-            expect(res.status, id).toBe(404);
+describe("Élèves — le super-admin est refusé (SEC-04 tranche B)", () => {
+    it("liste, recherche, ?schoolId : 403 sans aucune donnée, avec ou sans école dans la session", async () => {
+        for (const active of [null, A.schoolId]) {
+            actAs(root(active));
+            for (const query of ["", `schoolId=${A.schoolId}`, `schoolId=${B.schoolId}`, `search=${matriculeB}`]) {
+                const res = await callRoute(listStudents, { path: `/api/students?${query}` });
+                expect(res.status, query).toBe(403);
+                expect(text(res.body)).not.toContain(matriculeA);
+                expect(text(res.body)).not.toContain(matriculeB);
+            }
         }
     });
 
-    it("sans école active, une école désignée explicitement : ses élèves seulement", async () => {
-        actAs(root(null));
-        const rows = await allPages(`schoolId=${B.schoolId}`);
-        expect(rows.map((r) => r.id)).toContain(B.ids.student);
-        expect(new Set(rows.map((r) => r.user.schoolId))).toEqual(new Set([B.schoolId]));
-    });
-
-    it("accès journalisés (opération, résultat) sans donnée d'élève", async () => {
-        const rows = await prisma.auditLog.findMany({ where: { userId: rootId, action: "SCHOOL_SCOPE_ACCESS", entity: "STUDENTS" } });
-        const values = rows.map((r) => r.newValues as Record<string, unknown>);
-        expect(values.some((v) => v.operation === "students:list" && v.outcome === "GRANTED")).toBe(true);
-        expect(values.some((v) => v.outcome === "DENIED" && v.reason === "SCHOOL_MISMATCH")).toBe(true);
-        expect(text(values)).not.toContain(matriculeA);
+    it("fiche, modification, suppression : 403, rien d'écrit", async () => {
+        const before = await prisma.user.findFirstOrThrow({ where: { studentProfile: { id: A.ids.student } } });
+        for (const active of [null, A.schoolId]) {
+            actAs(root(active));
+            const read = await callRoute(getStudent, { path: `/api/students/${A.ids.student}`, params: { id: A.ids.student } });
+            expect(read.status).toBe(403);
+            expect(text(read.body)).not.toContain(matriculeA);
+            const patched = await callRoute(patchStudent, { method: "PATCH", path: `/api/students/${A.ids.student}`, params: { id: A.ids.student }, body: { firstName: "Intrus" } });
+            expect(patched.status).toBe(403);
+            const deleted = await callRoute(deleteStudent, { method: "DELETE", path: `/api/students/${A.ids.student}`, params: { id: A.ids.student } });
+            expect(deleted.status).toBe(403);
+        }
+        const after = await prisma.user.findFirstOrThrow({ where: { studentProfile: { id: A.ids.student } } });
+        expect(after.firstName).toBe(before.firstName);
+        expect(after.isActive).toBe(true);
     });
 });
 
@@ -141,53 +115,9 @@ describe("Vue explicitement globale (console racine)", () => {
         expect(text(res.body)).not.toContain(matriculeB);
     });
 
-    it("fiche d'un élève sans école sélectionnée : 400, aucune donnée (la console ne contourne pas la sélection)", async () => {
-        actAs(root(null));
-        const res = await callRoute(getStudent, { path: `/api/students/${B.ids.student}`, params: { id: B.ids.student } });
-        expect(res.status).toBe(400);
-        expect(res.body).toMatchObject({ code: "SCHOOL_REQUIRED" });
-        expect(text(res.body)).not.toContain(matriculeB);
-        expect(text(res.body)).not.toContain(B.ids.student);
-    });
 
-    it("identifiant inexistant : sans école, même 400 (aucun indice d'existence) ; avec école, 404", async () => {
-        const missing = "cl0000000000000000000000";
-        actAs(root(null));
-        const unselected = await callRoute(getStudent, { path: `/api/students/${missing}`, params: { id: missing } });
-        const existingUnselected = await callRoute(getStudent, { path: `/api/students/${B.ids.student}`, params: { id: B.ids.student } });
-        expect(unselected.status).toBe(400);
-        expect(unselected.body).toEqual(existingUnselected.body);
-        actAs(root(A.schoolId));
-        expect((await callRoute(getStudent, { path: `/api/students/${missing}`, params: { id: missing } })).status).toBe(404);
-    });
 });
 
-describe("Fiche individuelle — super-admin dans une école", () => {
-    it("école A sélectionnée : fiche de A lisible, fiche de B refusée sans fuite", async () => {
-        actAs(root(A.schoolId));
-        const own = await callRoute(getStudent, { path: `/api/students/${A.ids.student}`, params: { id: A.ids.student } });
-        expect(own.status).toBe(200);
-        expect(text(own.body)).toContain(matriculeA);
-        const other = await callRoute(getStudent, { path: `/api/students/${B.ids.student}`, params: { id: B.ids.student } });
-        expect(other.status).toBe(403);
-        expect(text(other.body)).not.toContain(matriculeB);
-    });
-
-    it("modification et suppression d'un élève de B depuis A, ou sans école : refusées, rien d'écrit", async () => {
-        const before = await prisma.user.findFirstOrThrow({ where: { studentProfile: { id: B.ids.student } } });
-        actAs(root(A.schoolId));
-        const patched = await callRoute(patchStudent, { method: "PATCH", path: `/api/students/${B.ids.student}`, params: { id: B.ids.student }, body: { firstName: "Intrus" } });
-        expect(patched.status).toBe(403);
-        const deleted = await callRoute(deleteStudent, { method: "DELETE", path: `/api/students/${B.ids.student}`, params: { id: B.ids.student } });
-        expect(deleted.status).toBe(403);
-        actAs(root(null));
-        const unselected = await callRoute(patchStudent, { method: "PATCH", path: `/api/students/${B.ids.student}`, params: { id: B.ids.student }, body: { firstName: "Intrus" } });
-        expect(unselected.status).toBe(400);
-        const after = await prisma.user.findFirstOrThrow({ where: { studentProfile: { id: B.ids.student } } });
-        expect(after.firstName).toBe(before.firstName);
-        expect(after.isActive).toBe(true);
-    });
-});
 
 describe("Autres rôles", () => {
     it("administrateur de A : fiche de son élève lisible, fiche d'un élève de B refusée sans fuite (inchangé)", async () => {

@@ -7,7 +7,10 @@ import { makeRequest, makeSession, FIXTURES, cuid } from "./test-helpers";
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   default: {
-    studentOrientation: { findMany: vi.fn(), create: vi.fn() },
+    studentOrientation: { findMany: vi.fn(), create: vi.fn(), findUnique: vi.fn() },
+    studentProfile: { findFirst: vi.fn() },
+    academicYear: { findFirst: vi.fn() },
+    classLevel: { findFirst: vi.fn() },
     auditLog: { create: vi.fn() },
   },
 }));
@@ -70,13 +73,11 @@ describe("GET /api/orientation", () => {
     );
   });
 
-  it("should not apply school scope for SUPER_ADMIN", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
-    vi.mocked(prisma.studentOrientation.findMany).mockResolvedValue([]);
-    await GET(makeRequest("http://localhost/api/orientation"), { session: makeSession("SUPER_ADMIN") });
-    expect(prisma.studentOrientation.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: {} })
-    );
+  it("refuses the platform operator (SUPER_ADMIN): no orientation read", async () => {
+      vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+      const res = await GET(makeRequest("http://localhost/api/orientation"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
+      expect(res.status).toBe(403);
+      expect(prisma.studentOrientation.findMany).not.toHaveBeenCalled();
   });
 
   it("should return 500 on prisma error", async () => {
@@ -115,8 +116,44 @@ describe("POST /api/orientation", () => {
     expect(body.details).toBeDefined();
   });
 
+  /** Élève, année et niveau de l'école active ; aucun dossier existant. */
+  function ownedBySchool() {
+    vi.mocked(prisma.studentProfile.findFirst).mockResolvedValue({ id: FIXTURES.studentA } as never);
+    vi.mocked(prisma.academicYear.findFirst).mockResolvedValue({ id: "ay1" } as never);
+    vi.mocked(prisma.classLevel.findFirst).mockResolvedValue({ id: "l1" } as never);
+    vi.mocked(prisma.studentOrientation.findUnique).mockResolvedValue(null as never);
+  }
+
+  it("refuse un élève, une année ou un niveau d'une autre école (404, rien de créé)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    ownedBySchool();
+    vi.mocked(prisma.studentProfile.findFirst).mockResolvedValue(null as never);
+    const res = await POST(makeRequest("http://localhost/api/orientation", {
+      method: "POST",
+      body: { studentId: FIXTURES.studentA, academicYearId: "ay1", classLevelId: "l1" },
+    }), { session: makeSession("DIRECTOR") });
+    expect(res.status).toBe(404);
+    expect(vi.mocked(prisma.studentProfile.findFirst).mock.calls[0][0]?.where).toMatchObject({ schoolId: FIXTURES.schoolA });
+    expect(prisma.studentOrientation.create).not.toHaveBeenCalled();
+  });
+
+  it("reprend un dossier encore vide au lieu d'échouer ; refuse un doublon déjà rempli (409)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    ownedBySchool();
+    const body = { studentId: FIXTURES.studentA, academicYearId: "ay1", classLevelId: "l1" };
+    vi.mocked(prisma.studentOrientation.findUnique).mockResolvedValueOnce({ id: "o-vide", status: "PENDING", _count: { recommendations: 0 } } as never);
+    const reused = await POST(makeRequest("http://localhost/api/orientation", { method: "POST", body }), { session: makeSession("DIRECTOR") });
+    expect(reused.status).toBe(200);
+    expect((await reused.json()).id).toBe("o-vide");
+    vi.mocked(prisma.studentOrientation.findUnique).mockResolvedValueOnce({ id: "o-plein", status: "RECOMMENDED", _count: { recommendations: 1 } } as never);
+    const dup = await POST(makeRequest("http://localhost/api/orientation", { method: "POST", body }), { session: makeSession("DIRECTOR") });
+    expect(dup.status).toBe(409);
+    expect(prisma.studentOrientation.create).not.toHaveBeenCalled();
+  });
+
   it("should create an orientation with PENDING status and audit log", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
+    ownedBySchool();
     vi.mocked(prisma.studentOrientation.create).mockResolvedValue(makeOrientation({ id: cuid("o1") }));
     vi.mocked(prisma.auditLog.create).mockResolvedValue({ id: "al1" } as never);
     const res = await POST(makeRequest("http://localhost/api/orientation", {
@@ -145,6 +182,7 @@ describe("POST /api/orientation", () => {
   it("should return 500 on prisma error", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR"));
     vi.mocked(prisma.studentOrientation.create).mockRejectedValue(new Error("db down"));
+    ownedBySchool();
     const res = await POST(makeRequest("http://localhost/api/orientation", {
       method: "POST",
       body: { studentId: FIXTURES.studentA, academicYearId: "ay1", classLevelId: "l1" },

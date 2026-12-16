@@ -23,7 +23,7 @@ interface Box { x: number; y: number; w: number; h: number }
 interface Column { id: string; kind: string; label: string; x0: number; x1: number; confidence: number; confirmed: boolean; note?: string }
 interface Field { id: string; kind: string; label: string; box: Box; confidence: number; confirmed: boolean; note?: string }
 interface Row { id: string; y0: number; y1: number; printedLabel: string | null; subjectId: string | null; subjectConfidence: number }
-interface ReviewText { id: string; text: string; box: Box; suggested: "keep" | "erase"; choice: "keep" | "erase"; reason: string }
+interface ReviewText { id: string; kind?: "text" | "image"; text: string; box: Box; suggested: "keep" | "erase"; choice: "keep" | "erase"; reason: string }
 interface Layout { page: { width: number; height: number }; header: { y0: number; y1: number } | null; columns: Column[]; rows: Row[]; fields: Field[]; warnings: string[]; textReview?: { items: ReviewText[]; validated?: { at: string } } }
 interface Scope { cycles: Cycle[]; classLevelIds: string[]; series: string[]; allowBothSecondary: boolean }
 interface Control { id: string; label: string; state: "ok" | "warn" | "error"; detail: string }
@@ -290,28 +290,43 @@ function CoverageCard({ lines, onOpen }: { lines: CoverageLine[]; onOpen: (id: s
 
 type Drag = { id: string; mode: "move" | "resize"; startX: number; startY: number; box: Box } | null;
 
-/** Étape « Textes du bulletin d'exemple » : pour chaque texte hors des cases, garder ou effacer. Obligatoire avant toute preuve. */
-function TextsStep({ items, validated, busy, onValidate }: { items: ReviewText[]; validated: boolean; busy: boolean; onValidate: (choices: Array<{ id: string; choice: "keep" | "erase" }>) => void }) {
+/** Vignette d'une image du modèle : la zone découpée dans l'aperçu de la page (rien n'est recalculé). */
+function ImageThumb({ pageUrl, page, box }: { pageUrl: string; page: { width: number; height: number }; box: Box }) {
+    const size = 72;
+    const scale = Math.min(size / Math.max(box.w, 1), size / Math.max(box.h, 1));
+    return (
+        <div aria-hidden style={{ width: size, height: size, flex: "none", overflow: "hidden", position: "relative", border: "1px solid var(--eduflow-border-subtle)", borderRadius: 6, background: "#fff" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={pageUrl} alt="" draggable={false} style={{ position: "absolute", width: page.width * scale, height: page.height * scale, maxWidth: "none", left: (size - box.w * scale) / 2 - box.x * scale, top: (size - box.h * scale) / 2 - box.y * scale }} />
+        </div>
+    );
+}
+
+/** Étape « Textes et images du modèle » : pour chaque texte hors des cases et chaque image, garder ou effacer. Obligatoire avant toute preuve. */
+function TextsStep({ items, validated, busy, pageUrl, page, onValidate }: { items: ReviewText[]; validated: boolean; busy: boolean; pageUrl: string; page: { width: number; height: number }; onValidate: (choices: Array<{ id: string; choice: "keep" | "erase" }>) => void }) {
     const [choices, setChoices] = useState<Record<string, "keep" | "erase">>(() => Object.fromEntries(items.map((i) => [i.id, i.choice])));
     useEffect(() => setChoices(Object.fromEntries(items.map((i) => [i.id, i.choice]))), [items]);
     return (
         <div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Textes du bulletin d&apos;exemple {validated ? "· validés" : "· à valider"}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Textes et images du modèle {validated ? "· validés" : "· à valider"}</div>
             <p style={{ fontSize: 12, color: "var(--eduflow-text-secondary)", margin: "0 0 8px" }}>
-                Votre bulletin d&apos;exemple contient ces textes en dehors des cases de notes. Ce qui est effacé disparaît de tous les bulletins ; ce qui est gardé s&apos;imprime sur tous les bulletins. Les textes qui contiennent un chiffre, une date, le nom de l&apos;élève ou qui suivent un intitulé hors bulletin (naissance, parent, téléphone, mention, absences…) sont pré-cochés « effacer ».
+                Rien n&apos;est gardé sans votre accord. Voici les textes en dehors des cases de notes et toutes les images de votre bulletin (logo, photo, tampon, signature). Ce qui est effacé disparaît de tous les bulletins ; ce qui est gardé s&apos;imprime sur tous les bulletins. Ce qui ressemble à une information d&apos;élève (chiffre, date, nom, photo d&apos;identité…) est pré-coché « effacer ».
             </p>
             <ul className="flex flex-col gap-2">
                 {items.map((item) => (
-                    <li key={item.id} className="rounded-lg p-2" style={{ border: "1px solid var(--eduflow-border-subtle)", fontSize: 13 }}>
-                        <div style={{ fontWeight: 600 }}>« {item.text} »</div>
-                        <div style={{ fontSize: 12, color: "var(--eduflow-text-tertiary)", margin: "2px 0 4px" }}>{item.reason}</div>
-                        <div className="flex gap-4" role="radiogroup" aria-label={`Que faire du texte ${item.text}`}>
-                            {(["keep", "erase"] as const).map((choice) => (
-                                <label key={choice} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                                    <input type="radio" name={`texte-${item.id}`} checked={choices[item.id] === choice} onChange={() => setChoices((c) => ({ ...c, [item.id]: choice }))} />
-                                    {choice === "keep" ? "Garder" : "Effacer"}
-                                </label>
-                            ))}
+                    <li key={item.id} className="flex gap-3 rounded-lg p-2" style={{ border: "1px solid var(--eduflow-border-subtle)", fontSize: 13 }}>
+                        {item.kind === "image" ? <ImageThumb pageUrl={pageUrl} page={page} box={item.box} /> : null}
+                        <div className="min-w-0 flex-1">
+                            <div style={{ fontWeight: 600 }}>{item.kind === "image" ? item.text : `« ${item.text} »`}</div>
+                            <div style={{ fontSize: 12, color: "var(--eduflow-text-tertiary)", margin: "2px 0 4px" }}>{item.reason}</div>
+                            <div className="flex gap-4" role="radiogroup" aria-label={item.kind === "image" ? `Que faire de l'image : ${item.text}` : `Que faire du texte ${item.text}`}>
+                                {(["keep", "erase"] as const).map((choice) => (
+                                    <label key={choice} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                                        <input type="radio" name={`element-${item.id}`} checked={choices[item.id] === choice} onChange={() => setChoices((c) => ({ ...c, [item.id]: choice }))} />
+                                        {choice === "keep" ? "Garder" : "Effacer"}
+                                    </label>
+                                ))}
+                            </div>
                         </div>
                     </li>
                 ))}
@@ -565,7 +580,9 @@ function TemplateEditor({ id, levels, onChanged, onClose }: { id: string; levels
                             items={layout.textReview.items}
                             validated={Boolean(layout.textReview.validated)}
                             busy={busy}
-                            onValidate={(choices) => patch({ texts: choices, validateTexts: true }, "Textes validés : le modèle peut maintenant être prouvé.")}
+                            pageUrl={`/api/bulletins/templates/${id}/page`}
+                            page={layout.page}
+                            onValidate={(choices) => patch({ texts: choices, validateTexts: true }, "Textes et images validés : le modèle peut maintenant être prouvé.")}
                         />
                     ) : null}
 

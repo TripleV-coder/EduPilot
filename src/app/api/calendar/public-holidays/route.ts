@@ -62,9 +62,9 @@ export const POST = createApiHandler(
     const data = publicHolidaySchema.parse(body);
     const activeSchoolId = getActiveSchoolId(session);
 
-    // Les jours fériés nationaux ne peuvent être créés que par super admin
-    const schoolId =
-      body.isNational && session.user.role === "SUPER_ADMIN" ? null : activeSchoolId;
+    // Jour férié propre à l'école ; les jours fériés nationaux sont un référentiel commun (données
+    // de départ), pas une écriture d'école (SEC-04 tranche B)
+    const schoolId = activeSchoolId;
 
     const holiday = await prisma.publicHoliday.create({
       data: {

@@ -71,12 +71,12 @@ export function cyclesOfScope(scope: Scope, levels: LevelRef[]): Cycle[] {
 export function evaluateTemplate(template: EvaluableTemplate, levels: LevelRef[]): Evaluation {
     const hash = layoutHash(template.layout);
     const reasons: string[] = [];
-    // Modèle rempli : l'étape « Textes du bulletin d'exemple » doit être validée par une personne
+    // Tout modèle : l'étape « Textes et images du modèle » doit être validée par une personne
     const review = template.layout.textReview;
     if (review && review.items.length > 0 && !(review.validated && review.validated.hash === hash)) {
-        reasons.push("Étape « Textes du bulletin d'exemple » à valider : choisissez, pour chaque texte, de le garder ou de l'effacer.");
+        reasons.push("Étape « Textes et images du modèle » à valider : choisissez, pour chaque texte et chaque image, de le garder ou de l'effacer.");
     }
-    if (template.layout.filled && template.layout.sampleValueBoxes === undefined) reasons.push(REANALYSE_MESSAGE);
+    if (template.layout.reviewVersion === undefined || (template.layout.filled && template.layout.sampleValueBoxes === undefined)) reasons.push(REANALYSE_MESSAGE);
     const check = validateScope(template.scope, levels);
     if (!check.ok) reasons.push(check.error);
     const cycles = check.ok ? cyclesOfScope(template.scope, levels) : [];

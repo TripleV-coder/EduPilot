@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,9 +19,31 @@ import { getErrorMessage } from "@/lib/utils/error-message";
 
 const FIELDS = ["Médecine", "Tech", "Droit", "Business", "Énergie", "Autre"] as const;
 
-/** Dialogue de création d'un ancien élève (annuaire alumni). */
-export function AlumniCreateDialog({ onCreated }: { onCreated: () => void }) {
-    const [open, setOpen] = useState(false);
+export interface AlumniEditable {
+    id: string;
+    firstName: string;
+    lastName: string;
+    graduationYear: number;
+    series: string | null;
+    field: string;
+    currentRole: string | null;
+    company: string | null;
+    isMentor: boolean;
+    mentorTopic: string | null;
+}
+
+/**
+ * Dialogue d'un ancien élève (annuaire alumni) : création, ou modification quand `editing` est fourni
+ * (ouvert tant que `editing` n'est pas nul, fermé par `onClose`).
+ */
+export function AlumniCreateDialog({ onCreated, editing = null, onClose }: { onCreated: () => void; editing?: AlumniEditable | null; onClose?: () => void }) {
+    const [openCreate, setOpenCreate] = useState(false);
+    const open = editing ? true : openCreate;
+    const setOpen = (value: boolean) => {
+        if (editing) {
+            if (!value) onClose?.();
+        } else setOpenCreate(value);
+    };
     const [saving, setSaving] = useState(false);
     const { toast } = useToast();
 
@@ -34,6 +56,14 @@ export function AlumniCreateDialog({ onCreated }: { onCreated: () => void }) {
     const [company, setCompany] = useState("");
     const [isMentor, setIsMentor] = useState(false);
     const [mentorTopic, setMentorTopic] = useState("");
+
+    useEffect(() => {
+        if (!editing) return;
+        setFirstName(editing.firstName); setLastName(editing.lastName); setGraduationYear(String(editing.graduationYear));
+        setSeries(editing.series ?? ""); setField((FIELDS as readonly string[]).includes(editing.field) ? (editing.field as (typeof FIELDS)[number]) : "Autre");
+        setCurrentRole(editing.currentRole ?? ""); setCompany(editing.company ?? "");
+        setIsMentor(editing.isMentor); setMentorTopic(editing.mentorTopic ?? "");
+    }, [editing]);
 
     const reset = () => {
         setFirstName(""); setLastName(""); setGraduationYear(String(new Date().getFullYear()));
@@ -48,25 +78,25 @@ export function AlumniCreateDialog({ onCreated }: { onCreated: () => void }) {
         }
         setSaving(true);
         try {
-            const res = await fetch("/api/alumni", {
-                method: "POST",
+            const res = await fetch(editing ? `/api/alumni/${editing.id}` : "/api/alumni", {
+                method: editing ? "PATCH" : "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
                 body: JSON.stringify({
                     firstName: firstName.trim(),
                     lastName: lastName.trim(),
                     graduationYear: Number(graduationYear),
-                    series: series.trim() || undefined,
+                    series: series.trim() || (editing ? null : undefined),
                     field,
-                    currentRole: currentRole.trim() || undefined,
-                    company: company.trim() || undefined,
+                    currentRole: currentRole.trim() || (editing ? null : undefined),
+                    company: company.trim() || (editing ? null : undefined),
                     isMentor,
-                    mentorTopic: mentorTopic.trim() || undefined,
+                    mentorTopic: mentorTopic.trim() || (editing ? null : undefined),
                 }),
             });
             const body = await res.json();
             if (!res.ok) throw new Error(body.error || "Échec de l'enregistrement");
-            toast({ title: "Ancien élève ajouté", description: `${firstName} ${lastName} · promo ${graduationYear}` });
+            toast({ title: editing ? "Fiche modifiée" : "Ancien élève ajouté", description: `${firstName} ${lastName} · promo ${graduationYear}` });
             reset();
             setOpen(false);
             onCreated();
@@ -79,14 +109,16 @@ export function AlumniCreateDialog({ onCreated }: { onCreated: () => void }) {
 
     return (
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
-            <DialogTrigger asChild>
-                <Button size="sm" className="gap-2">
-                    <UserPlus className="h-4 w-4" /> Nouvel alumni
-                </Button>
-            </DialogTrigger>
+            {editing ? null : (
+                <DialogTrigger asChild>
+                    <Button size="sm" className="gap-2">
+                        <UserPlus className="h-4 w-4" /> Nouvel alumni
+                    </Button>
+                </DialogTrigger>
+            )}
             <DialogContent className="max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Ajouter un ancien élève</DialogTitle>
+                    <DialogTitle>{editing ? "Modifier la fiche" : "Ajouter un ancien élève"}</DialogTitle>
                     <DialogDescription>Renseigne le profil pour l'annuaire et le mentorat.</DialogDescription>
                 </DialogHeader>
 

@@ -56,11 +56,12 @@ export const POST = createApiHandler(
                 schoolId,
                 authorUserId: session.user.id,
                 templateKind: data.templateKind,
+                lang: data.lang,
+                text,
                 textFr,
                 status: "DISPATCHED",
                 audienceSize: recipients.length,
                 dispatchedAt: new Date(),
-                ...(data.lang !== "FR" ? { translations: { create: { lang: data.lang, text } } } : {}),
             },
         });
         try {

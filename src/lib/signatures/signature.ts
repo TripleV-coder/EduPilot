@@ -55,15 +55,25 @@ export function getSignatureSalt(env: Record<string, string | undefined> = proce
 
 const DIRECTION_ROLES = ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"] as const;
 
+/** Direction de l'école (NETWORK_ADMIN hérite), sans le personnel signataire. */
+export function isDirectionRole(role: string | null | undefined): boolean {
+    return roleSatisfies(role, DIRECTION_ROLES);
+}
+
 /**
  * Qui peut signer quel type de document :
- *  - bulletins / certificats / contrats → direction (NETWORK_ADMIN hérite) ;
- *  - autorisation parentale → le parent lui-même.
+ *  - bulletins / certificats → direction (NETWORK_ADMIN hérite) ;
+ *  - autorisation parentale → le parent de l'élève inscrit ;
+ *  - contrat du personnel → direction et toute personne concernée ; la route
+ *    vérifie ensuite que le contrat appartient bien à ce membre du personnel.
  */
 export function canSignDocType(
     role: string | null | undefined,
     docType: SignableDocType,
 ): boolean {
     if (docType === "PARENT_AUTHORIZATION") return role === "PARENT";
-    return roleSatisfies(role, DIRECTION_ROLES);
+    if (docType === "STAFF_CONTRACT") {
+        return role === "STAFF" || isDirectionRole(role) || roleSatisfies(role, ["TEACHER", "ACCOUNTANT"] as const);
+    }
+    return isDirectionRole(role);
 }

@@ -9,7 +9,7 @@ import { checkPeriodPlan } from "@/lib/academic/period-rules";
 
 const periodSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
-  type: z.enum(["TRIMESTER", "SEMESTER", "HYBRID"]),
+  type: z.enum(["TRIMESTER", "SEMESTER"]),
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
   sequence: z.number().int().positive(),
@@ -31,7 +31,7 @@ export const GET = createApiHandler(
     const schoolAccess = ensureRequestedSchoolAccess(session, requestedSchoolId);
     if (schoolAccess) return schoolAccess;
     const activeSchoolId = getActiveSchoolId(session);
-    const schoolId = requestedSchoolId || (session.user.role !== "SUPER_ADMIN" ? activeSchoolId : null);
+    const schoolId = requestedSchoolId || (activeSchoolId);
 
     if (!academicYearId && schoolId) {
       // Find current academic year for the school
@@ -59,7 +59,7 @@ export const GET = createApiHandler(
       return NextResponse.json({ error: "Année scolaire non trouvée" }, { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, academicYear.schoolId)) {
+    if (!canAccessSchool(session, academicYear.schoolId)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 
@@ -102,7 +102,7 @@ export const POST = createApiHandler(
       }
 
       // Verify school access
-      if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, year.schoolId)) {
+      if (!canAccessSchool(session, year.schoolId)) {
         return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
       }
 

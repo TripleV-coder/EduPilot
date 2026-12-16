@@ -75,12 +75,12 @@ describe("GET /api/analytics/bi", () => {
     expect((await res.json()).error).toBe("Accès refusé");
   });
 
-  it("super-admin sans école : sélection demandée (400), pas d'indicateurs à zéro présentés comme réels (S6)", async () => {
+  it("super-admin sans école : sélection demandée (400), pas d'indicateurs à zéro présentés comme réels (S6) — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/analytics/bi"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     const body = await res.json();
-    expect(body.code).toBe("SCHOOL_REQUIRED");
+    expect(body.code).toBe("PLATFORM_OPERATOR");
     expect(body.kpis).toBeUndefined();
   });
 
@@ -152,10 +152,10 @@ describe("GET /api/analytics/bi", () => {
   });
 
   it("should handle empty fee data with zero rates", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: SCHOOL }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { schoolId: SCHOOL }));
     mockEmptyData();
 
-    const res = await GET(makeRequest(`http://localhost/api/analytics/bi?schoolId=${SCHOOL}`), { session: makeSession("SUPER_ADMIN", { schoolId: SCHOOL }) });
+    const res = await GET(makeRequest(`http://localhost/api/analytics/bi?schoolId=${SCHOOL}`), { session: makeSession("SCHOOL_ADMIN", { schoolId: SCHOOL }) });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.kpis.collectionRate).toBe(0);

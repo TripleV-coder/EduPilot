@@ -92,14 +92,17 @@ describe("createApiHandler — enforcement maintenance", () => {
         expect(res.headers.get("Retry-After")).toBe("120");
     });
 
-    it("laisse passer SUPER_ADMIN même en maintenance", async () => {
+    it("laisse passer SUPER_ADMIN même en maintenance, sur une route de la plateforme", async () => {
         vi.mocked(prisma.systemSetting.findMany).mockResolvedValue([
             { key: MAINTENANCE_ENABLED_KEY, value: "true" },
         ] as never);
         vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }) as never);
 
-        const res = await handler(makeRequest("http://localhost:3000/api/x"));
+        // L'opérateur garde la console (route de la plateforme) ; une route d'école lui reste fermée (SEC-04 tranche B)
+        const res = await handler(makeRequest("http://localhost:3000/api/root/system/x"));
         expect(res.status).toBe(200);
+        const school = await handler(makeRequest("http://localhost:3000/api/x"));
+        expect(school.status).toBe(403);
     });
 
     it("laisse passer les rôles normaux quand la maintenance est inactive", async () => {

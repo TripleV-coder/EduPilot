@@ -12,6 +12,7 @@ export function isBlockedBySchoolSuspension(user: {
     role: string;
     school?: { isActive: boolean } | null;
 }): boolean {
+    // Type b (SEC-04 tranche B) : la suspension d'une école ne vise pas l'opérateur, qui n'a pas d'école
     if (user.role === "SUPER_ADMIN") return false;
     return user.school?.isActive === false;
 }

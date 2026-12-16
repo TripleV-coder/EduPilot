@@ -24,7 +24,7 @@ async function predictionAccessError(session: Session, studentId: string): Promi
   if (!student) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
-  if (session.user.role !== "SUPER_ADMIN" && student.user.schoolId !== getActiveSchoolId(session)) {
+  if (student.user.schoolId !== getActiveSchoolId(session)) {
     return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
   }
   const denied = await aiStudentAccessDenied(session, student, { allowFamily: true });

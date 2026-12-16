@@ -112,6 +112,17 @@ const PAYMENT_STATUS: Record<string, { label: string; variant: "success" | "warn
 };
 
 export default function FinanceDashboardPage() {
+    const { data: session } = useSession();
+    // Le parent a sa propre vue (« Paiements » de son menu) : ses enfants, leurs
+    // échéances et le paiement en ligne. Elle passait derrière la garde de la
+    // gestion, qui ne l'admet pas : le parent voyait « Accès refusé ».
+    if (session?.user?.role === "PARENT") {
+        return (
+            <PageGuard roles={["PARENT"]}>
+                <ParentFinanceView />
+            </PageGuard>
+        );
+    }
     // Garde avant chargement (TD-024) : aucune requête tant que le rôle n'est pas admis.
     return (
         <PageGuard permission={[Permission.FINANCE_READ]} roles={["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT"]} >
@@ -122,11 +133,7 @@ export default function FinanceDashboardPage() {
 
 function FinanceDashboardPageContent() {
     const { data: session } = useSession();
-    const { schoolId: activeSchoolId } = useSchool();
-    // Le parent a sa propre vue (ParentFinanceView) : aucune requête du tableau
-    // de bord de l'établissement ne doit partir pour lui (403 à chaque visite).
-    const isParent = session?.user?.role === "PARENT";
-    const schoolId = isParent ? null : activeSchoolId;
+    const { schoolId } = useSchool();
     const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>("ALL");
     const [selectedPeriodId, setSelectedPeriodId] = useState<string>("ALL");
     const [payingInstallment, setPayingInstallment] = useState<string | null>(null);
@@ -227,8 +234,6 @@ function FinanceDashboardPageContent() {
             },
         ];
     }, [dashData]);
-
-    if (session?.user?.role === "PARENT") return <ParentFinanceView />;
 
     return (
         <>

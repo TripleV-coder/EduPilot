@@ -9,19 +9,11 @@ import { cacheMiddleware, generateCacheKey, invalidateByPath, CACHE_PATHS, cache
 import { withHttpCache, cachePresets } from "@/lib/api/cache-http";
 import { assertReferenceFree, assertWithinAvailable, runFeeMutation } from "@/lib/finance/collection";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
-import { resolveFinanceSchool, superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
+import { superAdminTargetOutOfScope } from "@/lib/finance/finance-scope";
 
 /** GET /api/payments — contrat décrit par docs/openapi.json (npm run docs:openapi). */
 export const GET = createApiHandler(
   async (request, { session }, t) => {
-    // S6 : le super-admin lit les paiements d'UNE école sélectionnée, jamais
-    // de tous les établissements mélangés (contrôle hors cache : il est audité).
-    let superAdminSchoolId: string | null = null;
-    if (session.user.role === "SUPER_ADMIN") {
-      const scope = await resolveFinanceSchool(session, new URL(request.url).searchParams.get("schoolId"), "payments:list");
-      if (!scope.ok) return scope.response;
-      superAdminSchoolId = scope.schoolId;
-    }
     const cacheKey = generateCacheKey("/api/payments", new URL(request.url).searchParams, cacheScope(session));
 
     const cachedHandler = cacheMiddleware({ ttl: 60, key: cacheKey });
@@ -48,7 +40,7 @@ export const GET = createApiHandler(
       if (feeId) where.feeId = feeId;
 
       // Multi-tenant security: filter by school
-      const scopedSchoolId = session.user.role === "SUPER_ADMIN" ? superAdminSchoolId : activeSchoolId;
+      const scopedSchoolId = activeSchoolId;
       if (scopedSchoolId) {
         where.fee = { schoolId: scopedSchoolId };
       }
@@ -239,7 +231,7 @@ export const POST = createApiHandler(
       );
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, fee.schoolId)) {
+    if (!canAccessSchool(session, fee.schoolId)) {
       return NextResponse.json(
         translateError({ error: "Vous ne pouvez pas enregistrer de paiements pour d'autres établissements", key: "api.issues.forbidden" }, t),
         { status: 403 }
@@ -259,7 +251,7 @@ export const POST = createApiHandler(
       );
     }
 
-    if (session.user.role !== "SUPER_ADMIN" && !canAccessSchool(session, student.schoolId)) {
+    if (!canAccessSchool(session, student.schoolId)) {
       return NextResponse.json(
         translateError({ error: "Cet élève n'appartient pas à votre établissement", key: "api.issues.forbidden" }, t),
         { status: 403 }

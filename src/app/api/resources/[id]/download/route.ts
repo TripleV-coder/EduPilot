@@ -33,7 +33,7 @@ export const POST = createApiHandler(async (request, context) => {
     }
 
     // Check access
-    if (session.user.role !== "SUPER_ADMIN" && resource.schoolId !== getActiveSchoolId(session)) {
+    if (resource.schoolId !== getActiveSchoolId(session)) {
       return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
 

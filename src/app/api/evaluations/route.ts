@@ -105,7 +105,7 @@ export const GET = createApiHandler(
 
     // Isolation multi-tenant
     const activeSchoolId = getActiveSchoolId(session);
-    if (session.user.role !== "SUPER_ADMIN" && activeSchoolId) {
+    if (activeSchoolId) {
       filters.push({ classSubject: { class: { schoolId: activeSchoolId } } });
     }
 
@@ -168,24 +168,23 @@ export const POST = createApiHandler(
     }
 
     // Verify school access
-    if (session.user.role !== "SUPER_ADMIN") {
-      if (!canAccessSchool(session, classSubject.class.schoolId)) {
+    if (!canAccessSchool(session, classSubject.class.schoolId)) {
+      return NextResponse.json(
+        translateError(API_ERRORS.FORBIDDEN, t),
+        { status: 403 }
+      );
+    }
+
+    // TEACHER can only create evaluations for their own subjects
+    if (session.user.role === "TEACHER") {
+      if (classSubject.teacher?.userId !== session.user.id) {
         return NextResponse.json(
-          translateError(API_ERRORS.FORBIDDEN, t),
+          translateError({ error: "Vous ne pouvez créer des évaluations que pour vos propres matières", key: "api.issues.teacher_own_subjects_only" }, t),
           { status: 403 }
         );
       }
-
-      // TEACHER can only create evaluations for their own subjects
-      if (session.user.role === "TEACHER") {
-        if (classSubject.teacher?.userId !== session.user.id) {
-          return NextResponse.json(
-            translateError({ error: "Vous ne pouvez créer des évaluations que pour vos propres matières", key: "api.issues.teacher_own_subjects_only" }, t),
-            { status: 403 }
-          );
-        }
-      }
     }
+  
 
     // Verify period belongs to same school
     const period = await prisma.period.findUnique({
@@ -197,14 +196,13 @@ export const POST = createApiHandler(
       return NextResponse.json(translateError({ error: "Période non trouvée", key: "api.issues.not_found", params: { resource: "Période" } }, t), { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN") {
-      if (!canAccessSchool(session, period.academicYear.schoolId)) {
-        return NextResponse.json(
-          translateError({ error: "Cette période n'appartient pas à votre établissement", key: "api.issues.period_wrong_school" }, t),
-          { status: 403 }
-        );
-      }
+    if (!canAccessSchool(session, period.academicYear.schoolId)) {
+      return NextResponse.json(
+        translateError({ error: "Cette période n'appartient pas à votre établissement", key: "api.issues.period_wrong_school" }, t),
+        { status: 403 }
+      );
     }
+  
 
     // La période doit être celle de l'établissement de la classe
     if (period.academicYear.schoolId !== classSubject.class.schoolId) {
@@ -233,14 +231,13 @@ export const POST = createApiHandler(
       return NextResponse.json(translateError({ error: "Type d'évaluation non trouvé", key: "api.issues.not_found", params: { resource: "Type d'évaluation" } }, t), { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN") {
-      if (!canAccessSchool(session, evalType.schoolId)) {
-        return NextResponse.json(
-          translateError({ error: "Ce type d'évaluation n'appartient pas à votre établissement", key: "api.issues.eval_type_wrong_school" }, t),
-          { status: 403 }
-        );
-      }
+    if (!canAccessSchool(session, evalType.schoolId)) {
+      return NextResponse.json(
+        translateError({ error: "Ce type d'évaluation n'appartient pas à votre établissement", key: "api.issues.eval_type_wrong_school" }, t),
+        { status: 403 }
+      );
     }
+  
 
     // Le type doit être celui de l'établissement de la classe
     if (evalType.schoolId !== classSubject.class.schoolId) {

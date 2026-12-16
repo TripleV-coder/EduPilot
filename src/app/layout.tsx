@@ -30,6 +30,7 @@ import { WebVitalsReporter } from "@/components/performance/WebVitalsReporter";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { Toaster as SonnerToaster } from "sonner";
 import { siteUrl } from "@/lib/seo/site-url";
+import { COOKIE_CONSENT_BOOT_SCRIPT } from "@/lib/gdpr/consent";
 
 // Rendu dynamique forcé : indispensable pour la CSP à nonce par requête
 // (cf. src/proxy.ts). Un nonce ne peut pas s'appliquer à du HTML prérendu
@@ -100,6 +101,7 @@ export default async function RootLayout({
         <html lang="fr" className={`${figtree.variable} ${eduflowMono.variable}`} suppressHydrationWarning>
             <head>
                 <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+                <script nonce={nonce} dangerouslySetInnerHTML={{ __html: COOKIE_CONSENT_BOOT_SCRIPT }} />
             </head>
             <body className="font-body antialiased">
                 <SkipToContent />

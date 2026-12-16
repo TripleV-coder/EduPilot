@@ -113,6 +113,30 @@ export function normalizeOfferedLevels(offered: SchoolLevel[]): RealCycle[] {
   return REAL_CYCLES.filter((c) => offered.includes(c));
 }
 
+/** Sous-secteur d'une école : primaire ou secondaire (collège, lycée) ; « MIXED » si elle mêle les deux. */
+export type SubSector = "PRIMARY" | "SECONDARY" | "MIXED";
+
+export function subSectorOf(school: { level: SchoolLevel; offeredLevels: SchoolLevel[] }): SubSector {
+  const cycles = normalizeOfferedLevels(school.offeredLevels.length > 0 ? school.offeredLevels : [school.level]);
+  const primary = cycles.includes("PRIMARY");
+  const secondary = cycles.some((c) => c !== "PRIMARY");
+  if (primary && secondary) return "MIXED";
+  return primary ? "PRIMARY" : secondary ? "SECONDARY" : "MIXED";
+}
+
+/**
+ * Même couloir : primaire et secondaire ne se croisent jamais, même entre un site principal et son
+ * annexe (décision du 2026-12-15). Une école mixte (interdite par la décision du 2026-09-25 : un
+ * espace = un seul sous-secteur) ne partage son couloir avec aucune autre.
+ */
+export function sameSubSector(
+  a: { level: SchoolLevel; offeredLevels: SchoolLevel[] },
+  b: { level: SchoolLevel; offeredLevels: SchoolLevel[] },
+): boolean {
+  const sector = subSectorOf(a);
+  return sector !== "MIXED" && sector === subSectorOf(b);
+}
+
 /**
  * Chaîne officielle des classes-niveaux du Bénin (primaire → collège → lycée).
  * Sert au passage CM2 → 6ᵉ quand l'école offre les deux cycles (séquence Prisma

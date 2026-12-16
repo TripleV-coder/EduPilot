@@ -66,10 +66,10 @@ describe("POST /api/students/bulk-import", () => {
     expect(res.status).toBe(403);
   });
 
-  it("should return 400 when school context is missing", async () => {
+  it("should return 400 when school context is missing — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST(makeRequest(URL, { method: "POST", body: { students: [STUDENT_ROW] } }));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
   });
 
   it("should return 400 on invalid body (empty students)", async () => {

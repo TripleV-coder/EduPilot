@@ -70,7 +70,6 @@ export const GET = createApiHandler(async (request, context) => {
             );
         }
         if (
-            session.user.role !== "SUPER_ADMIN" &&
             klass.schoolId !== getActiveSchoolId(session)
         ) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });

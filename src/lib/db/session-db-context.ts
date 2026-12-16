@@ -4,7 +4,9 @@ import { tenantContext, type DbContext } from "./db-context";
 
 /**
  * Contexte de base d'une session (audit M2) :
- * - SUPER_ADMIN : rôle global par conception → contexte système ;
+ * - SUPER_ADMIN : contexte système pour les seules routes de la plateforme (console root : statistiques
+ *   agrégées, cycle de vie des écoles). Toute autre route lui est refusée AVANT d'arriver ici
+ *   (proxy + createApiHandler, `platform-scope.ts`, SEC-04 tranche B) ;
  * - autres rôles : établissements accessibles de la session (école active,
  *   annexes, écoles du réseau, écoles des enfants d'un parent). Une session
  *   sans établissement ne voit aucune donnée sensible.

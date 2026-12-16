@@ -38,7 +38,7 @@ export const GET = createApiHandler(async (request, context) => {
         const academicYearId = url.searchParams.get("academicYearId");
 
         const schoolId =
-            session.user.role !== "SUPER_ADMIN" ? getActiveSchoolId(session) ?? undefined : undefined;
+            getActiveSchoolId(session) ?? undefined;
         const schoolConstraint = schoolId ? { schoolId } : {};
 
         // Find the academic year

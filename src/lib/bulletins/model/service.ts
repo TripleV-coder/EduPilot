@@ -418,7 +418,7 @@ export const patchSchema = z.object({
     columns: z.array(z.object({ id: z.string().min(1).max(40), kind: z.enum(COLUMN_KINDS), x0: z.number().finite(), x1: z.number().finite() })).max(20).optional(),
     fields: z.array(z.object({ id: z.string().min(1).max(40), kind: z.enum(FIELD_KINDS), box: boxSchema })).max(40).optional(),
     rows: z.array(z.object({ id: z.string().min(1).max(40), subjectId: z.string().min(1).max(100).nullable() })).max(60).optional(),
-    /** Étape « Textes du bulletin d'exemple » : garder ou effacer chaque texte. */
+    /** Étape « Textes et images du modèle » : garder ou effacer chaque texte et chaque image. */
     texts: z.array(z.object({ id: z.string().min(1).max(40), choice: z.enum(["keep", "erase"]) })).max(200).optional(),
     /** La personne a vérifié la liste des textes : l'étape est validée (avec les choix enregistrés). */
     validateTexts: z.boolean().optional(),
@@ -528,7 +528,7 @@ export async function updateTemplate(schoolId: string, id: string, userId: strin
     if (applied.error) return { ok: false, status: 400, error: applied.error };
     if (edits.validateTexts) {
         const review = applied.layout.textReview;
-        if (!review || review.items.length === 0) return { ok: false, status: 400, error: "Ce modèle n'a pas de textes à valider." };
+        if (!review || review.items.length === 0) return { ok: false, status: 400, error: "Ce modèle n'a ni texte ni image à valider." };
         if (row.sourceKind === "PDF") {
             const file = await readTemplateFile(schoolId, row);
             if (!file) return { ok: false, status: 404, error: "Fichier du modèle introuvable." };
@@ -569,7 +569,7 @@ export async function confirmTemplate(schoolId: string, id: string, userId: stri
     const stored = layoutOf(row);
     const review = stored.textReview;
     if (review && review.items.length > 0 && !(review.validated && review.validated.hash === layoutHash(stored))) {
-        return { ok: false, status: 422, error: "Validez d'abord l'étape « Textes du bulletin d'exemple » : pour chaque texte, choisissez de le garder ou de l'effacer." };
+        return { ok: false, status: 422, error: "Validez d'abord l'étape « Textes et images du modèle » : pour chaque texte et chaque image, choisissez de le garder ou de l'effacer." };
     }
     const problems = layoutProblems(stored);
     if (problems.length > 0) return { ok: false, status: 422, error: "Une case est mal placée : corrigez-la avant de confirmer.", details: problems };

@@ -298,9 +298,6 @@ export const GET = createApiHandler(async (request, context) => {
     const schoolId = requestedSchoolId || getActiveSchoolId(session);
 
     if (!schoolId) {
-      if (session.user.role === "SUPER_ADMIN") {
-        return NextResponse.json(emptySchoolOverview(null));
-      }
       return NextResponse.json({ error: "Établissement requis" }, { status: 400 });
     }
     const periodId = searchParams.get("periodId");

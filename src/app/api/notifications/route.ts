@@ -76,15 +76,14 @@ export const POST = createApiHandler(
         );
       }
 
-      // SUPER_ADMIN can send to anyone, others only to their school
-      if (session.user.role !== "SUPER_ADMIN") {
-        if (targetUser.schoolId !== getActiveSchoolId(session)) {
-          return NextResponse.json(
-            { error: "Vous ne pouvez envoyer des notifications qu'aux utilisateurs de votre établissement" },
-            { status: 403 }
-          );
-        }
+      // Destinataire de l'école seulement, pour tous (SEC-04 tranche B)
+      if (targetUser.schoolId !== getActiveSchoolId(session)) {
+        return NextResponse.json(
+          { error: "Vous ne pouvez envoyer des notifications qu'aux utilisateurs de votre établissement" },
+          { status: 403 }
+        );
       }
+    
 
       const notification = await prisma.notification.create({
         data: {

@@ -25,6 +25,7 @@ import { runAsSystem } from "@/lib/db/db-context";
 /** Appelant autorisé : le cron (secret) ou un super-administrateur au second facteur validé. */
 function authorizedCaller(request: NextRequest, session: { user?: { role?: string; isTwoFactorEnabled?: boolean; isTwoFactorAuthenticated?: boolean } } | null): boolean {
     if (verifyCronSecret(request.headers.get("authorization")) === "ok") return true;
+    // Type b (SEC-04 tranche B) : fonction de la plateforme (purge planifiée), pas une donnée d'école
     return (
         session?.user?.role === "SUPER_ADMIN" &&
         (!session.user.isTwoFactorEnabled || session.user.isTwoFactorAuthenticated === true)

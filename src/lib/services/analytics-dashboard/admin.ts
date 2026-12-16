@@ -3,6 +3,7 @@
 // C3 : analyses lues avec les seuls champs utiles ; résumé par matière et
 // élèves à risque calculés par des requêtes ciblées (voir ./queries).
 
+import { sameSubSector } from "@/lib/benin/levels";
 import { getPassingGrade } from "@/lib/academic/grading-settings";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -81,6 +82,8 @@ async function buildSiteComparison(input: {
       organizationId: true,
       parentSchoolId: true,
       siteType: true,
+      level: true,
+      offeredLevels: true,
     },
   });
 
@@ -98,10 +101,11 @@ async function buildSiteComparison(input: {
   if (networkSchoolIds.length <= 1 && rootSchool.siteType === "MAIN") {
     const childSchools = await prisma.school.findMany({
       where: { parentSchoolId: input.rootSchoolId },
-      select: { id: true },
+      select: { id: true, level: true, offeredLevels: true },
       orderBy: { name: "asc" },
     });
-    networkSchoolIds = [input.rootSchoolId, ...childSchools.map((school) => school.id)];
+    // Annexes du même couloir seulement : primaire et secondaire ne se comparent pas (décision du 2026-12-15).
+    networkSchoolIds = [input.rootSchoolId, ...childSchools.filter((school) => sameSubSector(rootSchool, school)).map((school) => school.id)];
   }
 
   if (rootSchool.organizationId) {

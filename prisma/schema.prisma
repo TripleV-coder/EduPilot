@@ -159,13 +159,13 @@ model School {
   scanPoints                 ScanPoint[]
   scanLogs                   ScanLog[]
   badges                     Badge[]
-  benchmarkSnapshots         BenchmarkSnapshot[]
   transportLines             TransportLine[]
   transportBuses             Bus[]
   staffAttendances           StaffAttendance[]
   leaveRequests              LeaveRequest[]
   payrollEntries             PayrollEntry[]
   documentSignatures         DocumentSignature[]
+  staffContracts             StaffContract[]
   reportCardSettings         ReportCardSettings?
   signatureDelegations       SignatureDelegation[]
 
@@ -329,6 +329,8 @@ model User {
   payrollEntries                    PayrollEntry[]              @relation("PayrollUser")
   payrollEntriesCreated             PayrollEntry[]              @relation("PayrollCreator")
   documentSignatures                DocumentSignature[]         @relation("DocumentSigner")
+  staffContracts                    StaffContract[]             @relation("StaffContractUser")
+  staffContractsCreated             StaffContract[]             @relation("StaffContractCreator")
   signatureDelegationsReceived      SignatureDelegation[]       @relation("SignatureDelegate")
   signatureDelegationsGranted       SignatureDelegation[]       @relation("SignatureDelegationGrantor")
   school                            School?                     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -711,6 +713,8 @@ model Alumni {
   phone          String?
   isMentor       Boolean         @default(false)
   mentorTopic    String?
+  /// Retiré de l'annuaire (« supprimer » archive : DECISIONS §2, suppressions prudentes)
+  archivedAt     DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   school         School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -2012,7 +2016,6 @@ model StudentOrientation {
   academicYear    AcademicYear                @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   classLevel      ClassLevel                  @relation(fields: [classLevelId], references: [id], onDelete: Cascade)
   student         StudentProfile              @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  groupAnalyses   SubjectGroupAnalysis[]
 
   @@unique([studentId, academicYearId])
   @@index([studentId])
@@ -2023,7 +2026,10 @@ model StudentOrientation {
 model OrientationRecommendation {
   id                String             @id @default(cuid())
   orientationId     String
-  recommendedSeries RecommendedSeries
+  /// Série du lycée (après le BEPC) ; nulle pour un choix d'études supérieures
+  recommendedSeries RecommendedSeries?
+  /// Filière d'études supérieures (après le BAC, élève de Terminale) ; jamais en même temps qu'une série
+  higherEducationTrack HigherEducationTrack?
   rank              Int                @default(1)
   score             Decimal            @db.Decimal(5, 2)
   justification     String
@@ -2041,24 +2047,6 @@ model OrientationRecommendation {
   @@map("orientation_recommendations")
 }
 
-model SubjectGroupAnalysis {
-  id            String             @id @default(cuid())
-  orientationId String
-  subjectGroup  SubjectGroup
-  averageScore  Decimal            @db.Decimal(5, 2)
-  trend         PerformanceTrend
-  consistency   Decimal            @db.Decimal(5, 2)
-  gradesCount   Int                @default(0)
-  minGrade      Decimal?           @db.Decimal(5, 2)
-  maxGrade      Decimal?           @db.Decimal(5, 2)
-  analysis      String?
-  createdAt     DateTime           @default(now())
-  orientation   StudentOrientation @relation(fields: [orientationId], references: [id], onDelete: Cascade)
-
-  @@unique([orientationId, subjectGroup])
-  @@index([orientationId])
-  @@map("subject_group_analyses")
-}
 
 model StudentAnalytics {
   id                  String               @id @default(cuid())
@@ -2394,7 +2382,6 @@ enum SchoolLevel {
 enum PeriodType {
   TRIMESTER
   SEMESTER
-  HYBRID
 }
 
 enum UserRole {
@@ -2719,15 +2706,21 @@ enum RecommendedSeries {
   APPRENTISSAGE
 }
 
-enum SubjectGroup {
-  LITTERAIRE
-  SCIENTIFIQUE
-  ECONOMIQUE
-  TECHNIQUE
-  LANGUES
-  ARTS
-  SPORT
+/// Filières d'études supérieures proposées après le BAC (orientation post-BAC)
+enum HigherEducationTrack {
+  UNIV_SCIENCES
+  UNIV_MEDECINE
+  UNIV_LETTRES
+  UNIV_FLASH
+  UNIV_DROIT
+  UNIV_ECONOMIE
+  UNIV_AGRO
+  EPAC
+  ENS
+  ENAM
+  ENEAM
 }
+
 
 enum PerformanceTrend {
   STRONG_INCREASE
@@ -2841,6 +2834,8 @@ model CommunicationPreference {
   language        String   @default("fr")
   quietHoursStart String?
   quietHoursEnd   String?
+  /// Thèmes coupés par canal, « CANAL:THEME » (ex. « PUSH:NOTES », « FAMILY:PAIEMENTS ») ; voir lib/notifications/preferences
+  mutedTopics     String[] @default([])
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3333,6 +3328,10 @@ model VoiceCampaign {
   schoolId      String
   authorUserId  String?
   templateKind  VoiceTemplateKind   @default(LIBRE)
+  /// Langue de diffusion de la campagne (FR, FON, YOR, BAR, DIN)
+  lang          VoiceLang           @default(FR)
+  /// Texte effectivement diffusé, dans la langue de la campagne
+  text          String              @default("")
   textFr        String
   status        VoiceCampaignStatus @default(DRAFT)
   audienceSize  Int                 @default(0)
@@ -3345,70 +3344,14 @@ model VoiceCampaign {
 
   school       School                     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   author       User?                      @relation("VoiceCampaignAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
-  translations VoiceCampaignTranslation[]
 
   @@index([schoolId, status])
   @@index([dispatchedAt])
   @@map("voice_campaigns")
 }
 
-model VoiceCampaignTranslation {
-  id          String    @id @default(cuid())
-  campaignId  String
-  lang        VoiceLang
-  text        String
-  audioUrl    String?
-  narratorRef String?
-  createdAt   DateTime  @default(now())
 
-  campaign VoiceCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
-  @@unique([campaignId, lang])
-  @@map("voice_campaign_translations")
-}
-
-// ─── Benchmark national MEMP ──────────────────────────────────────────────
-// Snapshot des indicateurs d'une école comparés au national / département /
-// groupe pair. Dépend d'un scraper / partenariat MEMP pour alimenter
-// `BenchmarkSnapshotIndicator.nationalValue` etc.
-
-model BenchmarkSnapshot {
-  id            String   @id @default(cuid())
-  schoolId      String
-  capturedAt    DateTime @default(now())
-  periodLabel   String // ex. "T2 2025-2026"
-  rankNational  Int?
-  rankDept      Int?
-  rankPeerGroup Int?
-  totalNational Int?
-  totalDept     Int?
-  totalPeer     Int?
-  scoreOverall  Float? // 0..100
-  createdAt     DateTime @default(now())
-
-  school     School                       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  indicators BenchmarkSnapshotIndicator[]
-
-  @@index([schoolId, capturedAt])
-  @@map("benchmark_snapshots")
-}
-
-model BenchmarkSnapshotIndicator {
-  id              String  @id @default(cuid())
-  snapshotId      String
-  label           String // ex. "Réussite BEPC"
-  schoolValue     Float
-  nationalValue   Float?
-  departmentValue Float?
-  peerValue       Float?
-  unit            String? // "%", "/20", etc.
-  tone            String? // hint UI: "success", "warning", "danger"
-
-  snapshot BenchmarkSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
-
-  @@index([snapshotId])
-  @@map("benchmark_snapshot_indicators")
-}
 
 // ─────────────────────────────────────────────────────────────
 // Transport scolaire (P2.4 — 2026-06-12)
@@ -3662,6 +3605,25 @@ enum SignatureMethod {
 
 /// Signature électronique simple à valeur probante légère (pas de PKI eIDAS).
 /// `contentHash` scelle le document signé ; toute altération devient détectable.
+/// Contrat du personnel : texte libre rédigé par la direction, signé par
+/// l'établissement puis par la personne concernée (DocumentSignature).
+model StaffContract {
+  id          String    @id @default(cuid())
+  schoolId    String
+  userId      String
+  title       String
+  body        String
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user        User      @relation("StaffContractUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User?     @relation("StaffContractCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, userId])
+  @@map("staff_contracts")
+}
+
 model DocumentSignature {
   id            String          @id @default(cuid())
   schoolId      String

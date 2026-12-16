@@ -41,6 +41,7 @@ export default async function SystemInfoPage() {
     // un garde purement client les laisserait dans la réponse.
     const session = await auth();
     if (!session?.user) redirect("/login");
+    // Type b (SEC-04 tranche B) : page de la plateforme
     if (session.user.role !== "SUPER_ADMIN") redirect("/dashboard");
 
     const dbVersion = await databaseVersion();

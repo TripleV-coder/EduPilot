@@ -16,18 +16,17 @@ export const GET = createApiHandler(async (req, context) => {
 
     try {
         if (studentId) {
-            if (session.user.role !== "SUPER_ADMIN") {
-                const student = await prisma.studentProfile.findUnique({
-                    where: { id: studentId },
-                    select: { schoolId: true },
-                });
-                if (!student) {
-                    return NextResponse.json({ error: "Élève introuvable" }, { status: 404 });
-                }
-                if (!canAccessSchool(session, student.schoolId)) {
-                    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-                }
+            const student = await prisma.studentProfile.findUnique({
+                where: { id: studentId },
+                select: { schoolId: true },
+            });
+            if (!student) {
+                return NextResponse.json({ error: "Élève introuvable" }, { status: 404 });
             }
+            if (!canAccessSchool(session, student.schoolId)) {
+                return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+            }
+        
             // Analyse individuelle
             const readiness = await examPrepService.analyzeStudentReadiness(studentId, examType);
             if (!readiness) {
@@ -37,18 +36,17 @@ export const GET = createApiHandler(async (req, context) => {
         }
 
         if (classId) {
-            if (session.user.role !== "SUPER_ADMIN") {
-                const classRecord = await prisma.class.findUnique({
-                    where: { id: classId },
-                    select: { schoolId: true },
-                });
-                if (!classRecord) {
-                    return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
-                }
-                if (!canAccessSchool(session, classRecord.schoolId)) {
-                    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-                }
+            const classRecord = await prisma.class.findUnique({
+                where: { id: classId },
+                select: { schoolId: true },
+            });
+            if (!classRecord) {
+                return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
             }
+            if (!canAccessSchool(session, classRecord.schoolId)) {
+                return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+            }
+        
             // Statistiques de classe
             const stats = await examPrepService.getClassExamStats(classId, examType);
             return NextResponse.json(stats);

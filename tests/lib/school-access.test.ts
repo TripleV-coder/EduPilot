@@ -44,7 +44,13 @@ describe("school access helpers", () => {
       (prisma.school.findUnique as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
         id: "main-school",
         siteType: "MAIN",
-        childSchools: [{ id: "annexe-1" }, { id: "annexe-2" }],
+        level: "SECONDARY_COLLEGE",
+        offeredLevels: ["SECONDARY_COLLEGE"],
+        // Annexes du même couloir (secondaire) : la règle du couloir les garde (décision du 2026-12-15).
+        childSchools: [
+          { id: "annexe-1", level: "SECONDARY_COLLEGE", offeredLevels: ["SECONDARY_COLLEGE"] },
+          { id: "annexe-2", level: "SECONDARY_LYCEE", offeredLevels: ["SECONDARY_LYCEE"] },
+        ],
       });
 
       const result = await getAccessibleSchoolIdsForUser({

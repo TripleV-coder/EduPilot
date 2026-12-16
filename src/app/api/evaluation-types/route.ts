@@ -18,9 +18,6 @@ export const GET = createApiHandler(
     if (!schoolId) {
       // If SUPER_ADMIN but no schoolId provided, maybe error or all?
       // Original code required schoolId.
-      if (session.user.role === "SUPER_ADMIN") {
-        return NextResponse.json(translateError(API_ERRORS.INVALID_DATA, t), { status: 400 });
-      }
       return NextResponse.json(translateError({ error: "Aucun établissement associé", key: "api.issues.no_school_associated" }, t), { status: 400 });
     }
 
@@ -42,11 +39,7 @@ export const GET = createApiHandler(
 export const POST = createApiHandler(
   async (request, { session }, t) => {
     const body = await request.json();
-    let schoolId = getActiveSchoolId(session);
-
-    if (session.user.role === "SUPER_ADMIN" && body.schoolId) {
-      schoolId = body.schoolId;
-    }
+    const schoolId = getActiveSchoolId(session);
 
     if (!schoolId) {
       return NextResponse.json(translateError({ error: "Établissement requis", key: "api.issues.school_required" }, t), { status: 400 });

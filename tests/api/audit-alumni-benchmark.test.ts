@@ -35,7 +35,8 @@ describe("GET /api/audit-logs/export", () => {
   });
 
   it("should export a CSV with CSV-injection protection", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
+    vi.mocked(prisma.user.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.auditLog.findMany).mockResolvedValue([
       {
         id: "l1",
@@ -120,13 +121,22 @@ describe("PATCH /api/alumni/[id]", () => {
 describe("DELETE /api/alumni/[id]", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("should delete alumni and write an audit log", async () => {
+  it("archive (jamais d'effacement : suppressions prudentes) et journalise", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
-    vi.mocked(prisma.alumni.findUnique).mockResolvedValue({ id: "a1", schoolId: FIXTURES.schoolA } as never);
+    vi.mocked(prisma.alumni.findUnique).mockResolvedValue({ id: "a1", schoolId: FIXTURES.schoolA, archivedAt: null } as never);
 
     const res = await DELETE(makeRequest("http://localhost/api/alumni/a1", { method: "DELETE" }), { params: Promise.resolve({ id: "a1" }) });
     expect(res.status).toBe(200);
-    expect(prisma.alumni.delete).toHaveBeenCalledWith({ where: { id: "a1" } });
-    expect(prisma.auditLog.create).toHaveBeenCalled();
+    expect(prisma.alumni.delete).not.toHaveBeenCalled();
+    expect(prisma.alumni.update).toHaveBeenCalledWith({ where: { id: "a1" }, data: { archivedAt: expect.any(Date) } });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "ARCHIVE" }) }));
+  });
+
+  it("une fiche déjà archivée n'est ni modifiée ni archivée de nouveau (404)", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
+    vi.mocked(prisma.alumni.findUnique).mockResolvedValue({ id: "a1", schoolId: FIXTURES.schoolA, archivedAt: new Date() } as never);
+    expect((await DELETE(makeRequest("http://localhost/api/alumni/a1", { method: "DELETE" }), { params: Promise.resolve({ id: "a1" }) })).status).toBe(404);
+    expect((await PATCH(makeRequest("http://localhost/api/alumni/a1", { method: "PATCH", body: { firstName: "X" } }), { params: Promise.resolve({ id: "a1" }) })).status).toBe(404);
+    expect(prisma.alumni.update).not.toHaveBeenCalled();
   });
 });

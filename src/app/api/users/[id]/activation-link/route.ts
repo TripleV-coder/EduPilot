@@ -36,7 +36,7 @@ export const POST = createApiHandler(
             },
         });
         const inScope =
-            target !== null && (session.user.role === "SUPER_ADMIN" || canAccessSchool(session, target.schoolId));
+            target !== null && (canAccessSchool(session, target.schoolId));
         if (!target || !inScope) {
             return NextResponse.json({ error: "Compte introuvable" }, { status: 404 });
         }

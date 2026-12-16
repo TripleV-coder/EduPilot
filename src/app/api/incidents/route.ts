@@ -32,8 +32,8 @@ export const GET = createApiHandler(
 
       const where: Prisma.BehaviorIncidentWhereInput = {};
 
-      // Non-SUPER_ADMIN must only see incidents from their school
-      if (session.user.role !== "SUPER_ADMIN" && getActiveSchoolId(session)) {
+      // Incidents de l'école seulement, pour tous (SEC-04 tranche B)
+      if (getActiveSchoolId(session)) {
         where.student = {
           enrollments: {
             some: {

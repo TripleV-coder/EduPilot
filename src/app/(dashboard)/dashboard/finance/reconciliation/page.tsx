@@ -211,7 +211,7 @@ function FinanceReconciliationPageContent() {
                                     <h2 className="font-medium">Paiements en attente</h2>
                                 </div>
                                 <p className="text-2xl font-bold">{isLoading ? "..." : `${pendingCount} virements`}</p>
-                                <p className="text-sm opacity-80 mt-1">Nécessitent une validation manuelle</p>
+                                <p className="text-sm text-muted-foreground mt-1">Nécessitent une validation manuelle</p>
                             </CardContent>
                         </Card>
                     </div>

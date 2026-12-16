@@ -41,7 +41,7 @@ export const POST = createApiHandler(
     if (!classData) {
       return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
     }
-    if (session.user.role !== "SUPER_ADMIN" && classData.schoolId !== getActiveSchoolId(session)) {
+    if (classData.schoolId !== getActiveSchoolId(session)) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
     }
 
@@ -56,7 +56,17 @@ export const POST = createApiHandler(
       csMap[cs.subject.code.toLowerCase()] = cs.id;
     }
 
-    const errors: Array<{ row: number; message: string }> = [];
+    // Heure « 8:00 », « 08h00 », « 8h » → « 08:00 » ; null si illisible
+    const toTime = (value: unknown): string | null => {
+      const m = String(value ?? "").trim().toLowerCase().match(/^(\d{1,2})\s*[:h]\s*(\d{2})?$/);
+      if (!m) return null;
+      const h = Number(m[1]);
+      const min = Number(m[2] ?? "0");
+      if (h > 23 || min > 59) return null;
+      return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    };
+
+    const errors: Array<{ row: number; field?: string; message: string }> = [];
     const schedulesToCreate: Array<{
       classId: string;
       classSubjectId: string | null;
@@ -79,23 +89,38 @@ export const POST = createApiHandler(
       }
 
       // Validate times
-      if (!row.heure_debut || !row.heure_fin) {
-        errors.push({ row: rowIndex, message: "Heures de début et fin requises" });
+      const startTime = toTime(row.heure_debut);
+      const endTime = toTime(row.heure_fin);
+      if (!startTime || !endTime) {
+        errors.push({ row: rowIndex, field: "heure_debut", message: "Heures de début et de fin requises, au format 08:00 ou 8h00" });
+        continue;
+      }
+      if (endTime <= startTime) {
+        errors.push({ row: rowIndex, field: "heure_fin", message: "L'heure de fin doit suivre l'heure de début" });
         continue;
       }
 
-      // Match classSubject by subject code
+      // Match classSubject by subject code (une matière inconnue de la classe est signalée, jamais devinée)
       const matiere = (row.matiere || "").toString().toLowerCase().trim();
-      const classSubjectId = csMap[matiere] || null;
+      const classSubjectId = matiere ? csMap[matiere] || null : null;
+      if (matiere && !classSubjectId) {
+        errors.push({ row: rowIndex, field: "matiere", message: `Matière « ${row.matiere} » inconnue pour cette classe (code de la matière attendu)` });
+        continue;
+      }
 
       schedulesToCreate.push({
         classId,
         classSubjectId,
         dayOfWeek,
-        startTime: row.heure_debut.toString(),
-        endTime: row.heure_fin.toString(),
+        startTime,
+        endTime,
         room: row.salle ? row.salle.toString() : null,
       });
+    }
+
+    // Tout ou rien (comme les autres imports, N46) : au moindre défaut, rien n'est écrit
+    if (errors.length > 0) {
+      return NextResponse.json({ error: "Import refusé : corrigez le fichier.", errors }, { status: 422 });
     }
 
     // Safe mode by default: update/create rows without deleting existing planning.
@@ -136,6 +161,7 @@ export const POST = createApiHandler(
 
     return NextResponse.json({
       imported: schedulesToCreate.length,
+      created: schedulesToCreate.length,
       errors,
       replaced: Boolean(replaceExisting),
     });

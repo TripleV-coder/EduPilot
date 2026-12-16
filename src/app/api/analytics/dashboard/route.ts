@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   getAdminDashboardData,
-  getGlobalDashboardData,
   getTeacherDashboardData,
   getStudentDashboardData,
   getParentDashboardData,
@@ -35,7 +34,7 @@ export const GET = createApiHandler(async (request, context) => {
       schoolId = requestedSchoolId;
     }
 
-    if (!schoolId && role !== "SUPER_ADMIN") {
+    if (!schoolId) {
       return NextResponse.json({ error: "Établissement (schoolId) requis pour les analytics" }, { status: 400 });
     }
 
@@ -73,10 +72,6 @@ export const GET = createApiHandler(async (request, context) => {
     );
 
     const handler = async () => {
-    if (!schoolId && role === "SUPER_ADMIN") {
-      const data = await getGlobalDashboardData(academicYearId, classId, periodId, subjectId);
-      return NextResponse.json(data);
-    }
 
     // Get academic year: use provided ID or fall back to current year
     let resolvedYear;

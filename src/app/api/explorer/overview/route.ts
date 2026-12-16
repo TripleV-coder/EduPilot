@@ -20,11 +20,9 @@ export const GET = createApiHandler(async (request, context) => {
     const published = { isActive: true, isPublic: true };
     // Connecté : périmètre de l'utilisateur (ses écoles), jamais toute la
     // plateforme — écoles, classes et enseignants ne sont pas sous RLS.
-    // SUPER_ADMIN garde la vue globale.
+    // SUPER_ADMIN : aucune école (SEC-04 tranche B) — comptages vides ; la vue globale est dans la console root.
     const session = context.session;
-    const scopedIds = !anonymous && session?.user.role !== "SUPER_ADMIN"
-      ? Array.from(new Set([getActiveSchoolId(session), ...getAccessibleSchoolIds(session)].filter((id): id is string => Boolean(id))))
-      : null;
+    const scopedIds = !anonymous ? Array.from(new Set([getActiveSchoolId(session), ...getAccessibleSchoolIds(session)].filter((id): id is string => Boolean(id)))) : null;
     const schoolScope = anonymous ? published : scopedIds ? { isActive: true, id: { in: scopedIds } } : { isActive: true };
     const countAll = () =>
       Promise.all([

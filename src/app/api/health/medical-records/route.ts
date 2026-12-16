@@ -77,7 +77,7 @@ export const GET = createApiHandler(
           return NextResponse.json({ error: "Profil étudiant non trouvé" }, { status: 404 });
         }
         where.studentId = ownStudentProfile.id;
-      } else if (session.user.role !== "SUPER_ADMIN") {
+      } else {
         where.student = { schoolId: session.user.schoolId! };
       }
 

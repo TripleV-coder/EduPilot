@@ -109,40 +109,14 @@ describe("POST /api/users/invite", () => {
     expect((await res.json()).error).toContain("pas autorisé");
   });
 
-  it("retourne 400 si un SUPER_ADMIN invite sans établissement", async () => {
+  it("refuse le SUPER_ADMIN, opérateur de la plateforme (403 PLATFORM_OPERATOR, SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: cuid("userroot"), schoolId: null }));
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      id: cuid("userroot"),
-      role: "SUPER_ADMIN",
-      schoolId: null,
-    } as never);
-
-    const res = await inviteRequest({ ...VALID_BODY, schoolId: undefined });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain("établissement");
+    const res = await inviteRequest({ ...VALID_BODY, schoolId: FIXTURES.schoolA });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
+    expect(prisma.user.create).not.toHaveBeenCalled();
   });
 
-  it("permet à un SUPER_ADMIN d'inviter un SCHOOL_ADMIN avec établissement (201)", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: cuid("userroot"), schoolId: null }));
-    vi.mocked(prisma.user.findUnique)
-      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SUPER_ADMIN", schoolId: null } as never)
-      .mockResolvedValueOnce(null);
-    vi.mocked(prisma.$transaction).mockImplementation(
-      async (fn: unknown) => (fn as (tx: typeof prisma) => Promise<unknown>)(prisma)
-    );
-    vi.mocked(prisma.user.create).mockResolvedValue({
-      id: cuid("usernew"),
-      email: "kofi@school.bj",
-      firstName: "Kofi",
-      lastName: "Ade",
-      role: "SCHOOL_ADMIN",
-    } as never);
-
-    const res = await inviteRequest({ ...VALID_BODY, role: "SCHOOL_ADMIN" });
-    expect(res.status).toBe(201);
-    const createdUser = vi.mocked(prisma.user.create).mock.calls[0][0].data;
-    expect(createdUser.schoolId).toBe(FIXTURES.schoolA);
-  });
 
   it("retourne 400 si l'email existe déjà", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("DIRECTOR", { id: INVITER_ID }));
@@ -188,9 +162,9 @@ describe("POST /api/users/invite", () => {
   });
 
   it("invite un TEACHER avec profil et affectation d'école", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: cuid("userroot"), schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: cuid("userroot"), schoolId: FIXTURES.schoolA }));
     vi.mocked(prisma.user.findUnique)
-      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SUPER_ADMIN", schoolId: null } as never)
+      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SCHOOL_ADMIN", schoolId: FIXTURES.schoolA } as never)
       .mockResolvedValueOnce(null);
     vi.mocked(prisma.$transaction).mockImplementation(
       async (fn: unknown) => (fn as (tx: typeof prisma) => Promise<unknown>)(prisma)
@@ -220,9 +194,9 @@ describe("POST /api/users/invite", () => {
   });
 
   it("invite un STUDENT avec matricule généré", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: cuid("userroot"), schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: cuid("userroot"), schoolId: FIXTURES.schoolA }));
     vi.mocked(prisma.user.findUnique)
-      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SUPER_ADMIN", schoolId: null } as never)
+      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SCHOOL_ADMIN", schoolId: FIXTURES.schoolA } as never)
       .mockResolvedValueOnce(null);
     vi.mocked(prisma.$transaction).mockImplementation(
       async (fn: unknown) => (fn as (tx: typeof prisma) => Promise<unknown>)(prisma)
@@ -245,9 +219,9 @@ describe("POST /api/users/invite", () => {
   });
 
   it("invite un PARENT avec profil parent", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: cuid("userroot"), schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: cuid("userroot"), schoolId: FIXTURES.schoolA }));
     vi.mocked(prisma.user.findUnique)
-      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SUPER_ADMIN", schoolId: null } as never)
+      .mockResolvedValueOnce({ id: cuid("userroot"), role: "SCHOOL_ADMIN", schoolId: FIXTURES.schoolA } as never)
       .mockResolvedValueOnce(null);
     vi.mocked(prisma.$transaction).mockImplementation(
       async (fn: unknown) => (fn as (tx: typeof prisma) => Promise<unknown>)(prisma)

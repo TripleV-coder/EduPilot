@@ -9,12 +9,16 @@ const AUTH_DIR = "e2e/.auth";
 type Account = { role: keyof typeof E2E_USERS; file: string };
 
 const accounts: Account[] = [
+    { role: "SUPER_ADMIN", file: `${AUTH_DIR}/super-admin.json` },
+    { role: "NETWORK_ADMIN_1", file: `${AUTH_DIR}/network-admin.json` },
     { role: "SCHOOL_ADMIN_1", file: `${AUTH_DIR}/admin.json` },
     { role: "SCHOOL_ADMIN_2", file: `${AUTH_DIR}/admin2.json` },
+    { role: "DIRECTOR_1", file: `${AUTH_DIR}/director.json` },
     { role: "TEACHER_1", file: `${AUTH_DIR}/teacher.json` },
     { role: "STUDENT_1", file: `${AUTH_DIR}/student.json` },
     { role: "PARENT_1", file: `${AUTH_DIR}/parent.json` },
     { role: "ACCOUNTANT_1", file: `${AUTH_DIR}/accountant.json` },
+    { role: "STAFF_1", file: `${AUTH_DIR}/staff.json` },
 ];
 
 async function loginAs(page: Page, email: string) {

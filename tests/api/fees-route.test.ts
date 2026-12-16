@@ -40,10 +40,10 @@ describe("GET /api/fees", () => {
     expect(prisma.fee.findMany).not.toHaveBeenCalled();
   });
 
-  it("retourne 400 sans école active", async () => {
+  it("retourne 400 sans école active — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost:3000/api/fees"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
   });
 
   it("bloque un schoolId hors périmètre (403)", async () => {

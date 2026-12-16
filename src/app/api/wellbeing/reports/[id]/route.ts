@@ -25,7 +25,7 @@ const updateReportSchema = z
 
 function buildScopedWhere(id: string, role: string, schoolId: string | undefined) {
     // Anti-IDOR : le périmètre école fait partie du where
-    return role === "SUPER_ADMIN" ? { id } : { id, schoolId };
+    return { id, schoolId };
 }
 
 /**

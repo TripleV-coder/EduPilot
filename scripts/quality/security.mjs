@@ -66,7 +66,7 @@ if (want("xff")) {
   check("H3", "12 échecs sur UN compte, XFF différent à chaque essai → 429", (st[429] || 0) > 0, JSON.stringify(st));
 }
 
-// H5 — IDOR inter-établissement sur subjects/categories/[id].
+// H5 — IDOR inter-établissement sur subject-categories/[id].
 if (want("idor") || want("tenant")) {
   const prisma = prismaForDisposableDb();
   const adminA = await login(ROLE_ACCOUNTS.SCHOOL_ADMIN, DEMO_PASSWORD);
@@ -77,21 +77,21 @@ if (want("idor") || want("tenant")) {
     if (want("idor")) {
       const other = await prisma.school.findFirst({ where: { id: { not: schoolA } }, select: { id: true } });
       const cat = await prisma.subjectCategory.upsert({
-        where: { id: "quality-idor-probe-category" },
+        where: { id: "cqidorprobe00000000000001" },
         update: { description: null, schoolId: other.id, isActive: true },
-        create: { id: "quality-idor-probe-category", schoolId: other.id, name: "QUALITY-IDOR", code: "QIDOR" },
+        create: { id: "cqidorprobe00000000000001", schoolId: other.id, name: "QUALITY-IDOR", code: "QIDOR" },
       });
-      const g = await fetch(`${BASE}/api/subjects/categories/${cat.id}`, { headers: { cookie: adminA.cookie } });
+      const g = await fetch(`${BASE}/api/subject-categories/${cat.id}`, { headers: { cookie: adminA.cookie } });
       check("H5", "GET catégorie d'une autre école", [403, 404].includes(g.status), `HTTP ${g.status}`);
-      const p = await fetch(`${BASE}/api/subjects/categories/${cat.id}`, {
+      const p = await fetch(`${BASE}/api/subject-categories/${cat.id}`, {
         method: "PATCH",
         headers: { cookie: adminA.cookie, "content-type": "application/json" },
         body: JSON.stringify({ description: "quality-idor-write" }),
       });
       const after = await prisma.subjectCategory.findUnique({ where: { id: cat.id } });
       check("H5", "PATCH catégorie d'une autre école", [403, 404].includes(p.status) && after?.description !== "quality-idor-write", `HTTP ${p.status}, persisté=${after?.description === "quality-idor-write"}`);
-      const d = await fetch(`${BASE}/api/subjects/categories/${cat.id}`, { method: "DELETE", headers: { cookie: adminA.cookie } });
-      // Le DELETE de cette route est une suppression logique (isActive=false).
+      const d = await fetch(`${BASE}/api/subject-categories/${cat.id}`, { method: "DELETE", headers: { cookie: adminA.cookie } });
+      // La route refuse, rien n'est supprimé.
       const still = await prisma.subjectCategory.findUnique({ where: { id: cat.id } });
       const deleted = !still || still.isActive === false;
       check("H5", "DELETE catégorie d'une autre école", [403, 404].includes(d.status) && !deleted, `HTTP ${d.status}, supprimée/désactivée=${deleted}`);

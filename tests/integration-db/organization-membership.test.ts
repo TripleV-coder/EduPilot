@@ -146,11 +146,12 @@ describe("Admissibilité : responsables d'une école du réseau", () => {
         expect((await add("inactiveA")).status).toBe(404);
     });
 
-    it("NETWORK_ADMIN sans école : refusé à un propriétaire, accepté par SUPER_ADMIN", async () => {
+    it("NETWORK_ADMIN sans école : refusé à un propriétaire ; le SUPER_ADMIN n'agit plus par cette route (SEC-04 tranche B)", async () => {
         as("owner");
         expect((await add("networkNoSchool")).status).toBe(404);
         as("root");
-        expect((await add("networkNoSchool")).status).toBe(201);
+        expect((await add("networkNoSchool")).status).toBe(403);
+        expect(await membershipOf("networkNoSchool")).toBeNull();
     });
 });
 
@@ -163,11 +164,11 @@ describe("Propriétaires protégés", () => {
         expect((await membershipOf("adminA2"))!.canManageSites).toBe(true);
     });
 
-    it("dernier propriétaire : jamais rétrogradé (409), même par lui-même ou par SUPER_ADMIN", async () => {
+    it("dernier propriétaire : jamais rétrogradé (409) par lui-même ; le SUPER_ADMIN est refusé (403)", async () => {
         as("owner");
         expect((await add("owner", { isOwner: false, canManageSites: true })).status).toBe(409);
         as("root");
-        expect((await add("owner", { isOwner: false })).status).toBe(409);
+        expect((await add("owner", { isOwner: false })).status).toBe(403);
         expect((await membershipOf("owner"))!.isOwner).toBe(true);
     });
 

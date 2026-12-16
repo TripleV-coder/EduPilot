@@ -81,19 +81,19 @@ describe("POST /api/import/teachers", () => {
     expect((await res.json()).error).toContain("Maximum 500");
   });
 
-  it("should return 400 when no school context", async () => {
+  it("should return 400 when no school context — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await POST(makeRequest("http://localhost/api/import/teachers", { method: "POST", body: makeBody([{ email: "t@school.bj", firstName: "A", lastName: "B" }]) }));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("Établissement actif requis");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
-  it("should return 400 when school does not exist", async () => {
+  it("should return 400 when school does not exist — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     vi.mocked(prisma.school.findUnique).mockResolvedValue(null);
     const res = await POST(makeRequest("http://localhost/api/import/teachers?schoolId=bad", { method: "POST", body: makeBody([]) }));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("Établissement introuvable");
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 403 when teacher quota is reached", async () => {
@@ -183,17 +183,12 @@ describe("POST /api/import/teachers", () => {
     expect(invalidateByPath).not.toHaveBeenCalled();
   });
 
-  it("should accept a schoolId in body for SUPER_ADMIN", async () => {
+  it("should accept a schoolId in body for SUPER_ADMIN — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const body = makeBody([{ email: "t@school.bj", firstName: "Jean", lastName: "Dupont" }], cuid("schoolx"));
     const res = await POST(makeRequest("http://localhost/api/import/teachers", { method: "POST", body }));
-    const result = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(result.created).toBe(1);
-    expect(prisma.user.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ schoolId: cuid("schoolx") }),
-    }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("should return 500 on unexpected database failure", async () => {

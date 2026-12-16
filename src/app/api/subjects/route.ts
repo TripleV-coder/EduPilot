@@ -19,12 +19,6 @@ export const GET = createApiHandler(
         const schoolId = requestedSchoolId || activeSchoolId;
 
         if (!schoolId) {
-            if (session.user.role === "SUPER_ADMIN") {
-                const allSubjects = await prisma.subject.findMany({
-                    orderBy: { name: "asc" },
-                });
-                return NextResponse.json(allSubjects);
-            }
             return NextResponse.json(translateError(API_ERRORS.INVALID_DATA, t), { status: 400 });
         }
 
@@ -61,14 +55,9 @@ export const GET = createApiHandler(
 
 export const POST = createApiHandler(
     async (request, { session }, t) => {
-        let schoolId = getActiveSchoolId(session);
+        const schoolId = getActiveSchoolId(session);
         const body = await request.json();
 
-        if (session.user.role === "SUPER_ADMIN") {
-            if (body.schoolId) {
-                schoolId = body.schoolId;
-            }
-        }
 
         if (!schoolId) {
             return NextResponse.json(translateError(API_ERRORS.INVALID_DATA, t), { status: 400 });

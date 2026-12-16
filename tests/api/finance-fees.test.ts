@@ -46,12 +46,12 @@ describe("GET /api/finance/fees", () => {
     expect(prisma.fee.findMany).not.toHaveBeenCalled();
   });
 
-  it("retourne 400 sans école (SUPER_ADMIN sans schoolId)", async () => {
+  it("retourne 400 sans école (SUPER_ADMIN sans schoolId) — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(NO_SCHOOL_ROOT);
     const res = await GET(makeRequest("http://localhost/api/finance/fees"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     // S6 : sélection d'école exigée du super-admin
-    expect((await res.json()).code).toBe("SCHOOL_REQUIRED");
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("liste les frais actifs de l'école", async () => {
@@ -117,14 +117,13 @@ describe("POST /api/finance/fees", () => {
     expect((await res.json()).error).toContain("hors périmètre");
   });
 
-  it("retourne 400 si l'utilisateur n'est associé à aucune école", async () => {
-    vi.mocked(auth).mockResolvedValue(NO_SCHOOL_ROOT);
-    const res = await POST(
-      makeRequest("http://localhost/api/finance/fees", { method: "POST", body: { name: "Scolarité T1", amount: 100000 } })
-    );
-    expect(res.status).toBe(400);
-    // S6 : sélection d'école exigée du super-admin
-    expect((await res.json()).code).toBe("SCHOOL_REQUIRED");
+  it("refuse le SUPER_ADMIN, opérateur de la plateforme (403 PLATFORM_OPERATOR)", async () => {
+      vi.mocked(auth).mockResolvedValue(NO_SCHOOL_ROOT);
+      const res = await POST(
+        makeRequest("http://localhost/api/finance/fees", { method: "POST", body: { name: "Scolarité T1", amount: 100000 } })
+      );
+      expect(res.status).toBe(403);
+      expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("crée le frais actif dans l'école cible (201)", async () => {

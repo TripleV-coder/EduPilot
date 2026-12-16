@@ -77,19 +77,18 @@ export const POST = createApiHandler(
         );
       }
 
-      if (session.user.role !== "SUPER_ADMIN") {
-        const targetUsers = await prisma.user.findMany({
-          where: { id: { in: userIds } },
-          select: { id: true, schoolId: true },
-        });
-        if (targetUsers.length !== userIds.length) {
-          return NextResponse.json({ error: "Utilisateurs invalides" }, { status: 400 });
-        }
-        const outOfScope = targetUsers.some(u => u.schoolId !== getActiveSchoolId(session));
-        if (outOfScope) {
-          return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-        }
+      const targetUsers = await prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, schoolId: true },
+      });
+      if (targetUsers.length !== userIds.length) {
+        return NextResponse.json({ error: "Utilisateurs invalides" }, { status: 400 });
       }
+      const outOfScope = targetUsers.some(u => u.schoolId !== getActiveSchoolId(session));
+      if (outOfScope) {
+        return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+      }
+    
 
       // Create notifications for all target users
       const notifications = await prisma.notification.createMany({

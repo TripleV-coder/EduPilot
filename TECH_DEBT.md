@@ -1,6 +1,6 @@
 # Registre de dette technique — EduPilot
 
-> Mis à jour le **2026-12-06** (mesure ci-dessous) ; référence détaillée du **2026-09-18** conservée.
+> Mis à jour le **2026-12-15** (phase 10, revue finale) ; référence détaillée du **2026-09-18** conservée.
 > Chiffres **mesurés** sur le dépôt, pas estimés.
 
 ## Méthode
@@ -9,6 +9,26 @@
 - **Impact** : 1 (cosmétique) → 5 (bloque la croissance)
 - **Risque** : 1 (négligeable) → 5 (sécurité / intégrité des données)
 - **Priorité** = Impact × Risque ÷ Effort
+
+## Mesure du 2026-12-15 (phase 10)
+
+| Indicateur | Valeur |
+|---|---|
+| Routes d'API | **359** ; hors `createApiHandler` : les 3 mêmes (`setup`, `auth/[...nextauth]`, `metrics`) |
+| `tsc --noEmit`, `tsc -p tsconfig.scripts.json`, `eslint src` | 0 erreur (le contrôle des scripts échouait sur une machine neuve, masqué par un `.tsbuildinfo` périmé : corrigé) |
+| Tests | 4 947 unitaires ; intégration sur base neuve (voir `docs/reprise/RAPPORT_FINAL.md`) ; E2E 96 passés, 15 ignorés |
+| `npm audit --omit=dev` | 0 vulnérabilité (15 dans les dépendances de développement seulement) |
+| Revue de code (high) + revue de sécurité | 12 + 2 constats confirmés, corrigés avec tests (TD-032 à TD-034) |
+
+## Mesure du 2026-12-13 (phase 05)
+
+| Indicateur | Valeur |
+|---|---|
+| Routes d'API | **358** |
+| Routes via `createApiHandler` | **355 / 358** — hors enveloppe, légitimement : `/api/setup` (avant toute session), `/api/auth/[...nextauth]` (next-auth) et `/api/metrics` (jeton Bearer comparé en temps constant, sans donnée personnelle) |
+| Routes qu'aucun test n'importe | **0** — les 9 de la mesure du 06/12 ont leur fichier (`staff`, `docs`, `modules`, `gamification/*`, `payments/initiate-batch`, `finance/reminders`, `calendar/holidays`, `root/integrations/test-whatsapp`) |
+| `tsc --noEmit`, `eslint src` | 0 erreur |
+| Tests « BUG » désactivés | **0** |
 
 ## Mesure du 2026-12-06 (branche feat/parcours-ux-mobile)
 
@@ -63,22 +83,26 @@ d'échecs de connexion).
 | TD-011 | SMS non branché sur `CommunicationTemplate` | 1j | 3 | 2 | 6,0 | ✅ **Corrigé 2026-08-03** |
 | TD-012 | Deux familles de primitives d'interface (`ui/` shadcn et `edu/` maison) | 15j | 3 | 1 | 0,2 | 🟡 Ouvert — **assumé**, à traiter par la refonte |
 | TD-013 | Deux jeux de jetons de style décrivant la même charte | 4j | 2 | 1 | 0,5 | 🟡 Ouvert — **assumé**, à traiter par la refonte |
-| TD-014 | 92 routes d'API sans aucun test unitaire | 8j | 3 | 3 | 1,1 | 🟡 Ouvert |
+| TD-014 | 92 routes d'API sans aucun test unitaire (mesure de couverture du 18/09) | 8j | 3 | 3 | 1,1 | 🟡 Réduit — les 9 routes sans test du 06/12 ont un fichier depuis le 13/12 ; le stock mesuré par couverture reste à traiter |
 | TD-015 | Accueil publique : 913 Ko de JS, animations au défilement (framer-motion) | 2j | 2 | 1 | 1,0 | ✅ **Corrigé 2026-11-06** (lot G : framer-motion retiré du projet, entrées CSS, une seule requête de chiffres) |
 | TD-016 | Deux systèmes de notification (sonner + Radix toast) | 2j | 1 | 1 | 0,5 | ✅ **Corrigé 2026-11-06** (lot G : sonner seul, `useToast` adaptateur) |
 | TD-017 | « Facturation en masse » sans modèle de données : la page envoie `{classLevelId, feeId, academicYearId}`, l'API attend `{paymentIds}` → toujours 400 | 3j | 3 | 2 | 2,0 | ✅ Corrigé 2026-09-19 (avis de paiement) |
 | TD-018 | Clôture d'année scolaire non implémentée (statut `CLOSED` jamais écrit, aucune API) | 3j | 3 | 2 | 2,0 | ✅ Corrigé 2026-09-19 |
 | TD-019 | Contributions aux cagnottes déclaratives : un parent enregistre une contribution « payée » sans aucune vérification | 2j | 3 | 3 | 1,5 | ✅ **Corrigé** (vérifié dans le code le 2026-11-06) |
 | TD-020 | Analyse IA d'un élève : un enseignant est limité à son école, pas à ses classes (les analyses de classe, elles, le sont) | 0,5j | 3 | 2 | 2,0 | ✅ **Corrigé** (vérifié dans le code le 2026-11-06) |
-| TD-021 | Attestation de bonne conduite émise sans consulter les incidents ; signatures « autorisation parentale » et « contrat » sans modèle ni écran | 1j | 2 | 2 | 1,0 | ✅ **Corrigé** (vérifié dans le code le 2026-11-06) |
+| TD-021 | Attestation de bonne conduite émise sans consulter les incidents ; signatures « autorisation parentale » et « contrat » sans modèle ni écran | 1j | 2 | 2 | 1,0 | ✅ **Corrigé 2026-12-13** — l'attestation consulte les incidents ; l'autorisation parentale se signe sur l'inscription à un événement, le contrat du personnel (texte libre) a son écran de rédaction et de signature |
 | TD-022 | Rôle STAFF : les API élèves, annonces et IA le refusent ; son menu est réduit à accueil, vie scolaire, paramètres | 2j | 2 | 2 | 1,0 | ✅ **Corrigé** (vérifié dans le code le 2026-11-06) |
 | TD-023 | Durée d'examen non contrôlée côté serveur sur le parcours de la page (session créée à la soumission, pas au démarrage) | 1j | 3 | 2 | 1,5 | ✅ **Corrigé** (vérifié dans le code le 2026-11-06) |
 | TD-024 | Pages qui lancent leurs requêtes avant leur PageGuard (403 inutiles quand le rôle est refusé) ; motif « sous-identifiant qui remplace la contrainte » à relire route par route (corrigé dans le cahier de notes) | 3j | 2 | 2 | 0,7 | ✅ **Corrigé** (vérifié dans le code le 2026-11-06) |
-| TD-026 | Routes d'API sans écran : création de modules de cours (`/api/modules*`), import d'emplois du temps / aperçu / modèles d'import (`/api/import/{schedules,preview,templates}`), sous-routes médicales `/api/medical-records/[id]/*` | 3j | 2 | 2 | 1,3 | 🟡 Ouvert — à brancher sur un écran ou retirer |
+| TD-026 | Routes d'API sans écran : modules de cours, import d'emplois du temps / aperçu / modèles d'import, sous-routes médicales | 3j | 2 | 2 | 1,3 | ✅ **Corrigé 2026-12-13** — éditeur de programme sur la fiche du cours ; import d'emploi du temps branché à l'écran d'import ; `import/preview` et `import/templates` retirés (la table `import_templates` reste, sans route) ; sous-routes médicales utilisées par l'onglet santé de l'élève |
 | TD-027 | WhatsApp : « envoyé » = accepté par Meta ; ni remise ni lecture suivies (webhook de statuts non codé, `WHATSAPP_VERIFY_TOKEN` retiré de .env.example) | 1j | 2 | 1 | 2,0 | ✅ Résolu le 2026-11-14 : statuts reçus par `/api/whatsapp/webhook` (signés Meta), suivis dans `communication_logs`, SMS de secours sur échec |
-| TD-028 | Tables `benchmark_snapshots` / `benchmark_snapshot_indicators` conservées sans usage (module retiré le 2026-11-06) | 0,5j | 1 | 1 | 2,0 | 🟡 Ouvert — supprimer après confirmation qu'aucune donnée n'est à garder |
-| TD-029 | Push web : réglage par appareil seulement (tout ou rien), pas de choix par type de notification | 1j | 2 | 1 | 2,0 | 🟡 Ouvert |
+| TD-028 | Tables `benchmark_snapshots` / `benchmark_snapshot_indicators` conservées sans usage (module retiré le 2026-11-06) | 0,5j | 1 | 1 | 2,0 | ✅ **Corrigé 2026-12-13** — supprimées par migration avec `subject_group_analyses` et `voice_campaign_translations` (projet jamais déployé, aucune donnée réelle) |
+| TD-029 | Push web : réglage par appareil seulement (tout ou rien), pas de choix par type de notification | 1j | 2 | 1 | 2,0 | ✅ **Corrigé 2026-12-13** — thèmes × canaux (`CommunicationPreference.mutedTopics`), les messages de sécurité ne sont jamais coupés |
 | TD-030 | Icônes d'installation en SVG seulement (`manifest.json`, `apple-touch-icon.svg`) : iOS exige un PNG pour l'icône d'écran d'accueil — or le push sur iPhone passe par l'application installée | 0,5j | 3 | 2 | 6,0 | ✅ **Corrigé 2026-11-06** (PNG 192/512/maskable + apple-touch-icon.png, tirés du logo) |
+| TD-031 | **Adresse électronique obligatoire pour chaque élève** (`User.email` unique, inscription et import) : la plupart des collégiens n'en ont pas, et en inventer contredit « zéro donnée factice » (audit collège A-03) | 2j | 5 | 2 | 5,0 | 🔴 **Ouvert** — décision produit à prendre avant un pilote en collège (compte élève facultatif, ou identifiant sans e-mail) |
+| TD-032 | `include: { user: true }` renvoyé au navigateur : la création d'un dossier d'orientation exposait l'empreinte du mot de passe et le secret 2FA de l'élève | 0,5j | 4 | 5 | 40,0 | ✅ **Corrigé 2026-12-15** (`USER_SECRETS_OMIT`, test d'intégration). Une exclusion globale (`omit` du client Prisma) serait plus sûre mais heurte le typage du client à contexte d'école : à reprendre |
+| TD-033 | Écran Orientation : liste d'élèves limitée aux 100 premiers (`/api/students?limit=100`), sans pagination | 0,5j | 2 | 1 | 4,0 | 🟡 Ouvert |
+| TD-034 | Pages et API dont la donnée suit l'école désignée par la requête (`canAccessSchool` sur un `schoolId` du corps) plutôt que l'école active : avec un cumul de rôles entre écoles, le rôle de direction pourrait s'exercer dans l'école où la personne n'est qu'enseignante. Corrigé pour `curriculum-config` ; le motif existe dans d'autres routes (≈ 99, antérieures) | 3j | 3 | 3 | 3,0 | 🟡 Ouvert — à balayer (comparer à `getActiveSchoolId` pour les écritures de direction) |
 
 ---
 
@@ -184,18 +208,25 @@ de l'état réel.
 
 ---
 
-## TD-014 — Routes d'API sans test *(ouvert)*
+## TD-014 — Routes d'API sans test *(réduit le 2026-12-13)*
 
 **92 des 288 routes** n'ont aucune ligne couverte par les tests unitaires
 (mesure du 2026-09-18, `npm run test:coverage`). Le chiffre global de 71,2 %
 vient des routes très testées ; il masque cette moitié d'angle mort.
 
-Atténuations en place : les 323 tests d'intégration sur PostgreSQL réel
-couvrent transversalement l'isolation entre établissements (balayage des 70
-routes `[id]`), les listes paginées, les limites de taille et les écritures
-sensibles ; `createApiHandler` applique session, rôles, permissions, limites de
-débit, taille de corps et maintenance à 286 routes sur 288, de sorte qu'une
-route non testée hérite quand même des garanties.
+Atténuations en place : les tests d'intégration sur PostgreSQL réel couvrent
+transversalement l'isolation entre établissements (balayage des routes `[id]`),
+les listes paginées, les limites de taille et les écritures sensibles ;
+`createApiHandler` applique session, rôles, permissions, limites de débit,
+taille de corps et maintenance à 355 routes sur 358, de sorte qu'une route non
+testée hérite quand même des garanties.
+
+Phase 05 (2026-12-13) : les **9 routes** qu'aucun test n'importait au 06/12 ont
+désormais un fichier dédié (`tests/api/staff.test.ts`, `docs.test.ts`,
+`gamification.test.ts`, `payments-initiate-batch.test.ts`,
+`finance-reminders.test.ts`, `root-integrations-test-whatsapp.test.ts`, plus
+`modules.test.ts` et `calendar-holidays.test.ts` déjà présents). Le stock des
+92 routes mesuré par couverture reste la référence à réduire.
 
 ---
 

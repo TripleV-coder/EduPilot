@@ -9,6 +9,7 @@ import { Permission } from "@/lib/rbac/permissions";
 import {
     Avatar,
     Badge,
+    Button,
     Card,
     Chip,
     MetricCard,
@@ -16,6 +17,7 @@ import {
 import { PageHeader, PageShell } from "@/components/layout/page-shell";
 import { PageEmpty, PageError, PageLoading } from "@/components/layout/page-states";
 import { AlumniCreateDialog } from "@/components/alumni/alumni-create-dialog";
+import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 
 type AlumniField = "Médecine" | "Tech" | "Droit" | "Business" | "Énergie" | "Autre";
 
@@ -63,6 +65,9 @@ export default function AlumniPage() {
 
 function AlumniPageContent() {
     const [filter, setFilter] = useState<Filter>("all");
+    const [editing, setEditing] = useState<Alumni | null>(null);
+    const [archiveTarget, setArchiveTarget] = useState<Alumni | null>(null);
+    const [archiving, setArchiving] = useState(false);
     const [data, setData] = useState<AlumniResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -107,8 +112,33 @@ function AlumniPageContent() {
     const jobLine = (a: Alumni) =>
         [a.currentRole, a.company].filter(Boolean).join(" · ") || "Profil à compléter";
 
+    const archive = async () => {
+        if (!archiveTarget) return;
+        setArchiving(true);
+        try {
+            const res = await fetch(`/api/alumni/${archiveTarget.id}`, { method: "DELETE", credentials: "include" });
+            if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Retrait impossible");
+            setArchiveTarget(null);
+            await load();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Retrait impossible");
+        } finally {
+            setArchiving(false);
+        }
+    };
+
     return (
         <>
+            {editing ? <AlumniCreateDialog editing={editing} onClose={() => setEditing(null)} onCreated={() => { setEditing(null); void load(); }} /> : null}
+            <ConfirmActionDialog
+                open={archiveTarget !== null}
+                onOpenChange={(open) => { if (!open) setArchiveTarget(null); }}
+                title="Retirer de l'annuaire ?"
+                description={archiveTarget ? `${archiveTarget.firstName} ${archiveTarget.lastName} n'apparaîtra plus dans l'annuaire. La fiche est archivée, pas effacée.` : undefined}
+                confirmLabel="Retirer"
+                isConfirmLoading={archiving}
+                onConfirm={() => void archive()}
+            />
             <PageShell>
                 <PageHeader
                     title="Réseau Alumni"
@@ -200,6 +230,14 @@ function AlumniPageContent() {
                                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
                                         <Badge variant={FIELD_VARIANT[a.field]} size="sm" icon="sparkle">{a.field}</Badge>
                                         {a.isMentor ? <Badge variant="success" size="sm">Mentor</Badge> : null}
+                                        <RoleActionGuard allowedRoles={["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR", "STAFF"]}>
+                                            <div style={{ display: "flex", gap: 6 }}>
+                                                <Button size="sm" variant="secondary" onClick={() => setEditing(a)}>Modifier</Button>
+                                                <RoleActionGuard allowedRoles={["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"]}>
+                                                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(a)}>Retirer</Button>
+                                                </RoleActionGuard>
+                                            </div>
+                                        </RoleActionGuard>
                                     </div>
                                 </div>
                             ))

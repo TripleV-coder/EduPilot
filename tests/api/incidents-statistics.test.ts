@@ -146,13 +146,12 @@ describe("GET /api/incidents/statistics", () => {
     expect(prisma.behaviorIncident.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ studentId: FIXTURES.studentA }) }));
   });
 
-  it("should not scope SUPER_ADMIN", async () => {
+  it("should not scope SUPER_ADMIN — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
     vi.mocked(prisma.behaviorIncident.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.behaviorIncident.count).mockResolvedValue(0);
     const res = await GET(makeRequest("http://localhost/api/incidents/statistics"), { session: makeSession("SUPER_ADMIN") });
-    expect(res.status).toBe(200);
-    const arg = vi.mocked(prisma.behaviorIncident.findMany).mock.calls[0][0];
-    expect(arg.where.student).toBeUndefined();
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 });

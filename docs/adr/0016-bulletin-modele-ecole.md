@@ -106,7 +106,7 @@ remplacée, jamais effacée). Rien n'est en production : acceptable, documenté 
 
 ## Contre-vérification (2026-12-08) : textes de l'exemple, zones d'origine, bombes, empreinte versionnée
 
-- **Étape « Textes du bulletin d'exemple »** (modèle REMPLI seulement). Rien n'est deviné : tout texte hors des cases de valeurs qui n'est pas reconnu avec certitude comme texte du modèle (intitulés reconnus, matières imprimées, en-tête institutionnel AU-DESSUS du tableau sans chiffre, date, identité de l'exemple ni intitulé non retenu) est présenté à l'école avec « garder » / « effacer ». Les textes à chiffre ou date, à identité de l'élève d'exemple, ou qui suivent naissance, né(e), parent, tuteur, téléphone, mention, sexe, absences, retards, appréciation, décision, conseil, observations, rang, effectif… sont PRÉ-COCHÉS « effacer ». Les textes « effacer » deviennent des zones nettoyées (retrait réel du flux ; refus si leur retrait emporterait du texte du modèle, vérifié à la validation). Tant que l'étape n'est pas validée par une personne, le modèle ne peut ni être prouvé ni produire. Le choix, qui et quand entrent dans la mise en page : `layoutHash` couvre les choix. Un modèle vierge n'a pas cette étape. Constat à l'origine : « Moyenne du trimestre : 14 », « Effectif 41 », « Né(e) le 12/03/2010 à Cotonou », « Parent : ADJOVI Paul Tel 97123456 », « Mention : Bien », « Rang 3 » étaient acceptés et imprimés sur le bulletin d'un autre élève ; reproduits dans `file-hygiene.test.ts` et `bulletin-templates.test.ts`.
+- **Étape « Textes du bulletin d'exemple »** (modèle REMPLI seulement). Rien n'est deviné : tout texte hors des cases de valeurs qui n'est pas reconnu avec certitude comme texte du modèle (intitulés reconnus, matières imprimées, en-tête institutionnel AU-DESSUS du tableau sans chiffre, date, identité de l'exemple ni intitulé non retenu) est présenté à l'école avec « garder » / « effacer ». Les textes à chiffre ou date, à identité de l'élève d'exemple, ou qui suivent naissance, né(e), parent, tuteur, téléphone, mention, sexe, absences, retards, appréciation, décision, conseil, observations, rang, effectif… sont PRÉ-COCHÉS « effacer ». Les textes « effacer » deviennent des zones nettoyées (retrait réel du flux ; refus si leur retrait emporterait du texte du modèle, vérifié à la validation). Tant que l'étape n'est pas validée par une personne, le modèle ne peut ni être prouvé ni produire. Le choix, qui et quand entrent dans la mise en page : `layoutHash` couvre les choix. Un modèle vierge n'avait pas cette étape (étendue à tout modèle le 2026-12-13, voir plus bas). Constat à l'origine : « Moyenne du trimestre : 14 », « Effectif 41 », « Né(e) le 12/03/2010 à Cotonou », « Parent : ADJOVI Paul Tel 97123456 », « Mention : Bien », « Rang 3 » étaient acceptés et imprimés sur le bulletin d'un autre élève ; reproduits dans `file-hygiene.test.ts` et `bulletin-templates.test.ts`.
 - **Zones d'origine persistées** : `layout.sampleValueBoxes` garde la zone de chaque valeur d'origine de l'exemple. Au rendu, à la confirmation et à l'essai de production, toute ancienne valeur doit être couverte par une zone nettoyée ACTUELLE, sinon refus. Déplacer une case d'un modèle rempli (PATCH) ajoute automatiquement l'ancienne zone aux zones nettoyées. Un modèle analysé avant ce contrôle (sans `keepOut` / `sampleValueBoxes`) n'est jamais contrôlé en silence : nouvelle analyse exigée (message clair). Les colonnes sont aussi comparées au texte imprimé (`keepOut`).
 - **Décompression bornée** (`safe-decode.ts`) : 20 Mo par flux et 50 Mo au total, refus clair au-delà ; une bombe Flate de 200 Mo décompressés (moins de 2 Mo de fichier) est refusée avant toute lecture. Le décodeur de pdf-lib (sans plafond) n'est plus utilisé sur les fichiers déposés.
 - **Délais** : lecture d'un dépôt et essai de production sous la limite de calcul (2 simultanés, file bornée) ; production d'un bulletin et d'une classe aussi ; le worker de reconnaissance de caractères dépassant 90 s est TERMINÉ et recréé (pas d'empilement). **Non fait : `worker_threads` / processus enfant** pour la lecture PDF et le rendu : le serveur Next regroupe le code applicatif (aucun point d'entrée JavaScript autonome livré pour un worker TypeScript), et le chargement de ces modules depuis un fichier séparé est un chantier de packaging à part. Mitigations en place : plafonds de taille décodée, de page, de dépôts, de concurrence, délai de requête.
@@ -128,11 +128,40 @@ remplacée, jamais effacée). Rien n'est en production : acceptable, documenté 
 `sharp` (déjà présent) sert à l'analyse des pixels. `next.config.js` : ces paquets sont externes
 (`serverExternalPackages`) et leurs données tracées (`outputFileTracingIncludes`).
 
+## « Rien gardé sans accord » : textes et images, tout modèle (2026-12-13, DECISIONS §9quinquies du 2026-12-08)
+
+- **Tout modèle, vierge ou rempli**, passe par l'étape « Textes et images du modèle » (`layout.textReview`, marquée
+  `reviewVersion: 2`). Gardés d'office : les intitulés reconnus et les matières imprimées dont le rapprochement est
+  exact (`subjectConfidence = 1`). L'en-tête institutionnel n'est plus gardé d'office : il est présenté, pré-coché
+  « garder » s'il ne porte aucune marque d'élève. Un modèle analysé avant (`reviewVersion` absent) est refusé avec
+  « déposez-le de nouveau » (contrôles, état et rendu).
+- **Images** (`images.ts`) : le flux de la page et, jusqu'à 4 niveaux, celui des objets de formulaire qu'il peint
+  sont parcourus ; chaque peinture d'image (« Do » d'un objet image, image en ligne « BI … EI ») est relevée avec sa
+  zone et une clé stable (chemin du flux + rang). Chaque image devient un élément `kind: "image"` de l'étape.
+  Pré-cochée « effacer » : petite (≤ 6 % de la page), à peu près carrée ou en portrait (hauteur/largeur 0,9 à 1,7)
+  et à hauteur des cases d'identité (± 40 points) — photo d'identité — ou posée sur la zone de signature.
+- **Retrait réel** : une image « effacer » est retirée du flux (page ou formulaire réécrit) ET de la liste des
+  ressources ; l'objet n'est donc pas recopié dans le document neuf du bulletin. Elle n'est pas une zone nettoyée
+  (aucun rectangle posé dessus). Le PDF produit est relu : une image effacée encore peinte au même endroit fait
+  refuser le rendu. Le retrait est essayé à blanc à la validation de l'étape (`checkCleanable`).
+- **Dessin dans une case de notes** : `read-pdf.ts` relève la zone de chaque tracé peint (courbes comprises) et de
+  chaque image ; un tracé entièrement à l'intérieur d'une case de valeur du tableau (rentrée de 1,5 point : ni
+  bordure, ni fond de case) fait refuser le dépôt, ligne et colonne nommées.
+- **Bornes** : 40 images au plus, 4 niveaux de formulaires, décompression bornée (`safe-decode.ts`), lecture sous
+  `withComputeLimit`. Un objet peint introuvable (« /Fantome Do ») fait refuser le modèle : rien n'est gardé faute
+  d'avoir pu le lire.
+- Tests : `tests/lib/bulletins-model/nothing-kept-without-consent.test.ts` (modèle vierge logo + photo, modèle rempli
+  avec photo, objet image absent du PDF relu, dessin dans une case, fichier piégé) ;
+  `tests/integration-db/bulletin-templates.test.ts` (validation exigée aussi pour un modèle vierge).
+
 ## Limites
 
 - Lecture : bulletins manuscrits, photographiés de travers ou très dégradés ; en-têtes de colonnes fusionnés
   sur plusieurs niveaux ; case de valeur sous l'intitulé (la valeur est cherchée à droite, ou dans la case
   voisine d'un tableau). La personne corrige en glissant les cases ; rien n'est deviné en silence.
 - Le texte dans un Form XObject n'est pas retiré : refus explicite.
+- Modèle **image ou scan** : la page entière est une image ; les textes reconnus sont présentés, mais une photo
+  ou un tampon inclus dans le scan ne sont pas repérés séparément (pas de détection d'images dans une image).
+- Une image peinte par un motif (« pattern ») ou une police Type 3 n'est pas repérée.
 - Un exemple rempli ne prouve que s'il est déposé avec le modèle.
 - Une seule page est utilisée.

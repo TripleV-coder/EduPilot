@@ -69,6 +69,15 @@ export const CLASS_FIELDS: FieldDefinition[] = [
     { key: "mainTeacherEmail", label: "Email prof principal", required: false, type: "email" },
 ];
 
+/** Emploi du temps d'UNE classe (choisie dans l'assistant) : un créneau par ligne. */
+export const SCHEDULE_FIELDS: FieldDefinition[] = [
+    { key: "jour", label: "Jour", required: true, type: "string", description: "lundi … samedi" },
+    { key: "heure_debut", label: "Heure de début", required: true, type: "string", description: "Ex: 08:00" },
+    { key: "heure_fin", label: "Heure de fin", required: true, type: "string", description: "Ex: 10:00" },
+    { key: "matiere", label: "Code de la matière", required: false, type: "string", description: "Ex: MATH" },
+    { key: "salle", label: "Salle", required: false, type: "string" },
+];
+
 export const PARENT_FIELDS: FieldDefinition[] = [
     { key: "firstName", label: "Prénom", required: true, type: "string" },
     { key: "lastName", label: "Nom", required: true, type: "string" },

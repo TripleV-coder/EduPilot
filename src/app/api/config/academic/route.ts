@@ -10,7 +10,7 @@ import { createApiHandler } from "@/lib/api/api-helpers";
 const WRITE_ROLES = ["SUPER_ADMIN", "SCHOOL_ADMIN", "DIRECTOR"];
 
 const patchSchema = z.object({
-    periodType: z.enum(["TRIMESTER", "SEMESTER", "HYBRID"]),
+    periodType: z.enum(["TRIMESTER", "SEMESTER"]),
     periodsCount: z.number().int().min(1).max(6).optional(),
     maxGrade: z.number().min(1).max(100).optional(),
     passingGrade: z.number().min(0).max(100).optional(),

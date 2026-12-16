@@ -212,6 +212,20 @@ describe("syncAllStudentsForSchool", () => {
     expect(result).toEqual({ processed: 1, errors: 1 });
   });
 
+  it("ne calcule pas les périodes qui n'ont pas commencé (instantané vide pris pour le dernier)", async () => {
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([{ studentId: "s1", classId: "cl1" }] as unknown as Enrollment[]);
+    vi.mocked(prisma.period.findMany).mockResolvedValue([{ id: "p1" }] as unknown as Period[]);
+    vi.mocked(generateStudentAnalytics).mockResolvedValue(snapshot() as unknown as AnalyticsSnapshotResult);
+
+    const before = Date.now();
+    await syncAllStudentsForSchool("school-started-only", "y1");
+
+    const where = vi.mocked(prisma.period.findMany).mock.calls.at(-1)?.[0]?.where as { academicYearId: string; startDate: { lte: Date } };
+    expect(where.academicYearId).toBe("y1");
+    expect(where.startDate.lte).toBeInstanceOf(Date);
+    expect(where.startDate.lte.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
   it("des demandes pendant un recalcul en cours donnent UN seul nouveau passage, pas des recalculs parallèles", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));

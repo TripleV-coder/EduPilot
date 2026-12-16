@@ -31,6 +31,7 @@ export function isRootUserEmail(email: string | null | undefined): boolean {
  */
 export function hasValidRootSession(session: Session | null): boolean {
     if (!session?.user) return false;
+    // Type b (SEC-04 tranche B) : accès à la console réservé à l'opérateur
     if (session.user.role !== "SUPER_ADMIN") return false;
     if (ROOT_EMAILS.length > 0 && !isRootUserEmail(session.user.email)) return false;
     return true;

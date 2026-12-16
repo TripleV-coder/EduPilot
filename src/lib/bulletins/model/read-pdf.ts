@@ -5,9 +5,9 @@
  * Choix du côté serveur : le fichier ne quitte jamais le serveur de l'école et
  * aucun worker navigateur n'est nécessaire (la CSP `worker-src` reste inchangée).
  */
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import type { ReadFill, ReadLine, ReadPage, ReadWord } from "./types";
+import { join } from "node:path";
+import { packageDir } from "./package-dir";
+import type { Box, ReadFill, ReadLine, ReadPage, ReadWord } from "./types";
 
 type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 
@@ -20,8 +20,7 @@ export function loadPdfJs(): Promise<PdfJs> {
 
 /** Dossier des polices standard de pdf.js (lues sur le disque, jamais téléchargées). */
 export function standardFontsUrl(): string {
-    const require = createRequire(import.meta.url);
-    return join(dirname(require.resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
+    return join(packageDir("pdfjs-dist"), "standard_fonts") + "/";
 }
 
 export class PdfReadError extends Error {}
@@ -78,6 +77,8 @@ interface Graphics {
     fills: ReadFill[];
     /** Une image couvre l'essentiel de la page : c'est un scan (avec ou sans couche de texte invisible). */
     fullPageImage: boolean;
+    /** Zone de chaque tracé peint (traits, courbes, formes) et de chaque image. */
+    marks: Box[];
 }
 
 /** Traits et rectangles pleins du dessin de la page (coordonnées en haut à gauche). */
@@ -88,6 +89,7 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
     const toTopLeft = (x: number, y: number): [number, number] => [x - left, top - y];
     const lines: ReadLine[] = [];
     const fills: ReadFill[] = [];
+    const marks: Box[] = [];
     let fullPageImage = false;
     const pageW = view[2] - view[0];
     const pageH = view[3] - view[1];
@@ -110,6 +112,8 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
             const width = Math.hypot(ctm[0], ctm[1]);
             const height = Math.hypot(ctm[2], ctm[3]);
             if (width >= pageW * 0.6 && height >= pageH * 0.6) fullPageImage = true;
+            const corners = [apply(ctm, 0, 0), apply(ctm, 1, 0), apply(ctm, 0, 1), apply(ctm, 1, 1)].map((p) => toTopLeft(p[0], p[1]));
+            marks.push(boxOf(corners));
         } else if (fn === OPS.setFillRGBColor) {
             const rgb = hexToRgb(args[0]);
             if (rgb) fillColor = rgb;
@@ -122,6 +126,8 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
             const subpaths: Array<Array<[number, number]>> = [];
             let current: Array<[number, number]> = [];
             const closed: boolean[] = [];
+            // Tous les points du tracé (courbes comprises) : zone du dessin
+            const drawn: Array<[number, number]> = [];
             let j = 0;
             while (j < data.length) {
                 const type = data[j++];
@@ -132,13 +138,21 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
                     }
                     const p = apply(ctm, data[j], data[j + 1]);
                     current = [toTopLeft(p[0], p[1])];
+                    drawn.push(current[0]);
                     j += 2;
                 } else if (type === 1) {
                     const p = apply(ctm, data[j], data[j + 1]);
                     current.push(toTopLeft(p[0], p[1]));
+                    drawn.push(current[current.length - 1]);
                     j += 2;
-                } else if (type === 2) j += 6;
-                else if (type === 3) j += 4;
+                } else if (type === 2 || type === 3) {
+                    const count = type === 2 ? 3 : 2;
+                    for (let k = 0; k < count; k++) {
+                        const p = apply(ctm, data[j + 2 * k], data[j + 2 * k + 1]);
+                        drawn.push(toTopLeft(p[0], p[1]));
+                    }
+                    j += 2 * count;
+                }
                 else if (type === 4) {
                     if (current.length > 0) {
                         current.push(current[0]);
@@ -149,6 +163,7 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
                 } else break;
             }
             if (current.length > 0) subpaths.push(current);
+            if (drawn.length > 0) marks.push(boxOf(drawn));
 
             for (const points of subpaths) {
                 const xs = points.map((p) => p[0]);
@@ -170,7 +185,15 @@ function extractGraphics(pdfjs: PdfJs, ops: { fnArray: number[]; argsArray: unkn
             }
         }
     }
-    return { lines, fills, fullPageImage };
+    return { lines, fills, fullPageImage, marks };
+}
+
+function boxOf(points: Array<[number, number]>): Box {
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
 interface TextItemLike {
@@ -246,7 +269,7 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfRead> {
         const opList = await pdfPage.getOperatorList();
         const graphics = extractGraphics(pdfjs, opList as unknown as { fnArray: number[]; argsArray: unknown[][] }, view);
         return {
-            page: { width: view[2] - view[0], height: view[3] - view[1], source: "PDF", words, lines: graphics.lines, fills: graphics.fills },
+            page: { width: view[2] - view[0], height: view[3] - view[1], source: "PDF", words, lines: graphics.lines, fills: graphics.fills, marks: graphics.marks },
             pageCount: doc.numPages,
             hasText: words.length > 0,
             isScan: graphics.fullPageImage,

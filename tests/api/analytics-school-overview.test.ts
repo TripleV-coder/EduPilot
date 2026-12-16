@@ -79,14 +79,11 @@ describe("GET /api/analytics/school/overview", () => {
     expect(res.status).toBe(403);
   });
 
-  it("super-admin sans école : vue d'ensemble vide (200)", async () => {
+  it("super-admin sans école : vue d'ensemble vide (200) — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/analytics/school/overview"), { session: makeSession("SUPER_ADMIN", { schoolId: null }) });
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    // Même forme que la vue normale, à zéro (le tableau de bord lit `overview`)
-    expect(body.overview).toMatchObject({ totalStudents: 0, averageGrade: "0.00", failureRate: 0 });
-    expect(body.periodComparison).toBeNull();
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("aucune année académique : vue d'ensemble vide (200), pas d'erreur", async () => {

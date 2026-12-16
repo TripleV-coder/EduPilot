@@ -57,8 +57,8 @@ export const GET = createApiHandler(async (request, { session }) => {
       };
 
       // Multi-tenant filtering: users only see announcements from their school
-      // SUPER_ADMIN can see all if no schoolId is provided in session (unlikely) or filters
-      if (session.user.role !== "SUPER_ADMIN" && getActiveSchoolId(session)) {
+      // Toujours bornées à l'école (SUPER_ADMIN compris, SEC-04 tranche B)
+      if (getActiveSchoolId(session)) {
         where.schoolId = getActiveSchoolId(session);
       }
 
@@ -154,7 +154,7 @@ export const POST = createApiHandler(
       const body = await request.json();
       const validatedData = createAnnouncementSchema.parse(body);
 
-      const targetSchoolId = session.user.role === "SUPER_ADMIN" ? (body.schoolId || getActiveSchoolId(session)) : getActiveSchoolId(session);
+      const targetSchoolId = getActiveSchoolId(session);
 
       if (!targetSchoolId) {
         return NextResponse.json(

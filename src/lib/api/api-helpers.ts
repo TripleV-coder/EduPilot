@@ -4,6 +4,7 @@
  */
 
 import { publicBaseUrl } from "@/lib/system/platform";
+import { PLATFORM_REFUSAL, PLATFORM_SCOPE_DENIED, isPlatformPath } from "@/lib/security/platform-scope";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { Permission, hasPermission, roleSatisfies, rolesSatisfy, roleAppliesAtSchool, effectiveSessionRoles, actingRoleAtSchool } from "@/lib/rbac/permissions";
@@ -22,7 +23,7 @@ import { createAuditLog } from "@/lib/security/audit-log";
 import { getEnabledModules } from "@/lib/modules/school-modules";
 import { InvalidCursorError } from "@/lib/api/pagination";
 import { ServiceUnavailableError, serviceUnavailableResponse } from "@/lib/resilience/errors";
-import { runWithDbContext } from "@/lib/db/db-context";
+import { runAsSystem, runWithDbContext } from "@/lib/db/db-context";
 import { dbContextForSession } from "@/lib/db/session-db-context";
 import { recordError, serverErrorReport } from "@/lib/monitoring/error-journal";
 import { subscriptionBlocksWrites } from "@/lib/billing/canonical-plans";
@@ -301,6 +302,7 @@ async function subscriptionGate(request: NextRequest, session: Session): Promise
     const method = (request.method ?? "").toUpperCase();
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
     const role = session.user.role;
+    // Plateforme (SUPER_ADMIN) : hors abonnement d'école, et sans accès aux écoles (platform-scope)
     if (role === "SUPER_ADMIN" || role === "PARENT" || role === "STUDENT") return null;
     if (isSubscriptionExemptPath(new URL(request.url).pathname)) return null;
     const schoolId = getActiveSchoolId(session);
@@ -597,7 +599,22 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
                 const url = new URL(request.url);
                 const querySchoolId = url.searchParams.get("schoolId");
 
-                if (session.user.role !== "SUPER_ADMIN") {
+                if (session.user.role === "SUPER_ADMIN") {
+                    // Opérateur de la plateforme (SEC-04 tranche B) : seules les routes de la plateforme et de
+                    // son compte lui sont ouvertes, même appelées sans passer par le proxy.
+                    if (!isPlatformPath(url.pathname)) {
+                        // Refus tracé : qui, quelle route, quelle méthode — aucune donnée d'école
+                        await runAsSystem("platform-scope:deny", () => createAuditLog({
+                            userId: session.user.id,
+                            action: PLATFORM_SCOPE_DENIED,
+                            entity: "PLATFORM",
+                            schoolId: null,
+                            newValues: { operation: `${request.method} ${url.pathname}`, outcome: "DENIED", reason: "PLATFORM_OPERATOR" },
+                            severity: "WARNING",
+                        }));
+                        return NextResponse.json({ error: PLATFORM_REFUSAL, code: "PLATFORM_OPERATOR" }, { status: 403 });
+                    }
+                } else {
                     const activeSchoolId = getActiveSchoolId(session);
 
                     if (!activeSchoolId) {
@@ -633,6 +650,7 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
             // Un module éteint n'est pas seulement masqué dans la navigation :
             // son API est fermée. Une école sans infirmerie ne détient aucune
             // donnée de santé, même par appel direct.
+            // SUPER_ADMIN : n'atteint ici que des routes de la plateforme (sans module d'école)
             if (options.requireAuth !== false && session?.user && session.user.role !== "SUPER_ADMIN") {
                 const moduleDefinition = moduleForApiPath(new URL(request.url).pathname);
                 const moduleSchoolId = moduleDefinition ? getActiveSchoolId(session) : null;
@@ -674,6 +692,7 @@ export function createApiHandler(handler: RouteHandler, options: HandlerOptions 
             // Une fonction n'est exercée que dans les écoles que ce rôle ouvre
             // (TEACHER+ACCOUNTANT : pas de finance au rattachement d'enseignement).
             // Absent de schoolIdsByRole : sessions anciennes, principal seul.
+            // SUPER_ADMIN : n'atteint ici que des routes de la plateforme (platform-scope)
             if (options.requireAuth !== false && session?.user && session.user.role !== "SUPER_ADMIN") {
                 const scoped = denyIfOutsideGrantingSchools(session, options);
                 if (scoped) return scoped;

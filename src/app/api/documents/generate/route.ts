@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { IncidentSeverity } from "@prisma/client";
 import { getSchoolParameters } from "@/lib/schools/school-parameters-store";
 import { incidentSeverityLabel } from "@/lib/labels/incidents";
+import { USER_SECRETS_OMIT } from "@/lib/db/user-secrets";
 
 /** Gravités dans l'ordre du paramètre « discipline » (1 → 4 ; 5 = jamais bloquant). */
 const SEVERITY_ORDER: IncidentSeverity[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
@@ -38,7 +39,7 @@ export const POST = createApiHandler(async (request, context) => {
         const student = await prisma.studentProfile.findUnique({
             where: { id: studentId },
             include: {
-                user: true,
+                user: { omit: USER_SECRETS_OMIT },
                 enrollments: {
                     where: academicYearId ? { academicYearId } : { status: "ACTIVE" },
                     include: {
@@ -52,7 +53,7 @@ export const POST = createApiHandler(async (request, context) => {
         if (!student) {
             return NextResponse.json({ error: "Étudiant non trouvé" }, { status: 404 });
         }
-        if (session.user.role !== "SUPER_ADMIN" && student.schoolId !== getActiveSchoolId(session)) {
+        if (student.schoolId !== getActiveSchoolId(session)) {
             return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
 

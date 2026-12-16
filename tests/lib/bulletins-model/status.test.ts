@@ -4,7 +4,7 @@ import { detectLayout } from "@/lib/bulletins/model/detect";
 import { layoutHash } from "@/lib/bulletins/model/controls";
 import { evaluateTemplate } from "@/lib/bulletins/model/status";
 import type { LevelRef, Scope } from "@/lib/bulletins/model/scope";
-import { buildTemplatePdf } from "../../helpers/bulletin-fixtures";
+import { buildTemplatePdf, validated } from "../../helpers/bulletin-fixtures";
 
 const levels: LevelRef[] = [
     { id: "l5", code: "5EME", name: "5ème", cycle: "SECONDARY_COLLEGE" },
@@ -21,7 +21,8 @@ const verified = (l: Awaited<ReturnType<typeof layout>>, cycles: Array<"PRIMARY"
 
 async function layout() {
     const { bytes } = await buildTemplatePdf({});
-    return detectLayout((await readPdf(bytes)).page, []).layout;
+    // Étape « textes et images » validée : ce fichier contrôle la preuve, pas cette étape
+    return validated(detectLayout((await readPdf(bytes)).page, []).layout);
 }
 
 describe("état d'un modèle : prouvé seulement si une preuve couvre cette mise en page", () => {
@@ -52,7 +53,7 @@ describe("état d'un modèle : prouvé seulement si une preuve couvre cette mise
     it("une case déplacée après la confirmation remet le modèle en brouillon", async () => {
         const l = await layout();
         const proof = { confirmation: { layoutHash: layoutHash(l), at: "x", by: "u" } };
-        const moved = { ...l, fields: l.fields.map((f, i) => (i === 0 ? { ...f, box: { ...f.box, y: f.box.y + 9 } } : f)) };
+        const moved = validated({ ...l, fields: l.fields.map((f, i) => (i === 0 ? { ...f, box: { ...f.box, y: f.box.y + 9 } } : f)) });
         const e = evaluateTemplate({ layout: moved, scope: college, proof }, levels);
         expect(e.status).toBe("DRAFT");
         if (e.status === "DRAFT") expect(e.reasons.join(" ")).toMatch(/changé depuis votre confirmation/);

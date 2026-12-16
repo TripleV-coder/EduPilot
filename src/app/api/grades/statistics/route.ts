@@ -64,7 +64,7 @@ export const GET = createApiHandler(
     const role = session.user.role;
     const activeSchoolId = getActiveSchoolId(session);
 
-    if (role !== "SUPER_ADMIN" && !activeSchoolId) {
+    if (!activeSchoolId) {
       return NextResponse.json(
         { error: "Accès refusé : aucun établissement associé", code: "NO_SCHOOL" },
         { status: 403 }
@@ -100,7 +100,7 @@ export const GET = createApiHandler(
     }
 
     const scope: GradeStatsScope = {
-      schoolId: role === "SUPER_ADMIN" ? null : activeSchoolId,
+      schoolId: activeSchoolId,
       classId,
       subjectId,
       periodId,

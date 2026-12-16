@@ -907,6 +907,22 @@
               "APPRENTISSAGE"
             ]
           },
+          "higherEducationTrack": {
+            "type": "string",
+            "enum": [
+              "UNIV_SCIENCES",
+              "UNIV_MEDECINE",
+              "UNIV_LETTRES",
+              "UNIV_FLASH",
+              "UNIV_DROIT",
+              "UNIV_ECONOMIE",
+              "UNIV_AGRO",
+              "EPAC",
+              "ENS",
+              "ENAM",
+              "ENEAM"
+            ]
+          },
           "rank": {
             "default": 1,
             "type": "integer",
@@ -939,7 +955,6 @@
         },
         "required": [
           "orientationId",
-          "recommendedSeries",
           "score",
           "justification"
         ]
@@ -1237,8 +1252,7 @@
             "type": "string",
             "enum": [
               "TRIMESTER",
-              "SEMESTER",
-              "HYBRID"
+              "SEMESTER"
             ]
           },
           "periodsCount": {
@@ -1365,8 +1379,7 @@
             "type": "string",
             "enum": [
               "TRIMESTER",
-              "SEMESTER",
-              "HYBRID"
+              "SEMESTER"
             ]
           },
           "startDate": {},
@@ -2992,7 +3005,7 @@
     "/api/admin/curriculum-config": {
       "get": {
         "summary": "GET /api/admin/curriculum-config",
-        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR.",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "admin"
         ],
@@ -3024,7 +3037,7 @@
       },
       "post": {
         "summary": "POST /api/admin/curriculum-config",
-        "description": "Session requise. Rôles : SUPER_ADMIN.",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "admin"
         ],
@@ -3059,7 +3072,7 @@
       },
       "patch": {
         "summary": "PATCH /api/admin/curriculum-config",
-        "description": "Session requise. Rôles : SUPER_ADMIN.",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "admin"
         ],
@@ -3094,7 +3107,7 @@
       },
       "delete": {
         "summary": "DELETE /api/admin/curriculum-config",
-        "description": "Session requise. Rôles : SUPER_ADMIN.",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "admin"
         ],
@@ -11846,6 +11859,40 @@
         }
       }
     },
+    "/api/grades/history": {
+      "get": {
+        "summary": "GET /api/grades/history",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR, TEACHER.",
+        "tags": [
+          "grades"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/grades/report-cards": {
       "get": {
         "summary": "GET /api/grades/report-cards",
@@ -12721,43 +12768,6 @@
         }
       }
     },
-    "/api/import/preview": {
-      "post": {
-        "summary": "POST /api/import/preview",
-        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR. Permissions : STUDENT_READ.",
-        "tags": [
-          "import"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      }
-    },
     "/api/import": {
       "post": {
         "summary": "POST /api/import",
@@ -12884,195 +12894,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      }
-    },
-    "/api/import/templates/{id}": {
-      "get": {
-        "summary": "GET /api/import/templates/{id}",
-        "description": "Session requise. Rôles : ALLOWED_TEMPLATE_ROLES.",
-        "tags": [
-          "import"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "put": {
-        "summary": "PUT /api/import/templates/{id}",
-        "description": "Session requise. Rôles : ALLOWED_TEMPLATE_ROLES.",
-        "tags": [
-          "import"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "delete": {
-        "summary": "DELETE /api/import/templates/{id}",
-        "description": "Session requise. Rôles : ALLOWED_TEMPLATE_ROLES.",
-        "tags": [
-          "import"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ]
-    },
-    "/api/import/templates": {
-      "get": {
-        "summary": "GET /api/import/templates",
-        "description": "Session requise. Rôles : ALLOWED_TEMPLATE_ROLES.",
-        "tags": [
-          "import"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/import/templates",
-        "description": "Session requise. Rôles : ALLOWED_TEMPLATE_ROLES.",
-        "tags": [
-          "import"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -15363,7 +15184,7 @@
     "/api/orientation/batch-analyze": {
       "post": {
         "summary": "POST /api/orientation/batch-analyze",
-        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR.",
+        "description": "Session requise. Rôles : SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "orientation"
         ],
@@ -19306,41 +19127,6 @@
           }
         }
       },
-      "delete": {
-        "summary": "DELETE /api/schools/{id}",
-        "description": "Session requise. Rôles : SUPER_ADMIN. Permissions : SCHOOL_DELETE.",
-        "tags": [
-          "schools"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
       "parameters": [
         {
           "name": "id",
@@ -19404,51 +19190,6 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/schools",
-        "description": "Session requise. Rôles : SUPER_ADMIN. Permissions : SCHOOL_CREATE.",
-        "tags": [
-          "schools"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/schoolSchema"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -19613,7 +19354,7 @@
       },
       "post": {
         "summary": "POST /api/signatures",
-        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR, PARENT.",
+        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR, PARENT, STAFF, TEACHER, ACCOUNTANT.",
         "tags": [
           "signatures"
         ],
@@ -19719,6 +19460,75 @@
       },
       "post": {
         "summary": "POST /api/staff/attendance",
+        "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR.",
+        "tags": [
+          "staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/staff/contracts": {
+      "get": {
+        "summary": "GET /api/staff/contracts",
+        "description": "Session requise. Rôles : ...STAFF_MEMBER_ROLES, SUPER_ADMIN.",
+        "tags": [
+          "staff"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/staff/contracts",
         "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "staff"
@@ -20916,189 +20726,6 @@
         "description": "Session requise. Rôles : SUPER_ADMIN, SCHOOL_ADMIN, DIRECTOR.",
         "tags": [
           "subject-categories"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      }
-    },
-    "/api/subjects/categories/{id}": {
-      "get": {
-        "summary": "GET /api/subjects/categories/{id}",
-        "description": "Session requise.",
-        "tags": [
-          "subjects"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "patch": {
-        "summary": "PATCH /api/subjects/categories/{id}",
-        "description": "Session requise. Rôles : MANAGE_ROLES.",
-        "tags": [
-          "subjects"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "delete": {
-        "summary": "DELETE /api/subjects/categories/{id}",
-        "description": "Session requise. Rôles : MANAGE_ROLES.",
-        "tags": [
-          "subjects"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ]
-    },
-    "/api/subjects/categories": {
-      "get": {
-        "summary": "GET /api/subjects/categories",
-        "description": "Session requise.",
-        "tags": [
-          "subjects"
-        ],
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/subjects/categories",
-        "description": "Session requise. Rôles : MANAGE_ROLES.",
-        "tags": [
-          "subjects"
         ],
         "security": [
           {
@@ -22345,6 +21972,69 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/user/notification-preferences": {
+      "get": {
+        "summary": "GET /api/user/notification-preferences",
+        "description": "Session requise.",
+        "tags": [
+          "user"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "put": {
+        "summary": "PUT /api/user/notification-preferences",
+        "description": "Session requise.",
+        "tags": [
+          "user"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"

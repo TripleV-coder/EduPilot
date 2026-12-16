@@ -5,6 +5,7 @@ import { logger } from "@/lib/utils/logger";
 import { z } from "zod";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { createApiHandler } from "@/lib/api/api-helpers";
+import { isPostBacLevel } from "@/lib/benin/higher-education";
 
 export const POST = createApiHandler(async (request, context) => {
     try {
@@ -19,19 +20,29 @@ export const POST = createApiHandler(async (request, context) => {
         const orientation = await prisma.studentOrientation.findFirst({
             where: {
                 id,
-                ...(session.user.role === "SUPER_ADMIN" ? {} : { student: { schoolId: getActiveSchoolId(session) } }),
+                ...({ student: { schoolId: getActiveSchoolId(session) } }),
             },
-            select: { id: true, status: true },
+            select: { id: true, status: true, classLevel: { select: { code: true } } },
         });
 
         if (!orientation) {
             return NextResponse.json({ error: "Dossier d'orientation introuvable" }, { status: 404 });
         }
 
+        // Post-BAC (filière du supérieur) : élèves de Terminale seulement ; une série du lycée ne leur est plus proposée
+        const postBac = isPostBacLevel(orientation.classLevel?.code);
+        if (data.higherEducationTrack && !postBac) {
+            return NextResponse.json({ error: "Une filière d'études supérieures ne se propose qu'à un élève de Terminale." }, { status: 400 });
+        }
+        if (data.recommendedSeries && postBac) {
+            return NextResponse.json({ error: "Un élève de Terminale s'oriente vers une filière d'études supérieures, pas vers une série du lycée." }, { status: 400 });
+        }
+
         const newRecommendation = await prisma.orientationRecommendation.create({
             data: {
                 orientationId: data.orientationId,
-                recommendedSeries: data.recommendedSeries,
+                recommendedSeries: data.recommendedSeries ?? null,
+                higherEducationTrack: data.higherEducationTrack ?? null,
                 rank: data.rank,
                 score: data.score,
                 justification: data.justification,

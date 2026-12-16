@@ -35,19 +35,15 @@ describe("GET /api/dashboard/nav-counts", () => {
     expect(res.status).toBe(401);
   });
 
-  it("calcule les compteurs SUPER_ADMIN (réseau)", async () => {
+  it("calcule les compteurs SUPER_ADMIN (réseau) — refusé à l'opérateur de la plateforme (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: USER_ID }));
     vi.mocked(prisma.school.count).mockResolvedValue(12);
     vi.mocked(prisma.user.count).mockResolvedValue(340);
     vi.mocked(prisma.notification.count).mockResolvedValue(4);
 
     const res = await GET(makeRequest("http://localhost:3000/api/dashboard/nav-counts"));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      networkSchools: 12,
-      networkUsers: 340,
-      networkAlerts: 4,
-    });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("calcule les compteurs DIRECTOR (école)", async () => {
@@ -152,17 +148,14 @@ describe("GET /api/dashboard/nav-counts", () => {
   });
 
   it("tolère l'échec du compteur de notifications (dégradé à 0)", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { id: USER_ID }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN", { id: USER_ID }));
     vi.mocked(prisma.school.count).mockResolvedValue(1);
     vi.mocked(prisma.user.count).mockResolvedValue(2);
     vi.mocked(prisma.notification.count).mockRejectedValue(new Error("db down"));
 
     const res = await GET(makeRequest("http://localhost:3000/api/dashboard/nav-counts"));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      networkSchools: 1,
-      networkUsers: 2,
-      networkAlerts: 0,
-    });
+    // Compteur de notifications en échec : dégradé à 0, la réponse reste servie
+    expect(await res.json()).toMatchObject({ notifications: 0 });
   });
 });

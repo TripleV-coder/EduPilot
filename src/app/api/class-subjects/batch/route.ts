@@ -34,7 +34,6 @@ export const POST = createApiHandler(
     const schoolContext = requireSchoolContext(session);
     if (schoolContext) return schoolContext;
     const activeSchoolId = getActiveSchoolId(session);
-    const checksTenant = session.user.role !== "SUPER_ADMIN";
 
     const assignments = validated.assignments;
     const classIds = Array.from(new Set(assignments.map((a) => a.classId)));
@@ -44,10 +43,8 @@ export const POST = createApiHandler(
     );
 
     const [subjects, teachers, existingLinks] = await Promise.all([
-      checksTenant
-        ? prisma.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, schoolId: true } })
-        : Promise.resolve([]),
-      checksTenant && teacherIds.length > 0
+      prisma.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, schoolId: true } }),
+      teacherIds.length > 0
         ? prisma.teacherProfile.findMany({ where: { id: { in: teacherIds } }, select: { id: true } })
         : Promise.resolve([]),
       prisma.classSubject.findMany({
@@ -75,8 +72,8 @@ export const POST = createApiHandler(
       const classAssignments = assignments.filter((a) => a.classId === classId);
 
       for (const assignment of classAssignments) {
-        // En mode non-SUPER_ADMIN, on vérifie l'appartenance au même tenant (école).
-        if (checksTenant) {
+        // Appartenance à la même école, pour tous (SUPER_ADMIN compris : SEC-04 tranche B).
+        {
           const subjectSchoolId = subjectSchools.get(assignment.subjectId);
           if (!subjectSchoolId) {
             return NextResponse.json({ error: "Matière introuvable" }, { status: 404 });

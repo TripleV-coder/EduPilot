@@ -55,7 +55,7 @@ export default function SchoolPaymentsSettingsPage() {
 function SchoolPaymentsContent() {
     const { schoolId } = useSchool();
     const { data: session } = useSession();
-    const canWrite = session?.user?.role === "SCHOOL_ADMIN" || session?.user?.role === "SUPER_ADMIN";
+    const canWrite = session?.user?.role === "SCHOOL_ADMIN";
     const url = schoolId ? `/api/schools/${schoolId}/payment-accounts` : null;
     const { data, error, isLoading, mutate } = useSWR<AccountsResponse>(url, fetcher, { revalidateOnFocus: false });
 

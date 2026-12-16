@@ -62,15 +62,23 @@ Un bulletin déjà rempli est **nettoyé** avant d'être rempli de nouveau : seu
 L'application refuse, en expliquant pourquoi :
 - un PDF avec des **champs de formulaire ou des annotations** : enregistrez-le « à plat » (Imprimer, puis Enregistrer en PDF) ;
 - un bulletin déjà rempli qui contient, **en dehors des cases de notes**, des textes qui ne font pas partie du bulletin (absences, appréciations, décision du conseil, moyennes de la classe, nom de l'élève d'exemple ailleurs que dans sa case) : l'application vous liste ces textes ; déposez un bulletin vierge ou retirez-les ;
-- un fichier dont les anciennes valeurs ne peuvent pas être effacées proprement.
+- un fichier dont les anciennes valeurs ne peuvent pas être effacées proprement ;
+- un modèle avec un **dessin dans une case de notes** (trait, forme ou image) : il resterait sous les notes ; l'application indique la ligne et la colonne, retirez-le et déposez de nouveau ;
+- un fichier piégé ou démesuré (trop d'images, objets introuvables, contenu qui se décompresse en une taille énorme) : il est refusé sans gêner le reste de l'application.
 
-### Étape « Textes du bulletin d'exemple » ✅
-Si vous déposez un bulletin **déjà rempli**, l'application vous montre, avant tout, **chaque texte** qu'elle ne reconnaît pas comme faisant partie du modèle (hors des cases de notes) : par exemple « Né(e) le 12/03/2010 à Cotonou », « Parent : … Tél … », « Mention : Bien », « Rang 3 », « Absences : 3 », « Moyenne du trimestre : 14 ». Pour chacun, vous choisissez **Garder** (il s'imprimera sur tous les bulletins) ou **Effacer** (il disparaît de tous les bulletins).
-- Les textes qui contiennent un chiffre ou une date, le nom de l'élève d'exemple, ou qui suivent un intitulé qui ne fait pas partie du bulletin (naissance, parent, téléphone, mention, absences, appréciation, rang, effectif…) sont **déjà cochés « Effacer »**.
-- L'en-tête de l'école au-dessus du tableau (République, ministère, nom, devise, adresse), s'il ne contient ni chiffre ni information d'élève, est gardé sans question.
+### Étape « Textes et images du modèle » ✅
+**Rien n'est gardé sans votre accord**, que votre bulletin soit vierge ou déjà rempli. Avant tout, l'application vous montre :
+- **chaque texte** qu'elle ne reconnaît pas avec certitude, en dehors des cases de notes : l'en-tête de l'école (République, ministère, nom, devise, adresse), mais aussi par exemple « Né(e) le 12/03/2010 à Cotonou », « Parent : … Tél … », « Mention : Bien », « Rang 3 », « Absences : 3 » ;
+- **chaque image** du bulletin (logo, photo, tampon, signature scannée), avec sa vignette.
+
+Seuls les intitulés reconnus (Coef, Moyenne, Rang, Nom, Classe…) et les noms de matières de votre école ne vous sont pas demandés : ils font partie du modèle.
+
+Pour chaque élément, vous choisissez **Garder** (il s'imprimera sur tous les bulletins) ou **Effacer** (il disparaît de tous les bulletins : il est retiré du fichier, pas caché sous un rectangle blanc).
+- Ce qui ressemble à une information d'élève est **déjà coché « Effacer »** : un texte avec un chiffre ou une date, le nom de l'élève d'exemple, un texte qui suit un intitulé qui ne fait pas partie du bulletin (naissance, parent, téléphone, mention, absences, appréciation, rang, effectif…), une **photo d'identité** (petite image en portrait à hauteur des cases de l'élève), une image posée dans la **zone de signature** (l'application y met elle-même la signature, le cachet et le code de vérification de l'école).
+- Le reste (en-tête de l'école, logo) est coché « Garder » : vérifiez quand même.
 - Cliquez **« Valider ces choix »** : tant que ce n'est pas fait, le modèle ne peut pas être prouvé et aucun bulletin n'est produit. Si vous changez un choix ou déplacez une case, il faut valider de nouveau.
-- Un bulletin vierge n'a pas cette étape.
 - Si vous **déplacez une case** d'un bulletin d'exemple, l'ancien emplacement de la valeur reste effacé : l'ancienne valeur ne peut jamais apparaître ailleurs.
+- Un modèle déposé avant cette règle doit être **déposé de nouveau** pour être relu.
 
 ### Brouillon et prouvé ✅
 - **Brouillon** : aucun bulletin n'est produit depuis ce modèle.

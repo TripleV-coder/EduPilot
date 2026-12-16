@@ -227,7 +227,7 @@ describe("Dernier rempart : la RLS PostgreSQL suit le même périmètre", () => 
 });
 
 describe("SUPER_ADMIN : pas de régression", () => {
-    it("école sélectionnée : élèves, notes et paiements de cette école lisibles, rien d'une autre", async () => {
+    it("rattaché à une école : ni élèves, ni notes, ni paiements (SEC-04 tranche B)", async () => {
         const root = (await prisma.user.create({
             data: { email: `${uniqueCode("s5d-root")}@integration.test`, password: "x", firstName: "Root", lastName: "S5", role: "SUPER_ADMIN" },
         })).id;
@@ -235,11 +235,12 @@ describe("SUPER_ADMIN : pas de régression", () => {
         // Fiche de l'élève (et non la liste : pour le super-admin, /api/students
         // ignore l'école et liste tous les établissements — constat hors S5, signalé)
         const student = await callRoute(getStudent, { path: `/api/students/${A2.ids.student}`, params: { id: A2.ids.student } });
-        expect(student.status).toBe(200);
-        expect(text((await callRoute(listGrades, { path: `/api/grades?studentId=${A2.ids.student}` })).body)).toContain(A2.ids.grade);
+        expect(student.status).toBe(403);
+        const grades = await callRoute(listGrades, { path: `/api/grades?studentId=${A2.ids.student}` });
+        expect(grades.status).toBe(403);
+        expect(text(grades.body)).not.toContain(A2.ids.grade);
         const payments = await callRoute(listFinancePayments, { path: "/api/finance/payments" });
-        expect(payments.status).toBe(200);
-        expect(text(payments.body)).toContain(A2.ids.payment);
-        expect(text(payments.body)).not.toContain(B1.ids.payment);
+        expect(payments.status).toBe(403);
+        expect(text(payments.body)).not.toContain(A2.ids.payment);
     });
 });

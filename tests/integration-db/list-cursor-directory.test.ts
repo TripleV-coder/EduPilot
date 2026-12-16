@@ -94,12 +94,10 @@ beforeAll(async () => {
 });
 
 describe("Lot 3 — organisations : curseur sur le nom", () => {
-  it("parcourt les organisations par nom (super-admin)", async () => {
+  it("le super-admin parcourt les organisations dans sa console, pas par la route des réseaux (SEC-04 tranche B)", async () => {
     actAs(ROOT);
-    const pages = await collect(organizations, `/api/organizations?search=${encodeURIComponent(tag)}&limit=2`);
-
-    expect(pages[0].pagination.total).toBe(3);
-    expect(ids(pages)).toEqual([orgIds.A, orgIds.B, orgIds.C]);
+    const res = await callRoute(organizations, { path: `/api/organizations?search=${encodeURIComponent(tag)}&limit=2` });
+    expect(res.status).toBe(403);
   });
 
   it("console root : même parcours, et ?page= n'est plus lu (Lot 8)", async () => {

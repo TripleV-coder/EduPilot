@@ -31,7 +31,8 @@ export const GET = createApiHandler(async (request, context) => {
     const where: Prisma.DataAccessRequestWhereInput = {};
 
     // Role-based filtering
-    const isAdmin = roleSatisfies(session.user.role, ["SUPER_ADMIN", "SCHOOL_ADMIN"]);
+    // L'opérateur de la plateforme ne lit que ses propres demandes (invariant 1 : aucune donnée d'école).
+    const isAdmin = roleSatisfies(session.user.role, ["SCHOOL_ADMIN"]);
 
     if (!isAdmin) {
       // Non-admins can only see their own requests

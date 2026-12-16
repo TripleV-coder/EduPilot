@@ -37,8 +37,10 @@ export function EduSidebar() {
         [role, assigned, offeredLevels, enabledModules, schoolCtx.schoolId, session?.user?.schoolIdsByRole]
     );
 
+    // La console de la plateforme n'a pas de compteurs d'école : la route est
+    // refusée au SUPER_ADMIN par le périmètre SEC-04.
     const { data: counts } = useSWR<NavCounts>(
-        session?.user ? `/api/dashboard/nav-counts?role=${role}` : null,
+        session?.user && role !== "SUPER_ADMIN" ? `/api/dashboard/nav-counts?role=${role}` : null,
         fetcher,
         { revalidateOnFocus: false, dedupingInterval: 60000, shouldRetryOnError: false }
     );
@@ -49,6 +51,7 @@ export function EduSidebar() {
     // enseignant multi-écoles, direction avec annexes). Il n'existait que dans
     // Analyses ; les familles naviguent par enfant, sans école active à choisir.
     const switchableSchools =
+        // Type b (SEC-04 tranche B) : pas de sélecteur d'école pour l'opérateur, qui n'en a aucune
         role !== "PARENT" && role !== "STUDENT" && role !== "SUPER_ADMIN" ? schoolCtx.accessibleSchools.filter((s) => s.isActive) : [];
     const canSwitchSchool = switchableSchools.length > 1;
 

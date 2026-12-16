@@ -39,18 +39,17 @@ export const GET = createApiHandler(
       }
       where.teacherId = ownProfile.id;
     } else if (teacherId) {
-      if (session.user.role !== "SUPER_ADMIN") {
-        const teacher = await prisma.teacherProfile.findUnique({
-          where: { id: teacherId },
-          select: { schoolId: true },
-        });
-        if (!teacher) {
-          return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
-        }
-        if (!activeSchoolId || !(await isTeacherAssignedToSchool(teacherId, activeSchoolId))) {
-          return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
-        }
+      const teacher = await prisma.teacherProfile.findUnique({
+        where: { id: teacherId },
+        select: { schoolId: true },
+      });
+      if (!teacher) {
+        return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
       }
+      if (!activeSchoolId || !(await isTeacherAssignedToSchool(teacherId, activeSchoolId))) {
+        return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
+      }
+    
       where.teacherId = teacherId;
     }
 
@@ -109,31 +108,30 @@ export const POST = createApiHandler(
       return NextResponse.json({ error: "Classe introuvable" }, { status: 404 });
     }
 
-    if (session.user.role !== "SUPER_ADMIN") {
-      const subject = await prisma.subject.findUnique({
-        where: { id: validatedData.subjectId },
+    const subject = await prisma.subject.findUnique({
+      where: { id: validatedData.subjectId },
+      select: { schoolId: true },
+    });
+    if (!subject) {
+      return NextResponse.json({ error: "Matière introuvable" }, { status: 404 });
+    }
+    if (subject.schoolId !== schoolClass.schoolId) {
+      return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
+    }
+
+    if (validatedData.teacherId) {
+      const teacher = await prisma.teacherProfile.findUnique({
+        where: { id: validatedData.teacherId },
         select: { schoolId: true },
       });
-      if (!subject) {
-        return NextResponse.json({ error: "Matière introuvable" }, { status: 404 });
+      if (!teacher) {
+        return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
       }
-      if (subject.schoolId !== schoolClass.schoolId) {
+      if (!activeSchoolId || !(await isTeacherAssignedToSchool(validatedData.teacherId, schoolClass.schoolId))) {
         return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
       }
-
-      if (validatedData.teacherId) {
-        const teacher = await prisma.teacherProfile.findUnique({
-          where: { id: validatedData.teacherId },
-          select: { schoolId: true },
-        });
-        if (!teacher) {
-          return NextResponse.json({ error: "Enseignant introuvable" }, { status: 404 });
-        }
-        if (!activeSchoolId || !(await isTeacherAssignedToSchool(validatedData.teacherId, schoolClass.schoolId))) {
-          return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
-        }
-      }
     }
+  
 
     // Check if already exists
     const existing = await prisma.classSubject.findFirst({

@@ -1,3 +1,4 @@
+import { sameSubSector } from "@/lib/benin/levels";
 import type { UserRole } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { runAsSystem } from "@/lib/db/db-context";
@@ -74,11 +75,9 @@ export async function getSchoolAccessForAssignedRoles(input: {
 async function computeAccessibleSchoolIds(input: SchoolAccessInput) {
   const { userId, role, primarySchoolId } = input;
 
-  // P2: SUPER_ADMIN intentionally gets an empty array here.
-  // SUPER_ADMIN bypasses school-level filtering via getSchoolFilter() returning {} (no schoolId filter).
-  // The empty array signals "no per-school restriction" — front-end code should use role checks, not this array.
+  // Opérateur de la plateforme (SEC-04 tranche B) : aucune école, même s'il reste rattaché à une.
   if (role === "SUPER_ADMIN") {
-    return primarySchoolId ? [primarySchoolId] : [];
+    return [];
   }
 
   // Souveraineté des écoles (S5) : l'adhésion à une organisation n'ouvre les
@@ -130,22 +129,33 @@ async function computeAccessibleSchoolIds(input: SchoolAccessInput) {
     return uniqueSchoolIds([primarySchoolId, studentProfile?.schoolId]);
   }
 
-  // Site principal : ses annexes font partie du même établissement
+  // Site principal : ses annexes du MÊME sous-secteur font partie du même établissement.
+  // Primaire et secondaire restent chacun dans leur couloir (décision du 2026-12-15) : la
+  // direction d'un collège ne voit jamais une annexe primaire, ni l'inverse.
   if (role === "SCHOOL_ADMIN" || role === "DIRECTOR") {
-    return uniqueSchoolIds([primarySchoolId], await annexesOf(primarySchoolId));
+    return uniqueSchoolIds([primarySchoolId], await annexesOf(primarySchoolId, { sameSubSector: true }));
   }
 
   return uniqueSchoolIds([primarySchoolId]);
 }
 
-/** Annexes d'un site principal (même établissement) ; aucune pour une annexe ou une école simple. */
-async function annexesOf(schoolId: string | null): Promise<string[]> {
+/**
+ * Annexes d'un site principal (même établissement) ; aucune pour une annexe ou une école simple.
+ * `sameSubSector` : seulement celles du même couloir (primaire ou secondaire) que le site principal.
+ */
+async function annexesOf(schoolId: string | null, opts: { sameSubSector?: boolean } = {}): Promise<string[]> {
   if (!schoolId) return [];
   const school = await prisma.school.findUnique({
     where: { id: schoolId },
-    select: { siteType: true, childSchools: { select: { id: true } } },
+    select: {
+      siteType: true,
+      level: true,
+      offeredLevels: true,
+      childSchools: { select: { id: true, level: true, offeredLevels: true } },
+    },
   });
-  return school?.siteType === "MAIN" ? school.childSchools.map((child) => child.id) : [];
+  if (school?.siteType !== "MAIN") return [];
+  return school.childSchools.filter((child) => !opts.sameSubSector || sameSubSector(school, child)).map((child) => child.id);
 }
 
 export function resolveActiveSchoolId(input: {

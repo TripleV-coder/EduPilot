@@ -12,7 +12,7 @@ export const schoolSchema = z.object({
 });
 
 export const academicConfigSchema = z.object({
-  periodType: z.enum(["TRIMESTER", "SEMESTER", "HYBRID"]),
+  periodType: z.enum(["TRIMESTER", "SEMESTER"]),
   periodsCount: z.coerce.number().min(1).max(4),
   maxGrade: z.coerce.number().min(1).max(100),
   passingGrade: z.coerce.number().min(0),
@@ -27,7 +27,7 @@ export const academicYearSchema = z.object({
 
 export const periodSchema = z.object({
   name: z.string().min(2),
-  type: z.enum(["TRIMESTER", "SEMESTER", "HYBRID"]),
+  type: z.enum(["TRIMESTER", "SEMESTER"]),
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
   sequence: z.coerce.number().min(1),

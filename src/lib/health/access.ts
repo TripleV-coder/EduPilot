@@ -42,7 +42,6 @@ export function requireHealthRole(session: SessionLike, allowedRoles: readonly s
   }
 
   if (
-    session.user.role !== "SUPER_ADMIN" &&
     HEALTH_STAFF_ROLES.includes(session.user.role as (typeof HEALTH_STAFF_ROLES)[number]) &&
     !getActiveSchoolId(session)
   ) {
@@ -105,10 +104,6 @@ export async function ensureStudentHealthAccess(
     return {
       response: NextResponse.json({ error: "Élève non trouvé" }, { status: 404 }),
     };
-  }
-
-  if (session.user.role === "SUPER_ADMIN") {
-    return { student };
   }
 
   if (HEALTH_STAFF_ROLES.includes(session.user.role as (typeof HEALTH_STAFF_ROLES)[number])) {

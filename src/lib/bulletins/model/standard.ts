@@ -8,7 +8,7 @@ import { PDFDocument, rgb } from "pdf-lib";
 import { embedFont, type TemplateSource } from "./render";
 import type { PrintableBulletin } from "./printable";
 import type { Cycle } from "./scope";
-import type { LayoutColumn, LayoutField, LayoutRow, TemplateLayout } from "./types";
+import { REVIEW_VERSION, type LayoutColumn, type LayoutField, type LayoutRow, type TemplateLayout } from "./types";
 
 const W = 595.28;
 const H = 841.89;
@@ -121,6 +121,8 @@ export async function buildStandardTemplate(school: StandardSchool, data: Printa
         rows,
         fields,
         filled: false,
+        // Bulletin produit par l'application : aucun texte ni image d'origine inconnue, rien à présenter
+        reviewVersion: REVIEW_VERSION,
         warnings: [],
     };
     return { kind: "PDF", bytes: await doc.save(), layout };

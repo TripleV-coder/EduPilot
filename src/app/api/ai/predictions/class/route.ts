@@ -30,16 +30,15 @@ export const POST = createApiHandler(async (request, context) => {
     }
 
     // Vérifier que la classe appartient à l'école
-    if (session.user.role !== "SUPER_ADMIN") {
-      const classData = await prisma.class.findUnique({
-        where: { id: classId },
-        select: { schoolId: true },
-      });
+    const classData = await prisma.class.findUnique({
+      where: { id: classId },
+      select: { schoolId: true },
+    });
 
-      if (!classData || classData.schoolId !== getActiveSchoolId(session)) {
-        return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-      }
+    if (!classData || classData.schoolId !== getActiveSchoolId(session)) {
+      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
+  
 
     // Générer les prédictions
     const result = await getClassPredictions(classId);
@@ -80,16 +79,15 @@ export const GET = createApiHandler(async (request, context) => {
     }
 
     // Vérifier l'accès
-    if (session.user.role !== "SUPER_ADMIN") {
-      const classData = await prisma.class.findUnique({
-        where: { id: classId },
-        select: { schoolId: true },
-      });
+    const classData = await prisma.class.findUnique({
+      where: { id: classId },
+      select: { schoolId: true },
+    });
 
-      if (!classData || classData.schoolId !== getActiveSchoolId(session)) {
-        return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-      }
+    if (!classData || classData.schoolId !== getActiveSchoolId(session)) {
+      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     }
+  
 
     // Générer les prédictions en temps réel
     const result = await getClassPredictions(classId);

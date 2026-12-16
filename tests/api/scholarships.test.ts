@@ -127,21 +127,21 @@ describe("GET /api/scholarships", () => {
     expect(where.isActive).toBe(true);
   });
 
-  it("filtre par studentId pour un SUPER_ADMIN", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN"));
+  it("filtre par studentId, toujours dans l'école active", async () => {
+    vi.mocked(auth).mockResolvedValue(makeSession("ACCOUNTANT", { schoolId: FIXTURES.schoolA }));
     vi.mocked(prisma.scholarship.findMany).mockResolvedValue([] as never);
 
     await GET(makeRequest(`http://localhost/api/scholarships?studentId=${FIXTURES.studentB}`));
     const where = vi.mocked(prisma.scholarship.findMany).mock.calls[0][0].where;
     expect(where.studentId).toBe(FIXTURES.studentB);
-    // S6 : toujours limité à l'école sélectionnée
+    // Toujours limité à l'école active
     expect(where.student).toEqual({ schoolId: FIXTURES.schoolA });
   });
 
-  it("SUPER_ADMIN sans école sélectionnée : 400, aucune bourse lue (S6)", async () => {
+  it("SUPER_ADMIN sans école sélectionnée : 400, aucune bourse lue (S6) — opérateur de la plateforme : 403 (SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
     const res = await GET(makeRequest("http://localhost/api/scholarships"));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     expect(prisma.scholarship.findMany).not.toHaveBeenCalled();
   });
 

@@ -164,7 +164,7 @@ describe("POST /api/payments/reconcile", () => {
 
   it("réconcilie en masse via reconcileAllVerified", async () => {
     vi.mocked(auth).mockResolvedValue(
-      makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" })
+      makeSession("ACCOUNTANT", { id: "compta1", schoolId: FIXTURES.schoolA })
     );
     vi.mocked(prisma.payment.findMany).mockResolvedValue([verifiedPayment(p1)]);
     vi.mocked(prisma.payment.update).mockResolvedValue({ id: p1 } as never);
@@ -186,7 +186,7 @@ describe("POST /api/payments/reconcile", () => {
 
   it("répond sans rien faire quand aucun paiement à réconcilier en masse", async () => {
     vi.mocked(auth).mockResolvedValue(
-      makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app" })
+      makeSession("ACCOUNTANT", { id: "compta1", schoolId: FIXTURES.schoolA })
     );
     vi.mocked(prisma.payment.findMany).mockResolvedValue([] as never);
 
@@ -201,7 +201,7 @@ describe("POST /api/payments/reconcile", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("exige une école sélectionnée pour la réconciliation en masse SUPER_ADMIN (400, S6)", async () => {
+  it("refuse la réconciliation en masse au SUPER_ADMIN (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(
       makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app", schoolId: null })
     );
@@ -209,9 +209,8 @@ describe("POST /api/payments/reconcile", () => {
       method: "POST",
       body: { reconcileAllVerified: true },
     }));
-    expect(res.status).toBe(400);
-    expect((await res.json()).code).toBe("SCHOOL_REQUIRED");
-    expect(prisma.payment.findMany).not.toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
 
   it("retourne 500 sur erreur de base de données", async () => {
@@ -275,7 +274,7 @@ describe("GET /api/payments/reconcile", () => {
     expect(where.where.reconciledAt).toBeNull();
   });
 
-  it("un SUPER_ADMIN sans école active peut désigner explicitement une école existante", async () => {
+  it("refuse la liste au SUPER_ADMIN même s'il désigne une école (403 PLATFORM_OPERATOR)", async () => {
     vi.mocked(auth).mockResolvedValue(
       makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app", schoolId: null })
     );
@@ -285,23 +284,10 @@ describe("GET /api/payments/reconcile", () => {
     const res = await GET(
       makeRequest("http://localhost:3000/api/payments/reconcile?schoolId=" + FIXTURES.schoolB)
     );
-
-    expect(res.status).toBe(200);
-    const where = vi.mocked(prisma.payment.findMany).mock.calls[0][0] as {
-      where: { fee: { schoolId: string } };
-    };
-    expect(where.where.fee.schoolId).toBe(FIXTURES.schoolB);
-  });
-
-  it("un SUPER_ADMIN dans l'école A ne peut pas lister celle de B (S6, substitution)", async () => {
-    vi.mocked(auth).mockResolvedValue(
-      makeSession("SUPER_ADMIN", { id: "root1", email: "root@edupilot.app", schoolId: FIXTURES.schoolA })
-    );
-    const res = await GET(makeRequest("http://localhost:3000/api/payments/reconcile?schoolId=" + FIXTURES.schoolB));
     expect(res.status).toBe(403);
-    expect((await res.json()).code).toBe("SCHOOL_MISMATCH");
-    expect(prisma.payment.findMany).not.toHaveBeenCalled();
+    expect((await res.json()).code).toBe("PLATFORM_OPERATOR");
   });
+
 
   // Audit M5 : liste non bornée (tous les paiements en attente de l'école,
   // avec élève et frais) et résumé calculé en mémoire sur cette liste.

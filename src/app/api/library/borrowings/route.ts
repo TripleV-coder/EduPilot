@@ -82,15 +82,14 @@ try {
             return NextResponse.json({ error: "Emprunt introuvable" }, { status: 404 });
         }
 
-        if (session.user.role !== "SUPER_ADMIN") {
-            if (session.user.role === "STUDENT") {
-                if (recordInfo.student.userId !== session.user.id) {
-                    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-                }
-            } else if (recordInfo.book.schoolId !== getActiveSchoolId(session)) {
+        if (session.user.role === "STUDENT") {
+            if (recordInfo.student.userId !== session.user.id) {
                 return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
             }
+        } else if (recordInfo.book.schoolId !== getActiveSchoolId(session)) {
+            return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
         }
+    
 
         const returned = await libraryService.returnBook(recordId);
         return NextResponse.json(returned);
@@ -112,9 +111,7 @@ try {
             }
             // For non-students (admins, teachers), return all borrowings for the school
             const records = await prisma.borrowingRecord.findMany({
-                where: session.user.role === "SUPER_ADMIN"
-                    ? {}
-                    : { book: { schoolId: getActiveSchoolId(session)! } },
+                where: { book: { schoolId: getActiveSchoolId(session)! } },
                 include: {
                     book: { select: { title: true, author: true } },
                     student: { include: { user: { select: { firstName: true, lastName: true } } } }

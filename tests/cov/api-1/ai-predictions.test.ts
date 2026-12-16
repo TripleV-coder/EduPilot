@@ -116,10 +116,10 @@ describe.each(verbs)("%s /api/ai/predictions/student", (_verb, call) => {
     expect((await call("stu-x")).status).toBe(403);
   });
 
-  it("le super-admin n'est pas soumis au contrôle d'école", async () => {
+  it("le super-admin est refusé (opérateur de la plateforme, SEC-04 tranche B)", async () => {
     studentIn(FIXTURES.schoolB);
     asRole("SUPER_ADMIN");
-    expect((await call("stu-1")).status).toBe(200);
+    expect((await call("stu-1")).status).toBe(403);
   });
 
   it("renvoie un 500 générique si le service échoue", async () => {
@@ -185,15 +185,16 @@ describe("/api/ai/predictions/class", () => {
     expect(await res.json()).toEqual({ classId: "cls-1", students: [] });
   });
 
-  it("le super-admin n'est pas soumis au contrôle d'école", async () => {
+  it("le super-admin est refusé (opérateur de la plateforme, SEC-04 tranche B)", async () => {
     vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
-    expect((await post({ classId: "cls-1" })).status).toBe(200);
-    expect((await get("?classId=cls-1")).status).toBe(200);
+    expect((await post({ classId: "cls-1" })).status).toBe(403);
+    expect((await get("?classId=cls-1")).status).toBe(403);
     expect(prisma.class.findUnique).not.toHaveBeenCalled();
   });
 
   it("renvoie des 500 génériques si le service échoue", async () => {
-    vi.mocked(auth).mockResolvedValue(makeSession("SUPER_ADMIN", { schoolId: null }));
+    vi.mocked(auth).mockResolvedValue(makeSession("SCHOOL_ADMIN"));
+    vi.mocked(prisma.class.findUnique).mockResolvedValue({ schoolId: FIXTURES.schoolA } as never);
     vi.mocked(getClassPredictions).mockRejectedValue(new Error("secret"));
     const r1 = await post({ classId: "cls-1" });
     const r2 = await get("?classId=cls-1");

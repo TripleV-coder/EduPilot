@@ -4,8 +4,8 @@
  * françaises du paquet npm `@tesseract.js-data/fra` (aucun téléchargement, aucun
  * CDN), et repérage des traits du tableau par analyse des pixels (`sharp`).
  */
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { packageDir } from "./package-dir";
 import sharp from "sharp";
 import { TimeoutError } from "./limits";
 import type { ReadLine, ReadPage, ReadWord } from "./types";
@@ -92,10 +92,9 @@ function findSegments(gray: Gray, minRun: number, horizontal: boolean): Array<{ 
 }
 
 function tesseractPaths() {
-    const require = createRequire(import.meta.url);
     return {
-        langPath: join(dirname(require.resolve("@tesseract.js-data/fra/package.json")), "4.0.0_best_int"),
-        corePath: dirname(require.resolve("tesseract.js-core/package.json")),
+        langPath: join(packageDir("@tesseract.js-data/fra"), "4.0.0_best_int"),
+        corePath: packageDir("tesseract.js-core"),
     };
 }
 

@@ -182,6 +182,7 @@ export const GET = createApiHandler(
                       id: true,
                       name: true,
                       level: true,
+                      code: true,
                     }
                   }
                 },
@@ -212,7 +213,7 @@ export const GET = createApiHandler(
         class: {
           id: string;
           name: string;
-          classLevel: { id: string; name: string; level: string; }
+          classLevel: { id: string; name: string; level: string; code: string; }
         };
         academicYear: { id: string; name: string; isCurrent: boolean; }
       }>;
@@ -245,7 +246,7 @@ export const GET = createApiHandler(
 
 export const POST = createApiHandler(
   async (request, { session }, t) => {
-    if (session.user.role !== "SUPER_ADMIN" && !getActiveSchoolId(session)) {
+    if (!getActiveSchoolId(session)) {
       return NextResponse.json(translateError({ error: "Aucun établissement associé", key: "api.issues.no_school_associated" }, t), { status: 403 });
     }
 

@@ -4,6 +4,7 @@ import { studentAveragesSummary } from "@/lib/academic/class-averages";
 import { computeIndicativeRecommendations } from "@/lib/services/orientation";
 import { logger } from "@/lib/utils/logger";
 import { seriesShortLabel as seriesLabel } from "@/lib/benin/series";
+import { higherEducationLabel } from "@/lib/benin/higher-education";
 import { createApiHandler } from "@/lib/api/api-helpers";
 
 
@@ -143,8 +144,9 @@ export const GET = createApiHandler(async (request, context) => {
         const recommendations = orientation.recommendations.map((r) => ({
             id: r.id,
             rank: r.rank,
-            series: seriesLabel(r.recommendedSeries),
-            seriesEnum: r.recommendedSeries,
+            // Post-BAC : filière d'études supérieures à la place d'une série du lycée
+            series: r.higherEducationTrack ? higherEducationLabel(r.higherEducationTrack) : seriesLabel(r.recommendedSeries),
+            seriesEnum: r.recommendedSeries ?? r.higherEducationTrack,
             score: Number(r.score),
             justification: r.justification,
             strengths: r.strengths,

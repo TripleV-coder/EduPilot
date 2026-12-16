@@ -93,7 +93,7 @@ export function layoutHash(layout: TemplateLayout): string {
         columns: layout.columns.map((c) => [c.kind, round(c.x0), round(c.x1)]),
         rows: layout.rows.map((r) => [round(r.y0), round(r.y1), r.printedLabel, r.subjectId]),
         extra: (layout.extraClean ?? []).map((b) => [round(b.x), round(b.y), round(b.w), round(b.h)]),
-        texts: (layout.textReview?.items ?? []).map((t) => [t.id, round(t.box.x), round(t.box.y), round(t.box.w), round(t.box.h), t.choice]),
+        texts: (layout.textReview?.items ?? []).map((t) => [t.id, round(t.box.x), round(t.box.y), round(t.box.w), round(t.box.h), t.choice, ...(t.imageKey ? [t.imageKey] : [])]),
         fields: layout.fields.map((f) => [f.kind, round(f.box.x), round(f.box.y), round(f.box.w), round(f.box.h)]).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (a[1] as number) - (b[1] as number)),
     };
     return createHash("sha256").update(JSON.stringify(canon)).digest("hex");
@@ -127,7 +127,7 @@ export function uncoveredOldValues(layout: TemplateLayout, cleaned: Array<{ x: n
 export function layoutProblems(layout: TemplateLayout): string[] {
     const problems: string[] = [];
     // Un modèle analysé avant ce contrôle n'est pas vérifié en silence : nouvelle analyse exigée
-    if (layout.keepOut === undefined || (layout.filled && layout.sampleValueBoxes === undefined)) return [REANALYSE_MESSAGE];
+    if (layout.keepOut === undefined || layout.reviewVersion === undefined || (layout.filled && layout.sampleValueBoxes === undefined)) return [REANALYSE_MESSAGE];
     const keepOut = layout.keepOut ?? [];
     const old = uncoveredOldValues(layout, cleanBoxesFor(layout));
     if (old.length > 0) problems.push(`Une ancienne valeur du bulletin d'exemple (« ${[...new Set(old)].slice(0, 5).join(" ")} ») n'est plus dans une zone à nettoyer : elle s'imprimerait sur tous les bulletins.`);

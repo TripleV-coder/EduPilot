@@ -97,6 +97,7 @@ async function prepareDedicatedData(): Promise<E2EFixtures> {
     const hash = await bcrypt.hash(E2E_PASSWORD, 12);
 
     await upsertDedicatedUser(hash, E2E_USERS.SUPER_ADMIN, "SUPER_ADMIN", null, "Root");
+    await upsertDedicatedUser(hash, E2E_USERS.NETWORK_ADMIN_1, "NETWORK_ADMIN", school1, "Réseau");
     await upsertDedicatedUser(hash, E2E_USERS.SCHOOL_ADMIN_1, "SCHOOL_ADMIN", school1, "Admin1");
     await upsertDedicatedUser(hash, E2E_USERS.SCHOOL_ADMIN_2, "SCHOOL_ADMIN", school2, "Admin2");
     await upsertDedicatedUser(hash, E2E_USERS.DIRECTOR_1, "DIRECTOR", school1, "Directeur");
@@ -104,6 +105,7 @@ async function prepareDedicatedData(): Promise<E2EFixtures> {
     const teacherUserId = await upsertDedicatedUser(hash, E2E_USERS.TEACHER_1, "TEACHER", school1, "Enseignant");
     const studentUserId = await upsertDedicatedUser(hash, E2E_USERS.STUDENT_1, "STUDENT", school1, "Élève");
     const parentUserId = await upsertDedicatedUser(hash, E2E_USERS.PARENT_1, "PARENT", school1, "Parent");
+    await upsertDedicatedUser(hash, E2E_USERS.STAFF_1, "STAFF", school1, "VieScolaire");
 
     const teacher = await prisma.teacherProfile.upsert({
         where: { userId: teacherUserId },

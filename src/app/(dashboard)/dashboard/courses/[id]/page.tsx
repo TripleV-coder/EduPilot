@@ -1,6 +1,8 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { CourseProgramEditor } from "@/components/courses/course-program-editor";
 import Link from "next/link";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
@@ -30,7 +32,7 @@ type CourseDetail = {
     thumbnail?: string;
     classSubject: {
         subject: { name: string };
-        teacher: { user: { firstName: string; lastName: string } };
+        teacher: { user: { id: string; firstName: string; lastName: string } };
     };
     modules: {
         id: string;
@@ -52,6 +54,7 @@ export default function CourseDetailPage() {
     const params = useParams();
     const id = params.id as string;
 
+    const { data: session } = useSession();
     const { data: course, error, isLoading, mutate } = useSWR<CourseDetail>(
         `/api/courses/${id}`,
         fetcher
@@ -91,6 +94,9 @@ export default function CourseDetailPage() {
         );
     }
 
+    // Enseignant du cours ou direction : peut compléter le programme (les routes refont le contrôle)
+    const role = session?.user?.role ?? "";
+    const canEdit = role === "SCHOOL_ADMIN" || role === "DIRECTOR" || role === "NETWORK_ADMIN" || (role === "TEACHER" && session?.user?.id === course.classSubject.teacher.user.id);
     const totalLessons = course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
     const completedLessons = course.modules.reduce((acc, m) => acc + m.lessons.filter(l => l.isCompleted).length, 0);
     const progress = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
@@ -108,7 +114,7 @@ export default function CourseDetailPage() {
                     ]}
                 />
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 lg:grid-flow-row-dense gap-4">
                     {/* Main Content: Syllabus */}
                     <div className="lg:col-span-2 space-y-6">
                         <Card className="border-border shadow-sm">
@@ -169,6 +175,12 @@ export default function CourseDetailPage() {
                             ))}
                         </div>
                     </div>
+
+                    {canEdit ? (
+                        <div className="lg:col-span-2">
+                            <CourseProgramEditor courseId={course.id} modules={course.modules} onChanged={() => void mutate()} />
+                        </div>
+                    ) : null}
 
                     {/* Sidebar: Progress & Info */}
                     <div className="space-y-6">

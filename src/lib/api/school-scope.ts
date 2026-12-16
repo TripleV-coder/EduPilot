@@ -1,23 +1,17 @@
 import { NextResponse } from "next/server";
 import type { Session } from "next-auth";
-import prisma from "@/lib/prisma";
 import { canAccessSchool, getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { createAuditLog } from "@/lib/security/audit-log";
+import { PLATFORM_REFUSAL } from "@/lib/security/platform-scope";
 
 /**
  * École d'une vue ou d'une opération propre à un établissement (S6, étendu le
  * 2026-10-18 aux listes d'élèves).
  *
- * Le super-administrateur n'a pas d'école propre : sans sélection, des routes
- * lui renvoyaient les données de TOUS les établissements mélangées. Ici :
- * - l'école doit être choisie explicitement (école active de la session, ou
- *   identifiant fourni quand aucune n'est active) — sinon 400 ;
- * - l'identifiant fourni est vérifié en base (école inexistante : 404) ;
- * - un identifiant différent de l'école active est refusé (403) : pas de
- *   substitution d'école dans une requête ;
- * - chaque accès du super-administrateur, accordé ou refusé, est journalisé
- *   sous `audit.action` (utilisateur, école, opération, résultat ; aucune
- *   donnée métier ni secret).
+ * Le super-administrateur (opérateur de la plateforme) n'a accès à AUCUNE école
+ * depuis SEC-04 tranche B (2026-12-13) : chaque tentative est refusée (403
+ * PLATFORM_OPERATOR) et journalisée sous `audit.action` (utilisateur,
+ * opération, motif ; aucune donnée métier ni secret).
  * Les autres rôles gardent leur périmètre habituel (école active, ou école
  * accessible demandée explicitement).
  *
@@ -32,8 +26,6 @@ export type SchoolScopeAudit = { action: string; entity: string };
 
 const denial = (status: number, code: string, error: string) => NextResponse.json({ error, code }, { status });
 
-/** Identifiant raisonnable (cuid/uuid) : au-delà, inutile d'interroger la base. */
-const isPlausibleId = (value: string) => value.length <= 64 && /^[A-Za-z0-9_-]+$/.test(value);
 
 async function auditSuperAdmin(
     session: Session,
@@ -68,6 +60,7 @@ export async function resolveSchoolScope(
     const requested = typeof requestedSchoolId === "string" && requestedSchoolId.trim() ? requestedSchoolId.trim() : null;
     const activeSchoolId = getActiveSchoolId(session) ?? null;
 
+    // Type b (SEC-04 tranche B) : chemin normal des rôles d'école ; le SUPER_ADMIN est refusé plus bas
     if (session.user.role !== "SUPER_ADMIN") {
         const schoolId = requested ?? activeSchoolId;
         if (!schoolId) return { ok: false, response: denial(403, "NO_SCHOOL", "Aucun établissement associé à ce compte") };
@@ -77,25 +70,11 @@ export async function resolveSchoolScope(
         return { ok: true, schoolId };
     }
 
-    if (requested && activeSchoolId && requested !== activeSchoolId) {
-        await auditSuperAdmin(session, audit, operation, "DENIED", null, "SCHOOL_MISMATCH");
-        return {
-            ok: false,
-            response: denial(403, "SCHOOL_MISMATCH", "Cet établissement n'est pas celui sélectionné. Changez d'établissement avant de continuer."),
-        };
-    }
-    const schoolId = activeSchoolId ?? requested;
-    if (!schoolId) return { ok: false, response: denial(400, "SCHOOL_REQUIRED", requiredMessage) };
-
-    const school = isPlausibleId(schoolId)
-        ? await prisma.school.findUnique({ where: { id: schoolId }, select: { id: true } })
-        : null;
-    if (!school) {
-        await auditSuperAdmin(session, audit, operation, "DENIED", null, "SCHOOL_NOT_FOUND");
-        return { ok: false, response: denial(404, "SCHOOL_NOT_FOUND", "Établissement introuvable") };
-    }
-    await auditSuperAdmin(session, audit, operation, "GRANTED", school.id);
-    return { ok: true, schoolId: school.id };
+    // Opérateur de la plateforme (SEC-04 tranche B) : aucune école, refus journalisé. Le mode assistance
+    // tracé (tranche C) sera la seule exception.
+    await auditSuperAdmin(session, audit, operation, "DENIED", null, "PLATFORM_OPERATOR");
+    void requiredMessage;
+    return { ok: false, response: denial(403, "PLATFORM_OPERATOR", PLATFORM_REFUSAL) };
 }
 
 /**
@@ -111,6 +90,7 @@ export async function superAdminTargetOutOfSchoolScope(
     requiredMessage: string,
 ): Promise<NextResponse | null> {
     if (session.user.role !== "SUPER_ADMIN") return null;
+    // Opérateur de la plateforme : toujours refusé (SEC-04 tranche B)
     const scope = await resolveSchoolScope(session, null, operation, audit, requiredMessage);
     if (!scope.ok) return scope.response;
     if (scope.schoolId !== targetSchoolId) return denyTargetOtherSchool(session, operation, audit);

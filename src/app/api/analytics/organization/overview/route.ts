@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { getOrganizationAccessForUser } from "@/lib/auth/organization-access";
 import { getActiveSchoolId } from "@/lib/api/tenant-isolation";
 import { getOrganizationDashboardData } from "@/lib/services/organization-dashboard";
@@ -19,7 +18,7 @@ export const GET = createApiHandler(async (request, context) => {
 
     let organizationId = requestedOrganizationId || session.user.primaryOrganizationId || null;
 
-    if (session.user.role !== "SUPER_ADMIN") {
+    {
       // Vue consolidée = données des écoles du réseau (moyennes, effectifs,
       // finances par site) : réservée au NETWORK_ADMIN membre de
       // l'organisation (S5). Être propriétaire ou gestionnaire d'une
@@ -39,17 +38,6 @@ export const GET = createApiHandler(async (request, context) => {
       if (!organizationId || !manageableOrganizationIds.includes(organizationId)) {
         return NextResponse.json({ error: "Organisation hors périmètre autorisé" }, { status: 403 });
       }
-    } else if (!organizationId) {
-      const firstOrganization = await prisma.organization.findFirst({
-        orderBy: { name: "asc" },
-        select: { id: true },
-      });
-
-      if (!firstOrganization) {
-        return NextResponse.json({ error: "Aucune organisation disponible" }, { status: 404 });
-      }
-
-      organizationId = firstOrganization.id;
     }
 
     if (!organizationId) {
